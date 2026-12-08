@@ -1,7 +1,10 @@
 const express=require("express"),path=require("path"),fs=require("fs"),bcrypt=require("bcryptjs"),jwt=require("jsonwebtoken"),cors=require("cors");
 const app=express(),PORT=process.env.PORT||3000,SECRET=process.env.JWT_SECRET||"srp-dev-secret";
 const DB=path.join(__dirname,"data.json");
-app.use(cors());app.use(express.json({limit:"5mb"}));app.use(express.urlencoded({extended:true}));app.use(express.static(path.join(__dirname,"public")));
+app.use(cors());app.use(express.json({limit:"1mb"}));app.use(express.urlencoded({extended:true,limit:"1mb"}));
+// Serve intended public pages explicitly; keep server source, data and environment files private.
+const publicFiles={"/":"index.html","/index.html":"index.html","/admin.html":"admin.html","/seller.html":"seller.html","/product.html":"product.html","/profile.html":"profile.html","/cart.html":"cart.html","/checkout.html":"checkout.html","/Login.html":"Login.html","/style.css":"style.css","/app.js":"app.js","/admin.js":"admin.js","/seller.js":"seller.js","/cart.js":"cart.js"};
+app.get(Object.keys(publicFiles),(req,res)=>res.sendFile(path.join(__dirname,publicFiles[req.path])));
 function seed(){
  if(fs.existsSync(DB))return JSON.parse(fs.readFileSync(DB));
  const db={users:[],vendors:[
@@ -51,5 +54,5 @@ app.post("/api/seller/products",auth,role("seller","admin"),(req,res)=>{const ve
 app.patch("/api/seller/products/:id",auth,role("seller","admin"),(req,res)=>{const p=db.products.find(x=>x.id===req.params.id);if(!p)return res.status(404).json({error:"Not found"});if(req.user.role==="seller"&&p.vendorId!==req.user.vendorId)return res.status(403).json({error:"Forbidden"});Object.assign(p,req.body);save();res.json(p)});
 app.patch("/api/seller/orders/:id",auth,role("seller","admin"),(req,res)=>{const o=db.orders.find(x=>x.id===req.params.id);if(!o)return res.status(404).json({error:"Order not found"});if(req.user.role==="seller"&&!o.items.some(i=>i.vendorId===req.user.vendorId))return res.status(403).json({error:"Forbidden"});Object.assign(o,req.body);save();res.json(o)});
 app.post("/api/seller/login",(req,res)=>{const {email,password}=req.body;let v=db.vendors.find(x=>x.email===email);if(!v||password!=="seller123")return res.status(401).json({error:"Use approved seller account and demo password seller123"});if(v.status!=="approved")return res.status(403).json({error:"Seller is not approved"});let u=db.users.find(x=>x.email===email);if(!u){u={id:id("s"),name:v.name,email:v.email,role:"seller",vendorId:v.id,password:bcrypt.hashSync(password,10)};db.users.push(u);save()}res.json({token:token(u),user:{id:u.id,name:u.name,email:u.email,role:u.role,vendorId:u.vendorId}})});
-app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
+app.get("*",(req,res)=>res.status(404).send("Page not found"));
 app.listen(PORT,()=>console.log(`SRP Shopping running at http://localhost:${PORT}`));
