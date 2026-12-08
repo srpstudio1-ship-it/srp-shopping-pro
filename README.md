@@ -1,34 +1,24 @@
-# SRP Shopping
+# SRP Shopping — premium storefront
 
-Responsive multi-vendor shopping starter built with Node.js, Express and plain HTML/CSS/JavaScript.
+A responsive GitHub Pages storefront concept for SRP Shopping.
 
-## Run locally
-1. Install Node.js 18 or newer.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env` and set strong, unique values.
-4. Run `npm start`.
-5. Visit `http://localhost:3000`.
+## Publish
+GitHub Pages URL: https://srpstudio1-ship-it.github.io/srp-shopping-pro/
 
-## Pages
-- Storefront: `/`
-- Admin: `/admin.html`
-- Seller studio: `/seller.html`
-- Cart / checkout / account: `/cart.html`, `/checkout.html`, `/profile.html`
+The site uses relative asset paths and supports the GitHub Pages project subpath.
 
-## Current functionality
-- Responsive storefront, category filters, search and sorting.
-- Customer registration and login, server-side cart, wishlist saved in browser.
-- Product details, quantity controls, COD checkout and order history.
-- Seller application with approval workflow, seller dashboard and product listings.
-- Admin dashboard, vendor approval, catalogue moderation and order status controls.
-- API input limits, password hashing, login throttling, role checks and basic security headers.
+## Preview features
+- Responsive premium storefront
+- Category browsing, product search, sorting and price filters
+- Product detail quick view
+- Browser-local cart and wishlist
+- Checkout form preview and local order reference
+- Browser-local seller interest form
 
-## Important production limitations
-- The JSON file store is for demos/small local testing only; it is not safe for concurrent production traffic or multi-instance hosting. Move to PostgreSQL with migrations and backups before launch.
-- Cash on Delivery is the only active checkout method. No card/UPI payment is collected or represented as paid. Add a real gateway with server-side signature verification and webhooks before enabling online payments.
-- Shipping labels, courier tracking, refunds, tax invoices, email/SMS OTP, image upload/storage, returns automation, reviews and chat support require external services or further implementation.
-- Configure HTTPS, a strong `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, secure hosting, monitoring and database backups. Never commit your `.env` file.
-- Admin access is bootstrapped only from the environment variables above. No default admin password is shipped.
+## Important
+This is a static front-end preview. Cart, wishlist, demo orders and seller interest are stored only in the visitor's browser. Checkout does not submit an order, no payment is processed, no customer information is sent to SRP, and seller applications are not transmitted. Do not treat demo orders as real purchases.
 
-## Deployment
-A GitHub commit does not prove that a hosting provider has deployed it. Check your hosting build logs and test the live site after deployment.
+A real marketplace needs a separately deployed API, persistent database, secure authentication, payment provider account and verified webhooks, image storage, notifications and courier integration. Never expose secret keys in this static site.
+
+## Edit
+The catalogue and imagery live in app.js. Replace the support email and add verified business contact details before public launch.
