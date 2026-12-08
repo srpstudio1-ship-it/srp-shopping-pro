@@ -1,11 +1,10 @@
-const express=require("express"),path=require("path"),fs=require("fs"),crypto=require("crypto"),bcrypt=require("bcryptjs"),jwt=require("jsonwebtoken"),cors=require("cors");
+const express=require("express"),path=require("path"),fs=require("fs"),crypto=require("crypto"),bcrypt=require("bcryptjs"),jwt=require("jsonwebtoken");
 const app=express(),PORT=process.env.PORT||3000;
 if(process.env.NODE_ENV==="production"&&!process.env.JWT_SECRET)throw new Error("JWT_SECRET must be configured in production");
 const SECRET=process.env.JWT_SECRET||crypto.randomBytes(32).toString("hex"),DB=path.join(__dirname,"data.json");
 const allowedOrigins=(process.env.CORS_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
 app.disable("x-powered-by");
 app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");next()});
-app.use(cors({origin(origin,cb){if(!origin||!allowedOrigins.length||allowedOrigins.includes(origin))return cb(null,true);cb(new Error("Origin not allowed"))}}));
 app.use(express.json({limit:"256kb"}));app.use(express.urlencoded({extended:true,limit:"256kb"}));
 const publicFiles={"/":"index.html","/index.html":"index.html","/admin.html":"admin.html","/seller.html":"seller.html","/product.html":"product.html","/profile.html":"profile.html","/cart.html":"cart.html","/checkout.html":"checkout.html","/Login.html":"Login.html","/style.css":"style.css","/app.js":"app.js","/admin.js":"admin.js","/seller.js":"seller.js","/cart.js":"cart.js"};
 app.get(Object.keys(publicFiles),(req,res)=>res.sendFile(path.join(__dirname,publicFiles[req.path])));
