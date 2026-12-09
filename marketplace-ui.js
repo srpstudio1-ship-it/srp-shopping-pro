@@ -22,7 +22,9 @@ function injectShell(){
  const oldnav=$('.nav',header);if(oldnav)oldnav.remove();
  const oldmobile=$('.mobile-nav',header);if(oldmobile)oldmobile.remove();
  const main=$('#app>main');
- if(main&&pageName()==='account')injectAccount(main);\n if(main&&pageName()==='cart')injectCart(main);\n if(main&&pageName()==='wishlist')injectWishlist(main);
+ if(main&&pageName()==='account')injectAccount(main);
+ if(main&&pageName()==='cart')injectCart(main);
+ if(main&&pageName()==='wishlist')injectWishlist(main);
  if(main&&pageName()==='sellerdash')injectSeller(main);
  if(main&&pageName()==='admin')injectCommission(main);
  const oldFab=$('#chatfab');if(oldFab)oldFab.remove();const oldChat=$('#chatbox');if(oldChat)oldChat.remove();
