@@ -20,7 +20,7 @@ function injectShell(){
  const searchrow=document.createElement('div');searchrow.className='srp-top-searchrow';
  const search=document.createElement('form');search.className='srp-top-search';search.innerHTML='<span>⌕</span><input name="q" placeholder="Search mobiles, earbuds, speakers, laptops and more..." aria-label="Search SRP Shopping"><button aria-label="Search">↵</button>';search.onsubmit=e=>{e.preventDefault();location.href='./shop.html?q='+encodeURIComponent(new FormData(search).get('q')||'')};
  const actions=document.createElement('div');actions.className='srp-head-actions';actions.innerHTML='<a href="./wishlist.html" aria-label="Wishlist">♡ <span class="label">Wishlist</span></a><a href="./cart.html" aria-label="Cart">🛒 <span class="label">Cart</span></a>';
- searchrow.append(search,actions);top.innerHTML='';top.append(brandrow,searchrow);
+ const voice=document.createElement('button');voice.type='button';voice.className='srp-voice-search';voice.textContent='🎙️';voice.title='Search by voice';voice.setAttribute('aria-label','Search by voice');voice.onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Voice search is not supported in this browser. Please type your search.');return}const rec=new SR();rec.lang='hi-IN';rec.interimResults=false;voice.textContent='🎧';rec.onresult=e=>{search.querySelector('input').value=e.results[0][0].transcript;search.requestSubmit()};rec.onerror=()=>{voice.textContent='🎙️'};rec.onend=()=>{voice.textContent='🎙️'};rec.start()};searchrow.append(search,voice,actions);top.innerHTML='';top.append(brandrow,searchrow);
  const oldnav=$('.nav',header);if(oldnav)oldnav.remove();
  const oldmobile=$('.mobile-nav',header);if(oldmobile)oldmobile.remove();
  const main=$('#app>main');
