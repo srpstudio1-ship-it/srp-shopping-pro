@@ -77,3 +77,19 @@ body.srp-has-rail #app>header.shell .topline{display:flex;flex-direction:column;
 @keyframes srpGlow{0%,100%{box-shadow:0 12px 30px #132e5b40}50%{box-shadow:0 14px 38px #2864ad70}}
 @media(max-width:900px){.srp-top-searchrow{gap:8px}.srp-head-actions a{min-width:0}.srp-top-brand strong{font-size:16px}}
 @media(max-width:560px){body.srp-has-rail #app>header.shell .topline{gap:10px;padding-top:10px;padding-bottom:11px}.srp-top-brandrow{min-height:39px}.srp-top-brand img{width:36px;height:36px}.srp-top-brand strong{font-size:14px}.srp-top-brand small{font-size:7px}.srp-top-searchrow{gap:6px}.srp-top-search{height:41px}.srp-head-actions a{min-width:35px;padding:7px}.srp-head-actions .label{display:none}}
+
+/* Refined desktop two-column marketplace: permanent left navigation, right workspace */
+@media(min-width:901px){
+ body.srp-has-rail{padding-left:250px}
+ .srp-rail{width:250px;padding:24px 16px}
+ body.srp-has-rail #app>header.shell{position:sticky;top:0;z-index:35}
+ body.srp-has-rail #app>main.shell{min-height:calc(100vh - 145px);width:100%;max-width:1600px;margin:0 auto}
+ .srp-top-brand{min-height:48px}
+ .srp-top-brand:hover strong{color:#b27d27}
+}
+.srp-feature a:hover{border-color:#d8b66e;background:#fff}
+.srp-feature{transition:transform .18s,border-color .18s,box-shadow .18s;text-decoration:none}
+.srp-feature:hover{transform:translateY(-2px);box-shadow:0 8px 20px #1c35510d}
+.srp-ai-fab{cursor:pointer;letter-spacing:.2px}
+.srp-ai-fab:focus-visible,.srp-top-brand:focus-visible,.srp-nav a:focus-visible{outline:3px solid #d6a84f;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.srp-ai-fab{animation:none}.srp-feature{transition:none}}
