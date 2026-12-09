@@ -60,3 +60,20 @@ body.srp-has-rail #app>main.shell{max-width:1500px;padding:25px clamp(18px,3vw,4
 .srp-commission-card small{color:#c7d7ee}
 @media(max-width:900px){body.srp-has-rail{padding-left:0}.srp-rail{width:250px;transform:translateX(-105%);transition:transform .22s}.srp-rail.open{transform:translateX(0)}.srp-mobile-menu{display:grid;place-items:center;width:40px;height:40px;border:1px solid #e3e9f2;background:#fff;border-radius:9px;color:#243d61}.srp-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body.srp-has-rail #app>header.shell .topline{gap:10px}.srp-head-actions a{padding:9px}.srp-head-actions .label{display:none}}
 @media(max-width:560px){body.srp-has-rail #app>header.shell{padding:0 12px}body.srp-has-rail #app>header.shell .topline{min-height:70px}body.srp-has-rail #app>main.shell{padding:15px 12px 60px}.srp-top-search{height:41px;padding:0 9px}.srp-top-search input{font-size:11px}.srp-head-actions{gap:5px}.srp-head-actions a{padding:8px;font-size:15px}.srp-feature-section{padding:16px 12px}.srp-feature-grid{gap:8px}.srp-feature{padding:10px;min-height:80px;gap:8px}.srp-feature .sf-ico{width:29px;height:29px;flex-basis:29px}.srp-ai-fab{right:14px;bottom:14px}.srp-ai-panel{right:10px;bottom:72px;height: min(490px,72vh)}}
+
+/* SRP UPL brand/search header and floating AI */
+body.srp-has-rail #app>header.shell .topline{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding-top:15px;padding-bottom:15px}
+.srp-top-brandrow{display:flex;align-items:center;gap:14px;min-height:48px}
+.srp-top-brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:#17345d}
+.srp-top-brand img{width:43px;height:43px;object-fit:contain}
+.srp-top-brand strong{display:block;color:#17345d;font:900 18px Manrope;letter-spacing:-.7px}
+.srp-top-brand small{display:block;color:#8492a7;font:700 8px 'DM Sans';letter-spacing:2px;margin-top:3px}
+.srp-top-searchrow{display:flex;align-items:center;gap:12px;width:100%}
+.srp-top-search{max-width:none;height:47px}
+.srp-head-actions a{min-width:92px;justify-content:center}
+.srp-rail .srp-nav-label:first-child{margin-top:5px}
+.srp-ai-fab{animation:srpFloat 3.2s ease-in-out infinite, srpGlow 2.8s ease-in-out infinite}
+@keyframes srpFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes srpGlow{0%,100%{box-shadow:0 12px 30px #132e5b40}50%{box-shadow:0 14px 38px #2864ad70}}
+@media(max-width:900px){.srp-top-searchrow{gap:8px}.srp-head-actions a{min-width:0}.srp-top-brand strong{font-size:16px}}
+@media(max-width:560px){body.srp-has-rail #app>header.shell .topline{gap:10px;padding-top:10px;padding-bottom:11px}.srp-top-brandrow{min-height:39px}.srp-top-brand img{width:36px;height:36px}.srp-top-brand strong{font-size:14px}.srp-top-brand small{font-size:7px}.srp-top-searchrow{gap:6px}.srp-top-search{height:41px}.srp-head-actions a{min-width:35px;padding:7px}.srp-head-actions .label{display:none}}
