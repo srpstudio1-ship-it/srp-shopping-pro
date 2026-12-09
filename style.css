@@ -37,3 +37,8 @@
 
 /* SRP marketplace design tokens */
 :root{--ink:#18231f;--green:#176b50;--sage:#e8f1eb;--cream:#f5f6f2;--paper:#fff;--gold:#c58a43;--muted:#6d7972;--line:#e5eae5;--shadow:0 14px 40px rgba(24,35,31,.07)}
+
+/* SRP BLUE / WHITE / BLACK / RED — global component foundation */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+:root{--ink:#111827;--green:#1557c0;--sage:#eaf1ff;--cream:#f4f7fc;--paper:#fff;--gold:#e53935;--muted:#64748b;--line:#e2e8f0;--shadow:0 16px 44px rgba(15,35,70,.08);--srp-navy:#101b2d;--srp-blue:#1557c0;--srp-gold:#e53935;--srp-bg:#f4f7fc;--srp-text:#111827}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f4f7fc;color:#111827;font-family:Inter,Arial,sans-serif;-webkit-font-smoothing:antialiased}h1,h2,h3,h4,.brand,.page-title{font-family:Manrope,Inter,sans-serif;color:#111827;letter-spacing:-.035em}a{color:inherit}button,input,select,textarea{font:inherit}button,a{ -webkit-tap-highlight-color:transparent}::selection{background:#dce8ff;color:#123b80}
