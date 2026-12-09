@@ -403,3 +403,55 @@ body.srp-has-rail #app>main.shell{max-width:1600px!important}
 .alert,.error,.danger{color:#b42318!important}.danger-btn,.btn-danger{background:#e53935!important;color:#fff!important;border-color:#e53935!important}
 @media(max-width:760px){.srp-has-rail{padding-left:0!important}.market-hero{border-radius:18px!important}.market-copy{padding:28px 23px!important}.market-copy h1{font-size:clamp(36px,10vw,48px)!important}.admin-console{grid-template-columns:1fr!important}.admin-navigator{position:relative!important;top:auto!important}.admin-tool-scroll{height:48vh;min-height:250px}.srp-glow-dock{background:#101b2d!important}.srp-ai-fab{right:14px!important;bottom:88px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* SRP FINAL CONSISTENT BLUE / WHITE / BLACK / RED OVERRIDES */
+:root{--srp-blue:#1557c0;--srp-blue-dark:#10469d;--srp-ink:#111827;--srp-red:#e53935;--srp-bg:#f4f7fc;--srp-line:#e2e8f0}
+html{scroll-behavior:smooth}
+body{background:var(--srp-bg)!important;color:var(--srp-ink)!important}
+body,button,input,select,textarea{font-family:Inter,Arial,sans-serif}
+a{color:inherit}
+#app>header.shell,header.shell{background:#fff!important;border-color:var(--srp-line)!important}
+.brand,.srp-top-brand strong{color:var(--srp-ink)!important}
+.brand span{color:var(--srp-blue)!important}
+.announcement{background:#101b2d!important;color:#fff!important;border-bottom:3px solid var(--srp-blue)!important}
+.srp-rail,.admin-navigator,.srp-feature-section{background:#fff!important;border-color:var(--srp-line)!important}
+.srp-rail{box-shadow:8px 0 30px rgba(15,35,70,.035)!important}
+.srp-nav a,.srp-feature-scroll .srp-feature,.admin-tool-link{color:#334155!important}
+.srp-nav a:hover,.srp-nav a.active,.srp-feature-scroll .srp-feature:hover,.admin-tool-link:hover{background:#eef4ff!important;color:var(--srp-blue)!important}
+.srp-nav a.active,.admin-tool-link.active,.srp-feature-scroll .srp-feature.active{background:#eaf1ff!important;border-color:#d4e2fb!important;box-shadow:inset 3px 0 var(--srp-blue)!important;color:#123f8e!important}
+.srp-nav .nav-ico,.admin-tool-dots,.srp-feature-scroll .sf-dots{color:var(--srp-blue)!important}
+.srp-top-search,.header-search,.admin-search,.srp-feature-search{background:#f5f8fd!important;border:1px solid #dbe4f1!important;border-radius:11px!important}
+.srp-top-search:focus-within,.header-search:focus-within,.admin-search:focus-within{border-color:var(--srp-blue)!important;box-shadow:0 0 0 3px #1557c018!important}
+.srp-top-search button,.header-search button,.btn,.srp-primary-btn,.srp-help-button{background:var(--srp-blue)!important;color:#fff!important;border-color:var(--srp-blue)!important;border-radius:10px!important}
+.srp-top-search button:hover,.header-search button:hover,.btn:hover,.srp-primary-btn:hover{background:var(--srp-blue-dark)!important}
+.btn-outline,.srp-secondary-btn{background:#fff!important;color:var(--srp-blue)!important;border:1px solid #c9d8f0!important}
+.danger-btn,.btn-danger,.admin-logout{color:#fff!important;background:var(--srp-red)!important;border-color:var(--srp-red)!important}
+.admin-logout{background:transparent!important;color:var(--srp-red)!important;border:0!important}
+.market-hero,.srp-welcome-hero{background:linear-gradient(120deg,#eaf1ff,#fff)!important;border:1px solid #dce6f6!important;border-radius:22px!important}
+.market-copy h1,.srp-welcome-copy h1{color:var(--srp-ink)!important}
+.market-copy h1 em,.srp-welcome-copy h1 em,.market-kicker,.eyebrow,.srp-kicker{color:var(--srp-blue)!important}
+.market-copy p,.srp-welcome-copy p{color:#536176!important}
+.market-float,.panel,.auth-panel,.product-card,.market-roles a,.srp-quick-actions a,.srp-seller-cta,.srp-help-band{background:#fff!important;border:1px solid var(--srp-line)!important;border-radius:15px!important;box-shadow:0 8px 26px rgba(15,35,70,.045)!important}
+.market-banner,.footer{background:#101b2d!important}
+.market-link,.srp-help-band a,.srp-feature-link{color:var(--srp-blue)!important}
+.market-category{border-radius:14px!important}
+.product-info h3,.page-title,.market-section-head h2,.section-head h2,.admin-nav-head h2,.admin-workspace-head h2{color:var(--srp-ink)!important}
+.price,.product-info .price,.sale-price{color:var(--srp-blue)!important}
+.sale,.discount,.badge-sale,.offer-badge{background:#fff0f0!important;color:#c62828!important;border-color:#ffd7d7!important}
+.stat{background:#f1f5ff!important;border:1px solid #e0e9fa!important;border-radius:12px!important}
+.stat strong{color:var(--srp-blue)!important}
+.field input,.field textarea,.field select,input,select,textarea{color:var(--srp-ink)}
+.field input:focus,.field textarea:focus,.field select:focus,input:focus,select:focus,textarea:focus{border-color:var(--srp-blue)!important;outline:0;box-shadow:0 0 0 3px #1557c018!important}
+.srp-glow-dock{background:#101b2d!important;border:1px solid #263a59!important}
+.srp-glow-dock .list a{color:#c4cee0!important}
+.srp-glow-dock .list.active a{color:#fff!important}
+.srp-glow-dock .indicator{background:#4d8df0!important}
+.srp-ai-fab,.srp-ai-compose button{background:var(--srp-blue)!important;color:#fff!important}
+.srp-ai-head{background:#101b2d!important}
+.srp-ai-panel{background:#fff!important;border:1px solid var(--srp-line)!important}
+.admin-tool-scroll,.srp-feature-scroll{overscroll-behavior:contain;scrollbar-color:#b9c9e3 #f3f6fb}
+.admin-tool-link,.srp-feature-scroll .srp-feature{border-radius:9px!important}
+.admin-tool-link[hidden],.srp-feature[hidden]{display:none!important}
+@media(max-width:760px){.srp-has-rail{padding-left:0!important}.srp-rail{background:#fff!important}.srp-mobile-menu{background:#eaf1ff!important;color:var(--srp-blue)!important;border:1px solid #d7e4fb!important;border-radius:10px!important}.market-hero{border-radius:17px!important}.srp-glow-dock{background:#101b2d!important}.srp-ai-fab{background:var(--srp-blue)!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
