@@ -34,3 +34,6 @@
 
 @media(max-width:900px){.admin-console{grid-template-columns:1fr}.admin-navigator{position:relative;top:auto}.admin-tool-scroll{height:360px;min-height:260px}.admin-workspace-head h2{font-size:19px}}
 @media(max-width:560px){.admin-product-form{grid-template-columns:1fr}.admin-product-form .wide{grid-column:auto}.admin-product-head{flex-direction:column}.admin-workspace .panel{padding:16px}}
+
+/* SRP marketplace design tokens */
+:root{--ink:#18231f;--green:#176b50;--sage:#e8f1eb;--cream:#f5f6f2;--paper:#fff;--gold:#c58a43;--muted:#6d7972;--line:#e5eae5;--shadow:0 14px 40px rgba(24,35,31,.07)}
