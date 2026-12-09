@@ -9,7 +9,9 @@ function injectShell(){
  const app=$('#app');if(!app||!$('#app>header.shell')||$('.srp-rail'))return;
  document.body.classList.add('srp-has-rail');
  const rail=document.createElement('aside');rail.className='srp-rail';rail.innerHTML='<div class="srp-nav-label">MAIN MENU</div><nav class="srp-nav">'+nav.map((n,i)=>'<a class="'+(location.pathname.endsWith(n[1])?'active':'')+'" href="./'+n[1]+'"><span class="nav-ico">'+n[2]+'</span>'+n[0]+'</a>').join('')+'</nav><div class="srp-nav-label">SHOP BY CATEGORY</div><nav class="srp-nav">'+categories.map(c=>'<a href="./shop.html?category='+encodeURIComponent(c[1])+'"><span class="nav-ico">›</span>'+c[0]+'</a>').join('')+'</nav><div class="srp-rail-bottom"><a href="./srp-control-room-8x4m.html" class="srp-nav"><span class="nav-ico">◆</span> Admin control room</a></div>';
+
  document.body.appendChild(rail);
+ injectGlowDock();
  const header=$('#app>header.shell'),top=$('.topline',header),form=$('#globalsearch',header)||$('form.header-search',header);
  const menu=document.createElement('button');menu.className='srp-mobile-menu';menu.type='button';menu.textContent='☰';menu.setAttribute('aria-label','Open navigation');menu.onclick=()=>rail.classList.toggle('open');
  const brandrow=document.createElement('div');brandrow.className='srp-top-brandrow';
@@ -29,6 +31,18 @@ function injectShell(){
  if(main&&pageName()==='admin')injectCommission(main);
  const oldFab=$('#chatfab');if(oldFab)oldFab.remove();const oldChat=$('#chatbox');if(oldChat)oldChat.remove();
  injectAI();
+}
+function injectGlowDock(){
+ if($('.srp-glow-dock'))return;
+ if(!document.querySelector('link[data-srp-fa]')){const fa=document.createElement('link');fa.rel='stylesheet';fa.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css';fa.dataset.srpFa='1';document.head.append(fa)}
+ const items=[['Home','./index.html','fa-house'],['Account','./account.html','fa-user'],['Support','./support.html','fa-comment'],['Orders','./orders.html','fa-box-open'],['Seller','./seller-dashboard.html','fa-store']];
+ const dock=document.createElement('nav');dock.className='srp-glow-dock';dock.setAttribute('aria-label','Quick navigation');
+ dock.innerHTML='<ul>'+items.map((x,i)=>'<li class="list '+(i===0?'active':'')+'" style="--clr:'+['#f44336','#ffa117','#0fc70f','#2196f3','#b145e9'][i]+'"><a href="'+x[1]+'" aria-label="'+x[0]+'" title="'+x[0]+'"><span class="icon"><i class="fa-regular '+x[2]+'"></i></span><span class="dock-label">'+x[0]+'</span></a></li>').join('')+'<div class="indicator"></div></ul>';
+ const current=location.pathname.split('/').pop()||'index.html';const active=[...dock.querySelectorAll('.list')].findIndex((li)=>li.querySelector('a').getAttribute('href').replace('./','')===current);
+ const selected=active<0?0:active;dock.querySelectorAll('.list')[selected].classList.add('active');
+ const move=()=>{const li=dock.querySelectorAll('.list')[selected];dock.style.setProperty('--dock-index',selected);};
+ dock.querySelectorAll('.list a').forEach((a,i)=>a.addEventListener('click',()=>{dock.querySelectorAll('.list').forEach(x=>x.classList.remove('active'));a.parentElement.classList.add('active');dock.style.setProperty('--dock-index',i)}));
+ document.body.append(dock);move();
 }
 function pageName(){return $('#app')?.dataset.page||''}
 function injectAccount(main){if($('.srp-account-features',main))return;const section=document.createElement('section');section.className='srp-feature-section srp-account-features';section.innerHTML='<div class="srp-feature-head"><div><h2>My SRP Account</h2><p>20 customer tools in one place</p></div><span class="srp-count">20 FEATURES</span></div><div class="srp-feature-grid">'+card(account)+'</div>';const intro=$('.page-intro',main);(intro||main.firstElementChild)?.after(section)}
