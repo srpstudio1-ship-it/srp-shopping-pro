@@ -1536,26 +1536,9 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       </div>
     `).join("");
   }
-  document.getElementById("walletAddBtn").addEventListener("click", () => {
-    const amt = Number(document.getElementById("walletAddAmt").value);
-    if (!amt || amt <= 0) return toast("Enter valid amount");
-    state.walletBalance += amt;
-    state.walletTx.unshift({ id: "TX-" + Date.now().toString().slice(-3), date: "2026-12-10", label: "Added via UPI", amount: amt, type: "credit" });
-    saveState(); renderAll(); toast(`Added ${fmt(amt)} to Wallet!`);
-  });
-  document.getElementById("walletWithdrawBtn").addEventListener("click", () => {
-    const amt = Number(document.getElementById("walletAddAmt").value);
-    if (!amt || amt > state.walletBalance) return toast("Insufficient wallet balance");
-    state.walletBalance -= amt;
-    state.walletTx.unshift({ id: "TX-" + Date.now().toString().slice(-3), date: "2026-12-10", label: "Bank Withdrawal", amount: amt, type: "debit" });
-    saveState(); renderAll(); toast(`Withdrawn ${fmt(amt)} to Bank`);
-  });
-  document.getElementById("walletScratchBtn").addEventListener("click", () => {
-    const bonus = Math.floor(15 + Math.random() * 45);
-    state.walletBalance += bonus;
-    state.walletTx.unshift({ id: "TX-" + Date.now().toString().slice(-3), date: "2026-12-10", label: "Daily Scratch Bonus", amount: bonus, type: "credit" });
-    saveState(); renderAll(); toast(`🎁 You won ${fmt(bonus)} cashback!`);
-  });
+  document.getElementById("walletAddBtn").addEventListener("click", () => toast("Top-ups are disabled until a payment gateway and verified webhook are connected. No money has been credited."));
+  document.getElementById("walletWithdrawBtn").addEventListener("click", () => toast("Withdrawals are not enabled until a verified payout provider is connected."));
+  document.getElementById("walletScratchBtn").addEventListener("click", () => toast("Rewards are not enabled yet."));
   document.getElementById("walletFilter").addEventListener("change", renderWallet);
 
   // ===== PASSWORD-PROTECTED ADMIN PANEL (50 WORKING FEATURES) =====
@@ -1571,17 +1554,12 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
         <div class="panel" style="max-width:380px;margin:20px auto;text-align:center">
           <div style="font-size:38px;margin-bottom:8px">🔐</div>
           <h3 style="margin-bottom:6px">SRP Admin Authentication</h3>
-          <p class="muted" style="margin-bottom:12px">Enter Admin Password to unlock all 50 working admin features.<br>(Default: <strong style="color:var(--gold)">SRP@2026</strong>)</p>
+          <p class="muted" style="margin-bottom:12px">Enter Admin Password to unlock all 50 working admin features.<br>(Server authentication required)</p>
           <input type="password" id="adminPassInput" placeholder="Enter Admin Password" style="width:100%;margin-bottom:10px">
           <button class="btn btn-gold btn-full" id="adminUnlockBtn">Unlock Admin Panel</button>
         </div>
       `;
-      document.getElementById("adminUnlockBtn").addEventListener("click", () => {
-        const val = document.getElementById("adminPassInput").value;
-        if (val === state.adminPassword) {
-          state.adminUnlocked = true; saveState(); renderAdminModal(); toast("Admin Panel Unlocked 🔓");
-        } else toast("Incorrect Admin Password!");
-      });
+      document.getElementById("adminUnlockBtn").disabled = true; document.getElementById("adminUnlockBtn").textContent = "Secure admin login not connected"; document.getElementById("adminPassInput").disabled = true;
       return;
     }
 
