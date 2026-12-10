@@ -2959,6 +2959,7 @@ function setDeliveryMapPoint(latitude, longitude, context, options = {}) {
   const lng = Number(longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   const source = options.source || 'map';
+  const previousLocation = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
   const location = {
     latitude: lat,
     longitude: lng,
@@ -2967,8 +2968,25 @@ function setDeliveryMapPoint(latitude, longitude, context, options = {}) {
     capturedAt: new Date().toISOString()
   };
 
-  if (context === 'checkout') checkoutCtx.location = location;
-  else pendingSavedAddressLocation = location;
+  if (context === 'checkout') {
+    checkoutCtx.location = location;
+    if (source === 'map') {
+      checkoutCtx.pincode = '';
+      const pinInput = document.getElementById('coPincode');
+      if (pinInput) pinInput.value = '';
+      if (previousLocation) {
+        checkoutCtx.address = '';
+        const addressInput = document.getElementById('coAddress');
+        if (addressInput) addressInput.value = '';
+      }
+    }
+  } else {
+    pendingSavedAddressLocation = location;
+    if (source === 'map' && previousLocation) {
+      const addressInput = document.getElementById('newAddrInput');
+      if (addressInput) addressInput.value = '';
+    }
+  }
 
   if (srpDeliveryMap && srpDeliveryMapContext === context && window.L) {
     if (!srpDeliveryMapMarker) {
