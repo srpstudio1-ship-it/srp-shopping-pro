@@ -649,7 +649,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
         <span class="pill-badge">20 User Features</span>
       </div>
     </div>
-    <div class="feature-grid" id="userFeaturesGrid"></div>
+    <input class="feature-search" data-feature-search="user" placeholder="Search account features..."><div class="feature-grid" id="userFeaturesGrid"></div>
   </section>
 
   <!-- 4. ORDERS -->
@@ -678,7 +678,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       <div id="sellerChartBox" style="margin-bottom:12px"></div>
       <div class="chip-row" id="sellerTabChips"></div>
     </div>
-    <div class="feature-grid" id="sellerFeaturesGrid"></div>
+    <input class="feature-search" data-feature-search="seller" placeholder="Search seller features..."><div class="feature-grid" id="sellerFeaturesGrid"></div>
   </section>
 
   <!-- 6. WALLET (Ur) -->
@@ -1618,6 +1618,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       <div class="chip-row" style="margin-bottom:10px">
         ${adminTabs.map(t => `<button class="chip ${state.adminTab===t?"active":""}" onclick="state.adminTab='${t}';renderAdminModal()">${t.toUpperCase()}</button>`).join("")}
       </div>
+      <input class="feature-search" data-feature-search="admin" placeholder="Search 50 admin features...">
       <div class="feature-grid">
         ${filtered.map(f => `
           <div class="feat-card">
@@ -1769,6 +1770,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
     updateBadges();
   }
 
+  document.body.addEventListener("input", e => { if (!e.target.matches("[data-feature-search]")) return; const key=e.target.dataset.featureSearch; const grid=key==="admin"?document.querySelector("#adminBody .feature-grid"):document.getElementById(key+"FeaturesGrid"); if(!grid)return; const q=e.target.value.trim().toLowerCase(); grid.querySelectorAll(".feat-card").forEach(card=>{card.style.display=card.textContent.toLowerCase().includes(q)?"":"none";}); });
   renderAll();
 })();
 </script>
