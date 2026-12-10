@@ -1404,7 +1404,10 @@
     <div class="hub-header">
       <div class="hub-title-row">
         <h2>My Orders &amp; Live Tracking</h2>
-        <span class="hub-badge" id="ordersCountBadge">0 Orders</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn-sm-primary" onclick="openModal('aiModal')">🎧 Instant Help Chat</button>
+          <span class="hub-badge" id="ordersCountBadge">0 Orders</span>
+        </div>
       </div>
       <p class="muted">Track delivery OTP, download GST invoice, cancel, return, or reorder.</p>
     </div>
@@ -1459,26 +1462,19 @@
             <div class="qr-box" id="upiQrBox"></div>
             <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
               <button class="btn-sm-ghost" onclick="copyText('subhashrajpurohit406@okaxis')">Copy UPI ID</button>
-              <button class="btn-sm-ghost" onclick="downloadUpiQr()">⬇ Download QR</button>
-              <a id="upiDeepLink" href="upi://pay?pa=subhashrajpurohit406@okaxis&pn=Subhash%20Chandra%20Rajpurohit&am=500&cu=INR&tn=SRPWallet500" class="btn-sm-primary" style="text-decoration:none;flex:none;padding:7px 12px;" onclick="return launchUpiApp('upi', event)">Open UPI App</a>
+              <button class="btn-sm-primary" id="walletDownloadQrBtn" onclick="downloadUpiQr()">⬇ Download QR (₹500)</button>
             </div>
-            <div style="margin-top:7px;display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">
-              <button class="pager-btn" style="font-size:11px;padding:4px 9px;" onclick="launchUpiApp('gpay')">GPay</button>
-              <button class="pager-btn" style="font-size:11px;padding:4px 9px;" onclick="launchUpiApp('phonepe')">PhonePe</button>
-              <button class="pager-btn" style="font-size:11px;padding:4px 9px;" onclick="launchUpiApp('paytm')">Paytm</button>
-              <button class="pager-btn" style="font-size:11px;padding:4px 9px;" onclick="launchUpiApp('upi')">Any UPI</button>
-            </div>
-            <div id="upiFallbackNotice" style="display:none;margin-top:8px;padding:8px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.35);font-size:11px;color:#FDE68A;text-align:left;"></div>
             <div class="muted" style="margin-top:6px;font-size:11px;">Payee: <strong style="color:#E2E8F0;">Subhash Chandra Rajpurohit</strong><br/>UPI: <strong style="color:#6EE7B7;">subhashrajpurohit406@okaxis</strong></div>
           </div>
         </div>
 
         <div>
-          <label class="muted" style="display:block;">Upload Payment Screenshot * (Auto-Verified by OCR)</label>
-          <input type="file" id="walletProofFile" accept="image/*" onchange="handleWalletScreenshotSelect(this)" style="margin-top:4px;" />
+          <label class="muted" style="display:block;">Upload Up to 3 Payment Screenshots * (Sum Total Auto-Verified)</label>
+          <input type="file" id="walletProofFile" accept="image/*" multiple onchange="handleWalletScreenshotSelect(this)" style="margin-top:4px;" />
+          <div class="muted" style="font-size:11px;margin-top:4px;">Paid in split amounts by mistake? Upload 1 to 3 screenshots — their sum total will be counted!</div>
           <div id="walletOcrResultBox" style="display:none;" class="ocr-check-box"></div>
-          <button class="btn-primary" id="submitWalletBtn" style="width:100%;margin-top:10px;" onclick="submitWalletDeposit()">Verify Screenshot &amp; Submit Payment</button>
-          <p class="muted" style="margin-top:6px;">No manual UTR typing allowed (anti-fake shield). Upload your receipt showing exact amount, <b>Subhash Chandra Rajpurohit</b> / <b>subhashrajpurohit406@okaxis</b>, and UTR. Admin gets an instant alert sound &amp; sees your photo.</p>
+          <button class="btn-primary" id="submitWalletBtn" style="width:100%;margin-top:10px;" onclick="submitWalletDeposit()">Verify Screenshots &amp; Submit Payment</button>
+          <p class="muted" style="margin-top:6px;">No manual UTR typing allowed (anti-fake shield). Upload 1–3 receipts whose sum equals exact amount, showing <b>Subhash Chandra Rajpurohit</b> / <b>subhashrajpurohit406@okaxis</b> in <b>To</b>, and unique UTRs.</p>
         </div>
       </div>
     </div>
@@ -1561,21 +1557,37 @@
   <div class="modal-sheet" id="checkoutContent" style="max-width:600px;"></div>
 </div>
 
-<!-- SRP AI MODAL -->
+<!-- SRP AI & MEESHO-STYLE HELP CHAT MODAL -->
 <div class="modal-backdrop" id="aiModal">
   <div class="modal-sheet">
     <div class="modal-top">
       <div>
-        <h3 style="font-weight:800;">SRP AI — Gemini Shopping Assistant</h3>
-        <span class="muted">Ask for earbuds, neckbands, prices, order help, or paste Gemini API key</span>
+        <h3 style="font-weight:800;">SRP AI &amp; Instant Help Chat</h3>
+        <span class="muted">Meesho-style instant support • Legal FAQ • Orders • Wallet &amp; Refunds</span>
       </div>
       <button class="close-btn" onclick="closeModal('aiModal')">✕</button>
     </div>
     <div class="ai-chat-log" id="aiChatLog"></div>
+    <div id="helpRefundRequestBox" style="display:none;margin-bottom:8px;" class="info-card">
+      <div class="row-between" style="margin-bottom:6px;">
+        <strong>💸 Request Bank/UPI Refund (Out of Wallet)</strong>
+        <button class="btn-sm-ghost" onclick="document.getElementById('helpRefundRequestBox').style.display='none'">✕</button>
+      </div>
+      <p class="muted" style="font-size:11px;margin-bottom:6px;">Note: Orders paid via SRP Wallet are refunded to Wallet only. For eligible non-wallet refunds, submit your UPI ID for Admin approval:</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <input id="hrfAmt" type="number" placeholder="Amount (₹)" />
+        <input id="hrfUpi" placeholder="Your UPI ID (e.g. name@okaxis)" />
+      </div>
+      <input id="hrfReason" placeholder="Reason / Order ID" style="margin-top:6px;" />
+      <button class="btn-emerald" style="width:100%;margin-top:6px;" onclick="submitHelpRefundRequest()">Send Refund Request to Admin</button>
+    </div>
     <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
-      <button class="mini-chip" onclick="askSrpAi('Best earbuds under ₹1200?')">Best earbuds under ₹1200</button>
-      <button class="mini-chip" onclick="askSrpAi('Compare neckbands')">Compare neckbands</button>
-      <button class="mini-chip" onclick="askSrpAi('How does Wallet QR work?')">Wallet QR help</button>
+      <button class="mini-chip" onclick="askSrpAi('Track or cancel my order')">📦 Order / Cancel (48h)</button>
+      <button class="mini-chip" onclick="askSrpAi('I received a wrong or defective item, replace or refund')">🔄 Mistake / Replace</button>
+      <button class="mini-chip" onclick="askSrpAi('I do not want money in wallet, refund to bank')">💸 Wallet to Bank?</button>
+      <button class="mini-chip" onclick="askSrpAi('What are SRP Shopping legal terms, GST, and privacy policy?')">⚖️ Legal &amp; Policy</button>
+      <button class="mini-chip" onclick="askSrpAi('Best earbuds under ₹1200?')">🎧 Earbuds</button>
+      <button class="mini-chip" onclick="askSrpAi('How does 3-photo QR screenshot verification work?')">🧾 QR &amp; 3-Photo Help</button>
     </div>
     <div style="display:flex;gap:8px;">
       <input type="text" id="aiUserInput" placeholder="Ask SRP AI anything..." onkeydown="if(event.key==='Enter')sendAiChat()" />
@@ -1718,6 +1730,8 @@ const DEFAULT_STATE = {
       total: 999,
       paymentMethod: 'UPI Verified',
       status: 'Shipped',
+      policyType: 'Refundable',
+      confirmedAt: Date.now() - 3600000 * 6,
       otp: '4829',
       address: 'Jaipur, Rajasthan 302001'
     }
@@ -1778,7 +1792,20 @@ const DEFAULT_STATE = {
     gstRate: 18,
     giftCards: ['SRP100', 'SRP500'],
     blockedUsers: [],
-    blockedSellers: []
+    blockedSellers: [],
+    walletRefundRequests: [],
+    replacementClaims: [],
+    blockedPincodes: [],
+    flashSaleEnd: '',
+    categoryCommissions: {},
+    coinRatePct: 2,
+    coinValueInr: 1,
+    referralBonus: 50,
+    sellerTier: 'Gold',
+    tickerText: '🔥 SRP Mega Tech Fest • 100% Genuine Accessories • Instant OCR UPI Verification',
+    tickerEnabled: false,
+    failedAdminLogins: 0,
+    grievanceEmail: 'srpstudio1@gmail.com'
   },
   cartPrefs: {
     couponCode: '',
@@ -1805,6 +1832,11 @@ function loadState() {
       if (!merged.seller.kyc) merged.seller.kyc = JSON.parse(JSON.stringify(DEFAULT_STATE.seller.kyc));
       if (!merged.admin) merged.admin = JSON.parse(JSON.stringify(DEFAULT_STATE.admin));
       if (!Array.isArray(merged.admin.duplicateUtrLogs)) merged.admin.duplicateUtrLogs = [];
+      if (!Array.isArray(merged.admin.walletRefundRequests)) merged.admin.walletRefundRequests = [];
+      if (!Array.isArray(merged.admin.replacementClaims)) merged.admin.replacementClaims = [];
+      if (!Array.isArray(merged.admin.blockedPincodes)) merged.admin.blockedPincodes = [];
+      if (!merged.admin.categoryCommissions) merged.admin.categoryCommissions = {};
+      if (!merged.admin.grievanceEmail) merged.admin.grievanceEmail = 'srpstudio1@gmail.com';
       return merged;
     }
   } catch (e) {}
@@ -2041,7 +2073,7 @@ function renderPdpModal() {
         </div>
         <span class="rating-pill">${p.rating} ★ (${p.reviewsCount.toLocaleString('en-IN')})</span>
       </div>
-      <p class="muted" style="margin-top:6px;">Stock: <strong>${p.stock} units</strong> • Free Delivery • 7-Day Replacement</p>
+      <p class="muted" style="margin-top:6px;">Stock: <strong>${p.stock} units</strong> • Free Delivery • Policy: <strong>${p.policyType === 'Replacement' ? '48h Cancel / 7-Day Replacement' : 'Refundable to SRP Wallet'}</strong></p>
       <p style="margin-top:8px;font-size:13px;color:#E2E8F0;">${p.desc}</p>
     </div>
 
@@ -2326,8 +2358,7 @@ let checkoutCtx = {
   address: '',
   couponCode: '',
   payMethod: 'UPI',
-  proofDataUrl: '',
-  ocrReport: null,
+  proofs: [],
   scanning: false
 };
 
@@ -2359,8 +2390,7 @@ function initCheckoutCtx(items) {
     address: defAddr ? defAddr.line : '',
     couponCode: state.cartPrefs.couponCode || '',
     payMethod: state.cartPrefs.payMethod || 'UPI',
-    proofDataUrl: '',
-    ocrReport: null,
+    proofs: [],
     scanning: false
   };
   const pinMatch = (checkoutCtx.address || '').match(/\b(\d{6})\b/);
@@ -2521,10 +2551,7 @@ function renderCheckoutModal() {
           <div class="qr-box" id="coUpiQrBox"></div>
           <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
             <button class="btn-sm-ghost" onclick="copyText('${OFFICIAL_UPI_ID}')">Copy UPI ID</button>
-            <a href="${upiUri}" class="btn-sm-primary" style="text-decoration:none;flex:none;padding:7px 12px;" onclick="return launchCheckoutUpi('upi', ${t.grandTotal}, event)">Open UPI App</a>
-            <button class="pager-btn" style="font-size:11px;padding:4px 8px;" onclick="launchCheckoutUpi('gpay', ${t.grandTotal})">GPay</button>
-            <button class="pager-btn" style="font-size:11px;padding:4px 8px;" onclick="launchCheckoutUpi('phonepe', ${t.grandTotal})">PhonePe</button>
-            <button class="pager-btn" style="font-size:11px;padding:4px 8px;" onclick="launchCheckoutUpi('paytm', ${t.grandTotal})">Paytm</button>
+            <button class="btn-sm-primary" onclick="downloadUpiQr(${t.grandTotal}, 'Order')">⬇ Download QR (₹${t.grandTotal})</button>
           </div>
           <div class="muted" style="margin-top:6px;font-size:11px;">Pay exact <b>₹${t.grandTotal}</b> to <b>${OFFICIAL_PAYEE_NAME}</b> (${OFFICIAL_UPI_ID})</div>
         </div>
@@ -2542,14 +2569,14 @@ function renderCheckoutModal() {
   } else {
     body = `
       <div class="info-card">
-        <strong>🛡️ Step 3: Upload Payment Screenshot (Exact ₹${t.grandTotal})</strong>
-        <p class="muted" style="margin:4px 0 8px;">Same Smart OCR Checker as Wallet: verifies exact ₹${t.grandTotal}, receiver <b>Subhash Chandra Rajpurohit</b> in <b>To</b>, and unused UTR.</p>
-        <input type="file" id="coProofFile" accept="image/*" onchange="handleCheckoutScreenshotSelect(this, ${t.grandTotal})" />
-        <div id="coOcrResultBox" style="display:none;" class="ocr-check-box"></div>
+        <strong>🛡️ Step 3: Upload Up to 3 Payment Screenshots (Exact ₹${t.grandTotal})</strong>
+        <p class="muted" style="margin:4px 0 8px;">Same Smart OCR Checker as Wallet: upload 1–3 screenshots (sum total is counted!), verifies receiver <b>Subhash Chandra Rajpurohit</b> in <b>To</b>, and unique UTRs.</p>
+        <input type="file" id="coProofFile" accept="image/*" multiple onchange="handleCheckoutScreenshotSelect(this, ${t.grandTotal})" />
+        <div id="coOcrResultBox" style="${checkoutCtx.proofs.length ? 'display:block;' : 'display:none;'}" class="ocr-check-box"></div>
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn-sm-ghost" onclick="checkoutCtx.step=2;renderCheckoutModal();">← Back</button>
-        <button class="btn-emerald" style="flex:1;" onclick="submitUpiCheckoutOrder()">Verify Screenshot &amp; Place Order</button>
+        <button class="btn-emerald" style="flex:1;" onclick="submitUpiCheckoutOrder()">Verify Screenshots &amp; Place Order</button>
       </div>
     `;
   }
@@ -2577,6 +2604,9 @@ function renderCheckoutModal() {
       box.innerHTML = `<svg width="124" height="124" viewBox="0 0 ${sz} ${sz}">${rects}</svg><strong style="font-size:12px;">Pay Exact: ₹${t.grandTotal}</strong>`;
     }
   }
+  if (checkoutCtx.step === 3 && checkoutCtx.proofs.length) {
+    renderCheckoutOcrBox(t.grandTotal);
+  }
 }
 
 function saveCheckoutStep1() {
@@ -2601,70 +2631,136 @@ function saveCheckoutStep1() {
   renderCheckoutModal();
 }
 
-function launchCheckoutUpi(app, amt, ev) {
-  if (ev) ev.preventDefault();
-  const params = buildUpiParams(amt);
-  const schemes = { gpay: `tez://upi/pay?${params}`, phonepe: `phonepe://pay?${params}`, paytm: `paytmmp://pay?${params}`, upi: `upi://pay?${params}` };
-  try { window.location.href = schemes[app] || schemes.upi; } catch (e) {}
-  return false;
+async function runMultiPassOcrForFile(file, expectedAmt) {
+  const prep = await compressAndPreprocessImage(file);
+  let text = '';
+  let rep = null;
+  if (typeof Tesseract !== 'undefined' && Tesseract.recognize) {
+    const r1 = await Tesseract.recognize(prep.passA, 'eng');
+    text = r1.data.text || '';
+    rep = analyzeUpiReceiptOcr(text, expectedAmt);
+    if (!rep.amountMatched || !rep.detectedUtr) {
+      const r2 = await Tesseract.recognize(prep.passB, 'eng');
+      text += '\n' + (r2.data.text || '');
+      rep = analyzeUpiReceiptOcr(text, expectedAmt);
+    }
+    if (!rep.amountMatched || !rep.detectedUtr || !rep.payeeMatched) {
+      const r3 = await Tesseract.recognize(prep.passC, 'eng');
+      text += '\n' + (r3.data.text || '');
+      rep = analyzeUpiReceiptOcr(text, expectedAmt);
+    }
+    if (!rep.amountMatched && typeof Tesseract.createWorker === 'function') {
+      const w = await Tesseract.createWorker('eng');
+      try {
+        await w.setParameters({ tessedit_pageseg_mode: '11' });
+        const hc = document.createElement('canvas');
+        hc.width = prep.passA.width;
+        hc.height = Math.max(140, Math.round(prep.passA.height * 0.48));
+        hc.getContext('2d').drawImage(prep.passA, 0, 0, hc.width, hc.height, 0, 0, hc.width, hc.height);
+        const r4 = await w.recognize(hc);
+        text += '\n' + (r4.data.text || '');
+        rep = analyzeUpiReceiptOcr(text, expectedAmt);
+      } finally { await w.terminate(); }
+    }
+  } else {
+    rep = { rawText: '', expectedAmt, amountMatched: false, bestAmount: 0, detectedAmounts: [], primaryMismatch: null, detectedUtr: '', utrUsed: false, payeeMatched: false, payeeInFromOnly: false, isFailed: false, isSuccess: true, passedAll: false, offlineFallback: true };
+  }
+  return { dataUrl: prep.thumbDataUrl, ocrReport: rep };
+}
+
+function summarizeMultiProofs(items, expectedAmt) {
+  const seenUtrs = new Set();
+  let sumTotal = 0;
+  let allPayeeOk = items.length > 0;
+  let anyFailed = false;
+  let anyUtrUsed = false;
+  let anyDupInBatch = false;
+  let allUtrFound = items.length > 0;
+  let offlineFallback = false;
+
+  items.forEach(it => {
+    const r = it.ocrReport;
+    if (!r) return;
+    if (r.offlineFallback) offlineFallback = true;
+    if (r.isFailed) anyFailed = true;
+    if (!r.payeeMatched) allPayeeOk = false;
+    const u = r.detectedUtr ? normalizeUtr(r.detectedUtr) : '';
+    if (!u || u.length < 8) allUtrFound = false;
+    if (r.utrUsed) anyUtrUsed = true;
+    if (u && seenUtrs.has(u)) {
+      anyDupInBatch = true;
+      it.dupInBatch = true;
+    } else {
+      it.dupInBatch = false;
+      if (u) seenUtrs.add(u);
+      sumTotal += (r.bestAmount || 0);
+    }
+  });
+
+  const sumMatched = items.length > 0 && (sumTotal === expectedAmt || (items.length === 1 && items[0].ocrReport && items[0].ocrReport.amountMatched));
+  return { sumTotal, expectedAmt, sumMatched, allPayeeOk, anyFailed, anyUtrUsed, anyDupInBatch, allUtrFound, offlineFallback };
 }
 
 async function handleCheckoutScreenshotSelect(input, expectedAmt) {
-  const file = input.files && input.files[0];
-  if (!file) return;
+  const files = Array.from(input.files || []);
+  if (!files.length) return;
+  const remaining = 3 - checkoutCtx.proofs.length;
+  if (remaining <= 0) return showToast('Maximum 3 screenshots allowed! Remove one to add another.');
+  const toScan = files.slice(0, remaining);
   const box = document.getElementById('coOcrResultBox');
   box.style.display = 'block';
-  box.innerHTML = `<div class="row-between"><strong>🔍 Scanning Order Receipt...</strong><span class="muted" id="coOcrPct">20%</span></div><div class="ocr-progress-track"><div class="ocr-progress-fill" id="coOcrFill" style="width:20%;"></div></div>`;
+  box.innerHTML = `<div class="row-between"><strong>🔍 Scanning ${toScan.length} Screenshot(s)...</strong><span class="muted">Please wait</span></div><div class="ocr-progress-track"><div class="ocr-progress-fill" style="width:55%;"></div></div>`;
   checkoutCtx.scanning = true;
   try {
-    const prep = await compressAndPreprocessImage(file);
-    checkoutCtx.proofDataUrl = prep.thumbDataUrl;
-    let text = '';
-    if (typeof Tesseract !== 'undefined' && Tesseract.recognize) {
-      const r1 = await Tesseract.recognize(prep.passA, 'eng');
-      text = r1.data.text || '';
-      let rep = analyzeUpiReceiptOcr(text, expectedAmt);
-      if (!rep.amountMatched || !rep.detectedUtr) {
-        const r2 = await Tesseract.recognize(prep.passB, 'eng');
-        text += '\n' + (r2.data.text || '');
-        rep = analyzeUpiReceiptOcr(text, expectedAmt);
-      }
-      if (!rep.amountMatched && typeof Tesseract.createWorker === 'function') {
-        const w = await Tesseract.createWorker('eng');
-        try {
-          await w.setParameters({ tessedit_pageseg_mode: '11' });
-          const hc = document.createElement('canvas');
-          hc.width = prep.passA.width;
-          hc.height = Math.max(140, Math.round(prep.passA.height * 0.48));
-          hc.getContext('2d').drawImage(prep.passA, 0, 0, hc.width, hc.height, 0, 0, hc.width, hc.height);
-          const r3 = await w.recognize(hc);
-          text += '\n' + (r3.data.text || '');
-          rep = analyzeUpiReceiptOcr(text, expectedAmt);
-        } finally { await w.terminate(); }
-      }
-      checkoutCtx.ocrReport = rep;
-    } else {
-      checkoutCtx.ocrReport = { amountMatched: false, payeeMatched: false, detectedUtr: '', isFailed: false, offlineFallback: true };
+    for (const f of toScan) {
+      const res = await runMultiPassOcrForFile(f, expectedAmt);
+      checkoutCtx.proofs.push(res);
     }
     checkoutCtx.scanning = false;
-    const r = checkoutCtx.ocrReport;
-    box.innerHTML = `
-      <div class="ocr-grid">
-        <img src="${checkoutCtx.proofDataUrl}" class="ocr-thumb-preview" onclick="openRawProofPreview(checkoutCtx.proofDataUrl, 'Order Receipt')" />
-        <div>
-          <strong>${r.passedAll ? '🛡️ Receipt Verified!' : '📋 Order Receipt Scan'}</strong>
-          <div class="ocr-pills">
-            <span class="ocr-pill ${r.amountMatched ? 'ok' : 'fail'}">${r.amountMatched ? '✅ ₹' + expectedAmt + ' Matched' : '❌ Amount Not Found'}</span>
-            <span class="ocr-pill ${r.payeeMatched ? 'ok' : 'fail'}">${r.payeeMatched ? '✅ To: Subhash Chandra Rajpurohit' : r.payeeInFromOnly ? '❌ Only in From' : '❌ Receiver Not Matched'}</span>
-            <span class="ocr-pill ${r.detectedUtr && !r.utrUsed ? 'ok' : 'fail'}">${r.utrUsed ? '🚫 UTR Used' : r.detectedUtr ? '✅ UTR: ' + r.detectedUtr : '❌ UTR Missing'}</span>
-          </div>
-        </div>
-      </div>
-    `;
+    input.value = '';
+    renderCheckoutOcrBox(expectedAmt);
   } catch (e) {
     checkoutCtx.scanning = false;
     box.innerHTML = '<span style="color:#FDA4AF;">Error scanning screenshot. Please try a clearer image.</span>';
   }
+}
+
+function removeCheckoutProof(idx, expectedAmt) {
+  checkoutCtx.proofs.splice(idx, 1);
+  renderCheckoutOcrBox(expectedAmt);
+}
+
+function renderCheckoutOcrBox(expectedAmt) {
+  const box = document.getElementById('coOcrResultBox');
+  if (!box) return;
+  if (!checkoutCtx.proofs.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = 'block';
+  const summary = summarizeMultiProofs(checkoutCtx.proofs, expectedAmt);
+  const thumbs = checkoutCtx.proofs.map((p, idx) => {
+    const r = p.ocrReport || {};
+    return `
+      <div class="info-card" style="padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:center;justify-content:space-between;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <img src="${p.dataUrl}" class="ocr-thumb-preview" style="width:52px;height:68px;" onclick="openRawProofPreview(checkoutCtx.proofs[${idx}].dataUrl, 'Receipt #${idx+1}')" />
+          <div>
+            <strong style="font-size:12px;">Photo ${idx+1}: ₹${r.bestAmount || 0}</strong>
+            <div class="ocr-pills" style="margin-top:3px;">
+              <span class="ocr-pill ${r.payeeMatched?'ok':'fail'}">${r.payeeMatched?'✅ To: Subhash':'❌ Receiver'}</span>
+              <span class="ocr-pill ${r.detectedUtr && !r.utrUsed && !p.dupInBatch?'ok':'fail'}">${p.dupInBatch?'🚫 Same Photo':r.utrUsed?'🚫 UTR Used':r.detectedUtr?'✅ '+r.detectedUtr:'❌ No UTR'}</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn-rose" style="padding:4px 8px;font-size:11px;" onclick="removeCheckoutProof(${idx}, ${expectedAmt})">✕</button>
+      </div>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="row-between" style="margin-bottom:6px;">
+      <strong>🛡️ ${checkoutCtx.proofs.length}/3 Screenshot(s) Sum</strong>
+      <span class="ocr-pill ${summary.sumMatched?'ok':'fail'}">Total Found: ₹${summary.sumTotal} / ₹${expectedAmt}</span>
+    </div>
+    ${thumbs}
+  `;
 }
 
 function confirmWalletCheckoutOrder() {
@@ -2680,29 +2776,32 @@ function confirmWalletCheckoutOrder() {
 function submitUpiCheckoutOrder() {
   if (checkoutCtx.scanning) return showToast('Please wait, scanning screenshot...');
   const t = calcCheckoutTotals();
-  if (!checkoutCtx.proofDataUrl || !checkoutCtx.ocrReport) return showToast('Please upload your UPI payment screenshot!');
-  const r = checkoutCtx.ocrReport;
-  if (r.isFailed) return showToast('❌ Failed payment screenshot cannot be used!');
-  if (!r.offlineFallback) {
-    if (!r.amountMatched) return showToast(`❌ Exact ₹${t.grandTotal} not found in screenshot!`);
-    if (!r.payeeMatched) return showToast(r.payeeInFromOnly ? '❌ Name found only in From! Must be in To.' : '❌ Receiver Subhash Chandra Rajpurohit not matched!');
-    if (!r.detectedUtr || r.detectedUtr.length < 8) return showToast('❌ UTR not clearly visible in screenshot!');
+  if (!checkoutCtx.proofs.length) return showToast('Please upload 1 to 3 UPI payment screenshots!');
+  const s = summarizeMultiProofs(checkoutCtx.proofs, t.grandTotal);
+  if (s.anyFailed) return showToast('❌ Failed payment screenshot cannot be used!');
+  if (s.anyDupInBatch) return showToast('🚫 Duplicate screenshot uploaded in batch! Remove duplicate.');
+  if (s.anyUtrUsed) return showToast('🚫 One of the UTRs was already used!');
+  if (!s.offlineFallback) {
+    if (!s.sumMatched) return showToast(`❌ Sum total ₹${s.sumTotal} does not match ₹${t.grandTotal}! Upload remaining screenshot (max 3).`);
+    if (!s.allPayeeOk) return showToast('❌ Receiver Subhash Chandra Rajpurohit must be in "To" on all screenshots!');
+    if (!s.allUtrFound) return showToast('❌ UTR not clearly visible in one of the screenshots!');
   }
-  const normUtr = normalizeUtr(r.detectedUtr || ('ORD-' + Date.now()));
-  if (isUtrAlreadyUsed(normUtr)) return showToast(`🚫 UTR ${normUtr} was already used!`);
-  state.usedUtrs.push(normUtr);
+  const utrs = checkoutCtx.proofs.map((p, i) => normalizeUtr((p.ocrReport && p.ocrReport.detectedUtr) || ('ORD-' + Date.now() + '-' + i)));
+  utrs.forEach(u => { if (!state.usedUtrs.includes(u)) state.usedUtrs.push(u); });
   const dep = {
     id: 'ORDPAY-' + Math.floor(1000 + Math.random() * 9000),
     amount: t.grandTotal,
-    utr: normUtr,
+    utr: utrs.join(', '),
+    utrs,
     date: new Date().toLocaleString('en-IN'),
     status: 'Pending Admin Verification',
-    screenshotDataUrl: checkoutCtx.proofDataUrl,
-    ocrReport: r,
+    screenshotDataUrl: checkoutCtx.proofs[0].dataUrl,
+    screenshots: checkoutCtx.proofs.map(p => p.dataUrl),
+    ocrReport: checkoutCtx.proofs[0].ocrReport,
     isOrderPayment: true
   };
   state.pendingDeposits.unshift(dep);
-  finalizeCheckoutOrder(t, `UPI (${normUtr})`, 'Pending Payment Verification', dep.id);
+  finalizeCheckoutOrder(t, `UPI (${utrs.join('+')})`, 'Pending Payment Verification', dep.id);
   notifyAdminNewPayment(dep);
 }
 
@@ -2724,6 +2823,8 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
     total: t.grandTotal,
     paymentMethod: payMethodLabel,
     status: statusLabel,
+    policyType: checkoutCtx.items.some(ci => { const p = state.products.find(x => x.id === ci.id); return p && p.policyType === 'Replacement'; }) ? 'Replacement' : 'Refundable',
+    confirmedAt: Date.now(),
     otp: String(Math.floor(1000 + Math.random() * 9000)),
     address: `${checkoutCtx.name} (${checkoutCtx.phone}, ${checkoutCtx.email}) — ${checkoutCtx.address}, PIN: ${checkoutCtx.pincode}`,
     linkedDepId
@@ -2816,38 +2917,87 @@ function renderOrders() {
     box.innerHTML = '<div class="info-card"><p class="muted">No orders yet.</p></div>';
     return;
   }
-  box.innerHTML = state.orders.map(o => `
+  box.innerHTML = state.orders.map(o => {
+    const isCancelled = o.status.includes('Cancelled') || o.status.includes('Refunded');
+    const policy = o.policyType || 'Refundable';
+    const hrsElapsed = (Date.now() - (o.confirmedAt || Date.parse(o.date) || Date.now())) / 3600000;
+    const hrsLeft = Math.max(0, Math.round(48 - hrsElapsed));
+    return `
     <div class="info-card">
       <div class="row-between">
         <strong>Order #${o.id}</strong>
-        <span class="tag-pill ${o.status === 'Cancelled' ? 'tag-danger' : ''}">${o.status}</span>
+        <span class="tag-pill ${isCancelled ? 'tag-danger' : ''}">${o.status}</span>
       </div>
-      <div class="muted" style="margin:4px 0;">Date: ${o.date} • Pay: ${o.paymentMethod} • Delivery OTP: <strong>${o.otp}</strong></div>
+      <div class="muted" style="margin:4px 0;">Date: ${o.date} • Pay: ${o.paymentMethod} • OTP: <strong>${o.otp}</strong></div>
+      <div class="muted" style="font-size:11px;margin-bottom:4px;">Policy: <b>${policy}</b> ${policy === 'Replacement' && !isCancelled ? `(${hrsLeft > 0 ? hrsLeft + 'h left to cancel' : '48h cancel window closed'})` : ''}</div>
       <div style="margin:6px 0;">
         ${o.items.map(i => `<div style="font-size:12.5px;">• ${i.name} × ${i.qty} (₹${i.price})</div>`).join('')}
       </div>
-      <div class="row-between" style="margin-top:8px;">
+      <div class="row-between" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
         <strong>Total: ₹${o.total.toLocaleString('en-IN')} <span class="muted">(Comm: ₹${o.commission})</span></strong>
-        <div style="display:flex;gap:6px;">
-          ${o.status !== 'Cancelled' ? `<button class="btn-rose" onclick="cancelOrder('${o.id}')">Cancel</button>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${!isCancelled ? `<button class="btn-rose" onclick="cancelOrder('${o.id}')">Cancel</button>` : ''}
+          ${!isCancelled ? `<button class="btn-sm-primary" onclick="requestOrderReplacement('${o.id}')">Mistake / Replace</button>` : ''}
           <button class="btn-sm-ghost" onclick="reorderItems('${o.id}')">Reorder</button>
         </div>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function cancelOrder(id) {
   const o = state.orders.find(x => x.id === id);
-  if (!o || o.status === 'Cancelled') return;
-  o.status = 'Cancelled';
-  if (o.paymentMethod === 'WALLET' || o.paymentMethod === 'UPI') {
+  if (!o || o.status.includes('Cancelled') || o.status.includes('Refunded')) return;
+  const policy = o.policyType || 'Refundable';
+  if (policy === 'Replacement') {
+    const hrsElapsed = (Date.now() - (o.confirmedAt || Date.parse(o.date) || Date.now())) / 3600000;
+    if (hrsElapsed > 48) {
+      return showToast('⏳ Replacement orders can only be cancelled within 48 hours of confirmation! Use Mistake / Replace instead.');
+    }
+  }
+  o.status = 'Cancelled (Refunded to Wallet)';
+  if (/wallet|upi/i.test(o.paymentMethod || '')) {
     state.walletBalance += o.total;
-    state.walletTransactions.unshift({ id: 'REF-' + Date.now(), type: 'CREDIT', amount: o.total, note: `Refund ${o.id}`, date: new Date().toLocaleDateString('en-IN') });
+    state.walletTransactions.unshift({ id: 'REF-' + Date.now(), type: 'CREDIT', amount: o.total, note: `Refund ${o.id} (${policy})`, date: new Date().toLocaleDateString('en-IN') });
+    pushAppNotification(`Order #${o.id} Cancelled`, `₹${o.total} has been refunded to your SRP Wallet.`);
   }
   saveState();
   renderOrders();
-  showToast(`Order ${id} cancelled & refunded to Wallet`);
+  if (currentView === 'wallet') renderWallet();
+  showToast(`Order ${id} cancelled & ₹${o.total} refunded to SRP Wallet`);
+}
+
+function requestOrderReplacement(id) {
+  const o = state.orders.find(x => x.id === id);
+  if (!o || o.status.includes('Cancelled') || o.status.includes('Refunded')) return;
+  const allInStock = o.items.every(ci => {
+    const p = state.products.find(x => x.id === ci.id);
+    return p && p.stock >= ci.qty;
+  });
+  if (allInStock) {
+    o.items.forEach(ci => {
+      const p = state.products.find(x => x.id === ci.id);
+      if (p) p.stock -= ci.qty;
+    });
+    o.status = 'Replacement Dispatched (In Stock)';
+    o.otp = String(Math.floor(1000 + Math.random() * 9000));
+    state.admin.replacementClaims = state.admin.replacementClaims || [];
+    state.admin.replacementClaims.unshift({ id: 'REP-' + Date.now(), orderId: o.id, outcome: 'Replaced (In Stock)', date: new Date().toLocaleString('en-IN') });
+    pushAppNotification(`Replacement Approved #${o.id}`, `Item is in stock! Replacement dispatched with new OTP: ${o.otp}.`);
+    showToast(`✅ Mistake/Replacement approved! New OTP: ${o.otp}`);
+  } else {
+    o.status = 'Out of Stock — Refunded to Wallet';
+    state.walletBalance += o.total;
+    state.walletTransactions.unshift({ id: 'REF-' + Date.now(), type: 'CREDIT', amount: o.total, note: `Out-of-Stock Refund ${o.id}`, date: new Date().toLocaleDateString('en-IN') });
+    state.admin.replacementClaims = state.admin.replacementClaims || [];
+    state.admin.replacementClaims.unshift({ id: 'REP-' + Date.now(), orderId: o.id, outcome: 'Out of Stock — Refunded ₹' + o.total, date: new Date().toLocaleString('en-IN') });
+    pushAppNotification(`Out of Stock Refund #${o.id}`, `Replacement item is out of stock, so ₹${o.total} was refunded to your SRP Wallet.`);
+    showToast(`⚠️ Out of stock! ₹${o.total} refunded to your SRP Wallet.`);
+  }
+  saveState();
+  renderOrders();
+  renderHomeProducts();
+  if (currentView === 'wallet') renderWallet();
 }
 
 function reorderItems(id) {
@@ -2860,13 +3010,15 @@ function reorderItems(id) {
 // ==================== WALLET VIEW (REAL UPI QR + MULTI-PASS OCR SCREENSHOT CHECKER + ONE-TIME UTR) ====================
 const OFFICIAL_UPI_ID = 'subhashrajpurohit406@okaxis';
 const OFFICIAL_PAYEE_NAME = 'Subhash Chandra Rajpurohit';
-let currentWalletProof = { dataUrl: '', ocrReport: null, scanning: false };
+let currentWalletProofs = { items: [], scanning: false };
 
 function setWalletAmount(amt) {
   document.getElementById('walletAddAmount').value = amt;
   renderUpiQr();
-  if (currentWalletProof.ocrReport && currentWalletProof.ocrReport.rawText) {
-    currentWalletProof.ocrReport = analyzeUpiReceiptOcr(currentWalletProof.ocrReport.rawText, amt);
+  if (currentWalletProofs.items.length) {
+    currentWalletProofs.items.forEach(it => {
+      if (it.ocrReport && it.ocrReport.rawText) it.ocrReport = analyzeUpiReceiptOcr(it.ocrReport.rawText, amt);
+    });
     renderWalletOcrBox();
   }
 }
@@ -3006,8 +3158,8 @@ window.addEventListener('storage', (ev) => {
   }
 });
 
-function downloadUpiQr() {
-  const amt = Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
+function downloadUpiQr(customAmt, labelPrefix) {
+  const amt = customAmt ? Math.max(1, parseInt(customAmt, 10)) : Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
   const upiUri = `upi://pay?${buildUpiParams(amt)}`;
   const canvas = document.createElement('canvas');
   canvas.width = 520;
@@ -3069,42 +3221,11 @@ function downloadUpiQr() {
   showToast(`QR Code for ₹${amt} downloaded!`);
 }
 
-function launchUpiApp(app, ev) {
-  if (ev) ev.preventDefault();
-  const amt = Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
-  const params = buildUpiParams(amt);
-  const schemes = {
-    gpay: `tez://upi/pay?${params}`,
-    phonepe: `phonepe://pay?${params}`,
-    paytm: `paytmmp://pay?${params}`,
-    upi: `upi://pay?${params}`
-  };
-  const uri = schemes[app] || schemes.upi;
-  const notice = document.getElementById('upiFallbackNotice');
-  if (notice) notice.style.display = 'none';
-
-  let switched = false;
-  const onHide = () => { if (document.hidden) switched = true; };
-  document.addEventListener('visibilitychange', onHide, { once: true });
-
-  try {
-    window.location.href = uri;
-  } catch (err) {}
-
-  setTimeout(() => {
-    document.removeEventListener('visibilitychange', onHide);
-    if (!switched && notice) {
-      notice.style.display = 'block';
-      notice.innerHTML = `<strong>App didn't open automatically?</strong><br/>Tap <b>GPay / PhonePe / Paytm</b> above, scan the QR code, or <button class="btn-sm-ghost" style="padding:2px 6px;font-size:11px;" onclick="copyText('${OFFICIAL_UPI_ID}')">Copy ${OFFICIAL_UPI_ID}</button> and pay exact <b>₹${amt}</b>, then upload your screenshot below.`;
-    }
-  }, 1400);
-  return false;
-}
-
 function renderUpiQr() {
   const amt = Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
   const upiUri = `upi://pay?${buildUpiParams(amt)}`;
-  document.getElementById('upiDeepLink').href = upiUri;
+  const dlBtn = document.getElementById('walletDownloadQrBtn');
+  if (dlBtn) dlBtn.textContent = `⬇ Download QR (₹${amt})`;
 
   let qrHtml = '';
   if (typeof qrcode === 'function') {
@@ -3283,7 +3404,8 @@ function extractUpiAmounts(rawText, expectedAmt) {
   }
 
   const primaryMismatch = !exactMatched && candidates.length > 0 ? candidates[0] : null;
-  return { exactMatched, detectedAmounts: [...new Set(candidates)], primaryMismatch };
+  const bestAmount = exactMatched ? expectedAmt : (candidates.length > 0 ? candidates[0] : 0);
+  return { exactMatched, bestAmount, detectedAmounts: [...new Set(candidates)], primaryMismatch };
 }
 
 function extractUpiUtr(rawText) {
@@ -3360,6 +3482,7 @@ function analyzeUpiReceiptOcr(rawText, expectedAmt) {
     rawText,
     expectedAmt,
     amountMatched: amtRes.exactMatched,
+    bestAmount: amtRes.bestAmount,
     detectedAmounts: amtRes.detectedAmounts,
     primaryMismatch: amtRes.primaryMismatch,
     detectedUtr: utr,
@@ -3373,153 +3496,72 @@ function analyzeUpiReceiptOcr(rawText, expectedAmt) {
 }
 
 async function handleWalletScreenshotSelect(input) {
-  const file = input.files && input.files[0];
-  if (!file) return;
+  const files = Array.from(input.files || []);
+  if (!files.length) return;
+  const remaining = 3 - currentWalletProofs.items.length;
+  if (remaining <= 0) return showToast('Maximum 3 screenshots allowed! Remove one to upload another.');
+  const toScan = files.slice(0, remaining);
+  const expectedAmt = Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
   const box = document.getElementById('walletOcrResultBox');
   box.style.display = 'block';
   box.innerHTML = `
-    <div class="row-between"><strong>🔍 Scanning Payment Screenshot...</strong><span class="muted" id="ocrPctLabel">10%</span></div>
-    <div class="ocr-progress-track"><div class="ocr-progress-fill" id="ocrProgressFill" style="width:10%;"></div></div>
-    <span class="muted">Preprocessing image &amp; checking ₹${document.getElementById('walletAddAmount').value || 500} + UTR + Subhash Chandra Rajpurohit...</span>
+    <div class="row-between"><strong>🔍 Scanning ${toScan.length} Screenshot(s)...</strong><span class="muted">Multi-Pass OCR</span></div>
+    <div class="ocr-progress-track"><div class="ocr-progress-fill" style="width:55%;"></div></div>
+    <span class="muted">Checking ₹${expectedAmt} sum total + UTR + Subhash Chandra Rajpurohit...</span>
   `;
-  currentWalletProof = { dataUrl: '', ocrReport: null, scanning: true };
+  currentWalletProofs.scanning = true;
 
   try {
-    const prep = await compressAndPreprocessImage(file);
-    currentWalletProof.dataUrl = prep.thumbDataUrl;
-    const expectedAmt = Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
-
-    let combinedText = '';
-    if (typeof Tesseract !== 'undefined' && Tesseract.recognize) {
-      const setProg = (pct, msg) => {
-        const fill = document.getElementById('ocrProgressFill');
-        const lbl = document.getElementById('ocrPctLabel');
-        if (fill) fill.style.width = pct + '%';
-        if (lbl) lbl.textContent = msg || (pct + '%');
-      };
-
-      setProg(30, 'Pass 1/2...');
-      const resA = await Tesseract.recognize(prep.passA, 'eng', {
-        logger: m => { if (m.status === 'recognizing text') setProg(30 + Math.round(m.progress * 35), 'Pass 1/2...'); }
-      });
-      combinedText = resA.data.text || '';
-      let report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
-
-      if (!report.amountMatched || !report.detectedUtr) {
-        setProg(58, 'Pass 2/3 (Deep Scan)...');
-        const resB = await Tesseract.recognize(prep.passB, 'eng', {
-          logger: m => { if (m.status === 'recognizing text') setProg(58 + Math.round(m.progress * 20), 'Pass 2/3...'); }
-        });
-        combinedText = combinedText + '\n' + (resB.data.text || '');
-        report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
-      }
-      if (!report.amountMatched || !report.detectedUtr || !report.payeeMatched) {
-        setProg(74, 'Pass 3/4 (Color Scan)...');
-        const resC = await Tesseract.recognize(prep.passC, 'eng', {
-          logger: m => { if (m.status === 'recognizing text') setProg(74 + Math.round(m.progress * 14), 'Pass 3/4...'); }
-        });
-        combinedText = combinedText + '\n' + (resC.data.text || '');
-        report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
-      }
-      if (!report.amountMatched) {
-        setProg(88, 'Pass 4/4 (Hero Amount Crop)...');
-        const cropHero = (srcCanvas) => {
-          const hc = document.createElement('canvas');
-          hc.width = srcCanvas.width;
-          hc.height = Math.max(140, Math.round(srcCanvas.height * 0.48));
-          hc.getContext('2d').drawImage(srcCanvas, 0, 0, hc.width, hc.height, 0, 0, hc.width, hc.height);
-          return hc;
-        };
-        if (typeof Tesseract.createWorker === 'function') {
-          const worker = await Tesseract.createWorker('eng');
-          try {
-            await worker.setParameters({ tessedit_pageseg_mode: '11' });
-            const resD1 = await worker.recognize(cropHero(prep.passA));
-            combinedText += '\n' + (resD1.data.text || '');
-            report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
-            if (!report.amountMatched) {
-              const resD2 = await worker.recognize(cropHero(prep.passC));
-              combinedText += '\n' + (resD2.data.text || '');
-              report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
-            }
-          } finally {
-            await worker.terminate();
-          }
-        } else {
-          const resD = await Tesseract.recognize(cropHero(prep.passA), 'eng');
-          combinedText += '\n' + (resD.data.text || '');
-          report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
-        }
-      }
-
-      currentWalletProof.ocrReport = report;
-      currentWalletProof.scanning = false;
-
-      // UTR is extracted strictly from screenshot (no manual UTR input)
-    } else {
-      currentWalletProof.scanning = false;
-      currentWalletProof.ocrReport = {
-        rawText: '',
-        expectedAmt,
-        amountMatched: false,
-        detectedAmounts: [],
-        primaryMismatch: null,
-        detectedUtr: '',
-        utrUsed: false,
-        payeeMatched: false,
-        isFailed: false,
-        isSuccess: true,
-        passedAll: false,
-        offlineFallback: true
-      };
+    for (const f of toScan) {
+      const res = await runMultiPassOcrForFile(f, expectedAmt);
+      currentWalletProofs.items.push(res);
     }
+    currentWalletProofs.scanning = false;
+    input.value = '';
     renderWalletOcrBox();
   } catch (err) {
-    currentWalletProof.scanning = false;
-    box.innerHTML = `<span style="color:#FDA4AF;">Could not scan image (${err.message || 'error'}). You can still submit your UTR &amp; screenshot for Admin check.</span>`;
+    currentWalletProofs.scanning = false;
+    box.innerHTML = `<span style="color:#FDA4AF;">Could not scan image (${err.message || 'error'}). Please try a clearer image.</span>`;
   }
+}
+
+function removeWalletProof(idx) {
+  currentWalletProofs.items.splice(idx, 1);
+  renderWalletOcrBox();
 }
 
 function renderWalletOcrBox() {
   const box = document.getElementById('walletOcrResultBox');
-  const r = currentWalletProof.ocrReport;
-  if (!r) { box.style.display = 'none'; return; }
+  if (!currentWalletProofs.items.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
   box.style.display = 'block';
+  const expectedAmt = Math.max(10, parseInt(document.getElementById('walletAddAmount').value || '500', 10));
+  const summary = summarizeMultiProofs(currentWalletProofs.items, expectedAmt);
 
-  const amtPill = r.offlineFallback
-    ? `<span class="ocr-pill warn">OCR Offline — Admin Visual Check</span>`
-    : r.amountMatched
-      ? `<span class="ocr-pill ok">✅ Exact ₹${r.expectedAmt} Matched</span>`
-      : r.primaryMismatch
-        ? `<span class="ocr-pill fail">❌ Mismatch (Found ₹${r.primaryMismatch})</span>`
-        : `<span class="ocr-pill warn">⚠️ ₹${r.expectedAmt} Not Clear (Admin Check)</span>`;
-
-  const payeePill = r.offlineFallback ? '' : (r.payeeMatched
-    ? `<span class="ocr-pill ok">✅ To: Subhash Chandra Rajpurohit</span>`
-    : r.payeeInFromOnly
-      ? `<span class="ocr-pill fail">❌ Name Only in "From" (Must be in "To")</span>`
-      : `<span class="ocr-pill fail">❌ Receiver Not Matched</span>`);
-
-  const utrPill = r.detectedUtr
-    ? (r.utrUsed
-        ? `<span class="ocr-pill fail">🚫 UTR ${r.detectedUtr} Already Used!</span>`
-        : `<span class="ocr-pill ok">✅ UTR: ${r.detectedUtr}</span>`)
-    : `<span class="ocr-pill fail">❌ UTR Not Found in Screenshot</span>`;
-
-  const statusPill = r.isFailed
-    ? `<span class="ocr-pill fail">❌ Failed/Cancelled Receipt</span>`
-    : `<span class="ocr-pill ok">✅ Payment Status OK</span>`;
+  const rows = currentWalletProofs.items.map((it, idx) => {
+    const r = it.ocrReport || {};
+    return `
+      <div class="info-card" style="padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:center;justify-content:space-between;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <img src="${it.dataUrl}" class="ocr-thumb-preview" style="width:52px;height:68px;" alt="Receipt ${idx+1}" onclick="openRawProofPreview(currentWalletProofs.items[${idx}].dataUrl, 'Wallet Receipt #${idx+1}')" />
+          <div>
+            <strong style="font-size:12px;">Photo ${idx+1}: ₹${r.bestAmount || 0}</strong>
+            <div class="ocr-pills" style="margin-top:3px;">
+              <span class="ocr-pill ${r.payeeMatched?'ok':'fail'}">${r.payeeMatched?'✅ To: Subhash':'❌ Receiver'}</span>
+              <span class="ocr-pill ${r.detectedUtr && !r.utrUsed && !it.dupInBatch?'ok':'fail'}">${it.dupInBatch?'🚫 Same Photo':r.utrUsed?'🚫 UTR Used':r.detectedUtr?'✅ '+r.detectedUtr:'❌ No UTR'}</span>
+            </div>
+          </div>
+        </div>
+        <button class="btn-rose" style="padding:4px 8px;font-size:11px;" onclick="removeWalletProof(${idx})">✕</button>
+      </div>`;
+  }).join('');
 
   box.innerHTML = `
-    <div class="ocr-grid">
-      <img src="${currentWalletProof.dataUrl}" class="ocr-thumb-preview" alt="Receipt" onclick="openRawProofPreview(currentWalletProof.dataUrl, 'Uploaded Payment Screenshot')" />
-      <div>
-        <strong>${r.passedAll ? '🛡️ Receipt Verified by Smart Checker' : '📋 Screenshot Scan Summary'}</strong>
-        <div class="ocr-pills">${amtPill}${payeePill}${utrPill}${statusPill}</div>
-        <div class="muted" style="margin-top:4px;font-size:11px;">Tap thumbnail to zoom • Admin will also see this photo to confirm payment.</div>
-        ${r.rawText ? `<details style="margin-top:4px;"><summary class="muted" style="cursor:pointer;font-size:11px;">View OCR Read Text</summary><pre style="white-space:pre-wrap;font-size:10px;color:#94A3B8;max-height:90px;overflow:auto;margin-top:4px;">${r.rawText.replace(/</g,'&lt;').slice(0,500)}</pre></details>` : ''}
-      </div>
+    <div class="row-between" style="margin-bottom:6px;">
+      <strong>🛡️ ${currentWalletProofs.items.length}/3 Screenshot(s) Sum</strong>
+      <span class="ocr-pill ${summary.sumMatched?'ok':'fail'}">Sum Total: ₹${summary.sumTotal} / ₹${expectedAmt}</span>
     </div>
+    ${rows}
+    <div class="muted" style="font-size:11px;">Tap thumbnail to zoom • Admin will see all uploaded screenshots to confirm payment.</div>
   `;
 }
 
@@ -3555,9 +3597,11 @@ function openDepositProofPreview(depId) {
       <button class="close-btn" onclick="closeModal('proofPreviewModal')">✕</button>
     </div>
     ${ocrLine}
-    ${d.screenshotDataUrl
-      ? `<img src="${d.screenshotDataUrl}" style="width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#0B0F19;border:1px solid var(--border);" alt="UTR ${d.utr}" />`
-      : '<div class="info-card muted">No screenshot was attached to this UTR submission.</div>'}
+    ${(d.screenshots && d.screenshots.length)
+      ? d.screenshots.map((src, si) => `<div style="margin-bottom:8px;"><span class="muted" style="font-size:11px;">Screenshot #${si+1}</span><img src="${src}" style="width:100%;max-height:52vh;object-fit:contain;border-radius:12px;background:#0B0F19;border:1px solid var(--border);margin-top:4px;" alt="UTR ${d.utr}" /></div>`).join('')
+      : d.screenshotDataUrl
+        ? `<img src="${d.screenshotDataUrl}" style="width:100%;max-height:62vh;object-fit:contain;border-radius:12px;background:#0B0F19;border:1px solid var(--border);" alt="UTR ${d.utr}" />`
+        : '<div class="info-card muted">No screenshot was attached to this UTR submission.</div>'}
     ${d.status.startsWith('Pending') ? `
       <div style="display:flex;gap:8px;margin-top:12px;">
         <button class="btn-emerald" style="flex:1;" onclick="closeModal('proofPreviewModal');approveUtrDeposit('${d.id}', true)">Confirm Payment &amp; Credit ₹${d.amount}</button>
@@ -3568,73 +3612,70 @@ function openDepositProofPreview(depId) {
 }
 
 function submitWalletDeposit() {
-  if (currentWalletProof.scanning) return showToast('Please wait, scanning screenshot...');
+  if (currentWalletProofs.scanning) return showToast('Please wait, scanning screenshot...');
   const amt = parseInt(document.getElementById('walletAddAmount').value || '0', 10);
   if (amt < 10) return showToast('Minimum amount is ₹10');
-  if (!currentWalletProof.dataUrl || !currentWalletProof.ocrReport) {
-    return showToast('Please upload your payment screenshot first!');
+  if (!currentWalletProofs.items.length) {
+    return showToast('Please upload 1 to 3 payment screenshots first!');
   }
 
-  const r = currentWalletProof.ocrReport;
-  if (r.isFailed) {
-    return showToast('❌ Failed/Cancelled payment screenshot cannot be submitted!');
-  }
-  if (!r.offlineFallback) {
-    if (!r.amountMatched) {
-      return showToast(r.primaryMismatch
-        ? `❌ Amount mismatch: Receipt shows ₹${r.primaryMismatch}, expected ₹${amt}`
-        : `❌ Exact ₹${amt} not found in screenshot. Upload full clear receipt.`);
-    }
-    if (!r.payeeMatched) {
-      return showToast(r.payeeInFromOnly
-        ? '❌ Subhash Chandra Rajpurohit found ONLY in "From"! Must be in "To" (Receiver).'
-        : '❌ Receiver name / UPI ID (Subhash Chandra Rajpurohit / subhashrajpurohit406@okaxis) not matched in "To"!');
-    }
-    if (!r.detectedUtr || r.detectedUtr.length < 8) {
-      return showToast('❌ UTR / Transaction ID not clearly visible in screenshot. Upload full receipt.');
-    }
-  }
-
-  const normUtr = normalizeUtr(r.detectedUtr || ('OCR-' + Date.now()));
-  if (isUtrAlreadyUsed(normUtr)) {
+  const s = summarizeMultiProofs(currentWalletProofs.items, amt);
+  if (s.anyFailed) return showToast('❌ Failed/Cancelled payment screenshot cannot be submitted!');
+  if (s.anyDupInBatch) return showToast('🚫 Duplicate screenshot uploaded! Remove the duplicate photo.');
+  if (s.anyUtrUsed) {
     state.admin.duplicateUtrLogs.unshift({
-      utr: normUtr,
+      utr: 'DUP-BATCH',
       attemptedAmount: amt,
       date: new Date().toLocaleString('en-IN'),
       reason: 'Blocked reuse of already-used screenshot UTR'
     });
     saveState();
-    return showToast(`🚫 UTR ${normUtr} was already used! Each screenshot/UTR works only once.`);
+    return showToast('🚫 One of the screenshot UTRs was already used!');
+  }
+  if (!s.offlineFallback) {
+    if (!s.sumMatched) {
+      return showToast(`❌ Sum total ₹${s.sumTotal} does not match ₹${amt}! Upload remaining payment photo (max 3).`);
+    }
+    if (!s.allPayeeOk) {
+      return showToast('❌ Receiver Subhash Chandra Rajpurohit / subhashrajpurohit406@okaxis must be in "To" on all photos!');
+    }
+    if (!s.allUtrFound) {
+      return showToast('❌ UTR / Transaction ID not clearly visible in one of the screenshots.');
+    }
   }
 
-  state.usedUtrs.push(normUtr);
+  const utrs = currentWalletProofs.items.map((p, i) => normalizeUtr((p.ocrReport && p.ocrReport.detectedUtr) || ('OCR-' + Date.now() + '-' + i)));
+  utrs.forEach(u => { if (!state.usedUtrs.includes(u)) state.usedUtrs.push(u); });
+  const firstR = currentWalletProofs.items[0].ocrReport || {};
   const dep = {
     id: 'DEP-' + Math.floor(1000 + Math.random() * 9000),
     amount: amt,
-    utr: normUtr,
+    utr: utrs.join(', '),
+    utrs,
     date: new Date().toLocaleString('en-IN'),
     status: 'Pending Admin Verification',
-    screenshotDataUrl: currentWalletProof.dataUrl,
+    screenshotDataUrl: currentWalletProofs.items[0].dataUrl,
+    screenshots: currentWalletProofs.items.map(p => p.dataUrl),
     ocrReport: {
-      amountMatched: r.amountMatched,
-      payeeMatched: r.payeeMatched,
-      isFailed: r.isFailed,
-      detectedUtr: r.detectedUtr,
-      passedAll: r.passedAll
+      amountMatched: s.sumMatched,
+      payeeMatched: s.allPayeeOk,
+      isFailed: s.anyFailed,
+      detectedUtr: utrs.join(', '),
+      passedAll: s.sumMatched && s.allPayeeOk && !s.anyFailed
     }
   };
   state.pendingDeposits.unshift(dep);
 
   const fileEl = document.getElementById('walletProofFile');
   if (fileEl) fileEl.value = '';
-  currentWalletProof = { dataUrl: '', ocrReport: null, scanning: false };
+  currentWalletProofs = { items: [], scanning: false };
   const ocrBox = document.getElementById('walletOcrResultBox');
   if (ocrBox) { ocrBox.style.display = 'none'; ocrBox.innerHTML = ''; }
 
   saveState();
   renderWallet();
   notifyAdminNewPayment(dep);
-  showToast(`✅ ₹${amt} screenshot verified (UTR: ${normUtr}) & sent to Admin!`);
+  showToast(`✅ ₹${amt} (${dep.screenshots.length} photo(s)) verified & sent to Admin!`);
 }
 
 function renderWallet() {
@@ -3708,7 +3749,7 @@ const SELLER_FEATURES = [
   'Marketplace Policy Updates', 'Request Instant Payout'
 ];
 
-// ==================== 28 BRIEF, ZERO-DUPLICATE USEFUL ADMIN FEATURES ====================
+// ==================== 50 BRIEF, ZERO-DUPLICATE USEFUL ADMIN FEATURES ====================
 const ADMIN_FEATURES = [
   'Commission Rate (%)',
   'Wallet & Order Payment Approvals',
@@ -3737,7 +3778,29 @@ const ADMIN_FEATURES = [
   'Maintenance Mode Toggle',
   'Export / Import Backup JSON',
   'System Audit Trail',
-  'Reset Platform Defaults'
+  'Reset Platform Defaults',
+  'Wallet-to-Bank Refund Requests',
+  'Replacement & Mistake Claims Desk',
+  'Bulk Price & Discount Updater',
+  'Low-Stock & Reorder Alerts',
+  'Product Policy (Refund vs Replace)',
+  'Pincode Serviceability Blocker',
+  'Flash Sale Countdown Timer',
+  'Category Commission Overrides',
+  'GST & 1% TCS Tax Summary',
+  'Top Selling & Trending SKUs',
+  'Order GST Invoice Generator',
+  'Manual Wallet Credit / Debit',
+  'Official UPI Payee Config',
+  'Help Chat & Grievance Email',
+  'Loyalty Coin Rules & Value',
+  'Referral Bonus Settings',
+  'Seller Tier & Badge Control',
+  'Home Announcement Ticker',
+  'Customer Rating & NPS Summary',
+  'Zero-Stock Cleanup Tool',
+  'Admin Security & Login Logs',
+  'Platform Storage & Health Monitor'
 ];
 
 function renderFeatureScroller(hub) {
@@ -4084,21 +4147,47 @@ function renderAdminHub() {
   document.getElementById('adminContent').innerHTML = `
     <div class="modal-top">
       <div>
-        <h3>🛡️ SRP Admin Command Center (28 Tools)</h3>
-        <span class="muted">Commission: ${state.admin.commissionRate}% • Pending UTRs: ${state.pendingDeposits.filter(d => d.status.startsWith('Pending')).length}</span>
+        <h3>🛡️ SRP Admin Command Center (50 Tools)</h3>
+        <span class="muted">Commission: ${state.admin.commissionRate}% • Pending UTRs: ${state.pendingDeposits.filter(d => d.status.startsWith('Pending')).length} • Refund Reqs: ${(state.admin.walletRefundRequests||[]).filter(r=>r.status==='Pending Admin Review').length}</span>
       </div>
       <div style="display:flex;gap:6px;">
         <button class="btn-rose" onclick="adminUnlocked=false;closeModal('adminModal');showToast('Admin locked');">Lock</button>
         <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
     </div>
-    <input type="text" id="adminFeatureSearch" placeholder="Search 28 admin tools (products, KYC, payments, orders, coupons...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
+    <input type="text" id="adminFeatureSearch" placeholder="Search 50 admin tools (refund requests, products, KYC, payments, tax...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
     <div class="scroller-layout">
       <div class="vertical-scroller" id="adminScroller"></div>
       <div class="subsection-panel" id="adminSubsection"></div>
     </div>
   `;
   renderFeatureScroller('admin');
+}
+
+function approveWalletRefundRequest(reqId, approve) {
+  const req = (state.admin.walletRefundRequests || []).find(r => r.id === reqId);
+  if (!req || req.status !== 'Pending Admin Review') return;
+  if (approve) {
+    const deductAmt = Math.min(state.walletBalance, req.amount);
+    state.walletBalance = Math.max(0, state.walletBalance - deductAmt);
+    state.walletTransactions.unshift({
+      id: 'WRF-' + Date.now(),
+      type: 'DEBIT',
+      amount: deductAmt,
+      note: `Bank/UPI Refund Approved (${req.upiId})`,
+      date: new Date().toLocaleDateString('en-IN')
+    });
+    req.status = 'Approved & Deducted from Wallet';
+    pushAppNotification('Bank/UPI Refund Approved', `₹${deductAmt} has been deducted from your SRP Wallet and approved for ${req.upiId}.`);
+    showToast(`Approved! ₹${deductAmt} automatically deducted from user wallet.`);
+  } else {
+    req.status = 'Declined (Wallet Refund Only)';
+    pushAppNotification('Refund Request Declined', `Your ₹${req.amount} bank refund request was declined. Amount remains in your SRP Wallet only.`);
+    showToast('Request declined — money remains in SRP Wallet only.');
+  }
+  saveState();
+  renderSubsection('admin', 28);
+  if (currentView === 'wallet') renderWallet();
 }
 
 function approveUtrDeposit(depId, approve) {
@@ -4270,8 +4359,71 @@ function renderAdminSub(panel, idx) {
     body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state))">Copy Full Store Backup JSON</button><textarea id="admImportJson" rows="3" placeholder="Paste Backup JSON to restore..." style="margin-top:8px;"></textarea><button class="btn-sm-primary" style="margin-top:6px;" onclick="try{const d=JSON.parse(document.getElementById('admImportJson').value);state=Object.assign({},DEFAULT_STATE,d);saveState();renderHomeProducts();showToast('Backup restored!');}catch(e){showToast('Invalid JSON');}">Restore Backup</button>`;
   } else if (idx === 26) {
     body = state.admin.logs.slice(0, 15).map(l => `<div class="info-card muted">${l}</div>`).join('') || '<p class="muted">No audit logs yet.</p>';
-  } else {
+  } else if (idx === 27) {
     body = `<button class="btn-rose" onclick="localStorage.removeItem('${STORAGE_KEY}');state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.admin.password='SRP2026';saveState();renderHomeProducts();showToast('Platform reset to defaults');">Reset All Platform Data</button>`;
+  } else if (idx === 28) {
+    const reqs = state.admin.walletRefundRequests || [];
+    body = `<p class="muted" style="margin-bottom:8px;">When approved, amount is automatically deducted from user's SRP Wallet. When declined, money stays in user's SRP Wallet only.</p>` +
+      (reqs.length ? reqs.map(r => `
+        <div class="info-card">
+          <div class="row-between"><strong>${r.id} • ₹${r.amount}</strong><span class="tag-pill ${r.status.startsWith('Pending')?'tag-warn':r.status.startsWith('Approved')?'':'tag-danger'}">${r.status}</span></div>
+          <div class="muted" style="margin:4px 0;">User: ${r.userName} • UPI: <b>${r.upiId}</b> • ${r.date}</div>
+          <div class="muted" style="margin-bottom:6px;">Reason: ${r.reason}</div>
+          ${r.status === 'Pending Admin Review' ? `<div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="approveWalletRefundRequest('${r.id}', true)">Approve &amp; Deduct ₹${r.amount}</button><button class="btn-rose" onclick="approveWalletRefundRequest('${r.id}', false)">Decline (Wallet Only)</button></div>` : ''}
+        </div>`).join('') : '<div class="info-card muted">No wallet-to-bank refund requests from Help Chat yet.</div>');
+  } else if (idx === 29) {
+    const claims = state.admin.replacementClaims || [];
+    body = claims.length ? claims.map(c => `<div class="info-card row-between"><div><strong>${c.id} • Order #${c.orderId}</strong><div class="muted">${c.date}</div></div><span class="tag-pill">${c.outcome}</span></div>`).join('') : '<div class="info-card muted">No replacement or mistake claims yet.</div>';
+  } else if (idx === 30) {
+    body = `<div class="info-card"><label class="muted">Adjust All Product Prices by % (e.g. -10 for 10% off, 5 for +5%)</label><input id="admBulkPct" type="number" value="-5" /><button class="btn-primary" style="margin-top:8px;" onclick="const pct=parseFloat(document.getElementById('admBulkPct').value||'0');if(pct){state.products.forEach(p=>p.price=Math.max(49,Math.round(p.price*(1+pct/100))));saveState();renderHomeProducts();showToast('All prices adjusted by '+pct+'%');}">Apply Bulk Price Update</button></div>`;
+  } else if (idx === 31) {
+    const low = state.products.filter(p => p.stock < 25);
+    body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=25;saveState();renderHomeProducts();renderSubsection('admin',31);showToast('+25 restocked');">+25 Stock</button></div>`).join('') : '<div class="info-card muted">All products have 25+ units in stock.</div>';
+  } else if (idx === 32) {
+    body = state.products.map(p => `<div class="info-card row-between"><span>${p.name}</span><button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.policyType=(pr.policyType==='Replacement'?'Refundable':'Replacement');saveState();renderSubsection('admin',32);showToast('Policy updated');">${p.policyType==='Replacement'?'🔄 48h Replacement':'💰 Refundable'}</button></div>`).join('');
+  } else if (idx === 33) {
+    const pins = state.admin.blockedPincodes || [];
+    body = `<div class="info-card"><input id="admBlkPin" maxlength="6" placeholder="Block Pincode (e.g. 110099)" /><button class="btn-rose" style="margin-top:6px;" onclick="const v=document.getElementById('admBlkPin').value.trim();if(v.length===6){state.admin.blockedPincodes.push(v);saveState();renderSubsection('admin',33);}">Block Pincode</button></div>` + pins.map((p, i) => `<div class="info-card row-between"><span>🚫 ${p}</span><button class="btn-sm-ghost" onclick="state.admin.blockedPincodes.splice(${i},1);saveState();renderSubsection('admin',33);">Unblock</button></div>`).join('');
+  } else if (idx === 34) {
+    body = `<div class="info-card"><label class="muted">Flash Sale End Date/Time</label><input id="admFlashEnd" value="${state.admin.flashSaleEnd || ''}" placeholder="e.g. 2026-12-15 23:59" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.flashSaleEnd=document.getElementById('admFlashEnd').value.trim();saveState();showToast('Flash sale timer saved!');">Save Countdown</button></div>`;
+  } else if (idx === 35) {
+    const cats = ['Earbuds','Neckbands','Speakers','Handsfree','Chargers','Power Banks','Smartwatches'];
+    body = cats.map(c => `<div class="info-card row-between"><strong>${c}</strong><div style="display:flex;gap:6px;align-items:center;"><input id="cc_${c.replace(/\s/g,'')}" type="number" value="${(state.admin.categoryCommissions||{})[c] ?? state.admin.commissionRate}" style="width:65px;padding:5px;" /><button class="btn-sm-primary" onclick="state.admin.categoryCommissions=state.admin.categoryCommissions||{};state.admin.categoryCommissions['${c}']=parseFloat(document.getElementById('cc_${c.replace(/\s/g,'')}').value)||8;saveState();showToast('${c} commission saved');">Save %</button></div></div>`).join('');
+  } else if (idx === 36) {
+    const gmv = state.orders.reduce((s, o) => s + o.total, 0);
+    const gst = Math.round(gmv * ((state.admin.gstRate || 18) / 118));
+    const tcs = Math.round(gmv * 0.01);
+    body = `<div class="info-card"><h3>Total GMV: ₹${gmv.toLocaleString('en-IN')}</h3><p class="muted" style="margin-top:6px;">Estimated GST (${state.admin.gstRate||18}% incl.): <b>₹${gst.toLocaleString('en-IN')}</b> • 1% E-Commerce TCS: <b>₹${tcs.toLocaleString('en-IN')}</b></p></div>`;
+  } else if (idx === 37) {
+    const top = [...state.products].sort((a,b) => (b.reviewsCount||0) - (a.reviewsCount||0)).slice(0, 8);
+    body = top.map((p, i) => `<div class="info-card row-between"><span>#${i+1} ${p.name}</span><span class="tag-pill">${p.reviewsCount} sold/rev • ${p.rating}★</span></div>`).join('');
+  } else if (idx === 38) {
+    body = state.orders.map(o => `<div class="info-card row-between"><span>Invoice #${o.id} (₹${o.total})</span><button class="btn-sm-primary" onclick="copyText('SRP SHOPPING GST INVOICE\nOrder: ${o.id}\nDate: ${o.date}\nTotal: Rs.${o.total}\nAddress: ${o.address}')">Copy GST Invoice</button></div>`).join('');
+  } else if (idx === 39) {
+    body = `<div class="info-card"><input id="admManAmt" type="number" placeholder="Amount (₹)" /><input id="admManNote" placeholder="Reason (e.g. Goodwill Bonus)" style="margin-top:6px;" /><div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" style="flex:1;" onclick="const a=parseInt(document.getElementById('admManAmt').value||'0',10);const n=document.getElementById('admManNote').value.trim()||'Admin Credit';if(a>0){state.walletBalance+=a;state.walletTransactions.unshift({id:'ADM-'+Date.now(),type:'CREDIT',amount:a,note:n,date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('+₹'+a+' credited to Wallet');}">+ Credit Wallet</button><button class="btn-rose" style="flex:1;" onclick="const a=parseInt(document.getElementById('admManAmt').value||'0',10);const n=document.getElementById('admManNote').value.trim()||'Admin Debit';if(a>0){state.walletBalance=Math.max(0,state.walletBalance-a);state.walletTransactions.unshift({id:'ADM-'+Date.now(),type:'DEBIT',amount:a,note:n,date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('-₹'+a+' debited from Wallet');}">− Debit Wallet</button></div></div>`;
+  } else if (idx === 40) {
+    body = `<div class="info-card"><strong>Payee: ${OFFICIAL_PAYEE_NAME}</strong><div class="muted" style="margin-top:4px;">UPI ID: ${OFFICIAL_UPI_ID}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="copyText('${OFFICIAL_UPI_ID}')">Copy Official UPI ID</button></div>`;
+  } else if (idx === 41) {
+    body = `<div class="info-card"><label class="muted">Official Grievance &amp; Escalation Email (Help Chat)</label><input id="admGrEmail" value="${state.admin.grievanceEmail || 'srpstudio1@gmail.com'}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.grievanceEmail=document.getElementById('admGrEmail').value.trim()||'srpstudio1@gmail.com';saveState();showToast('Grievance email updated!');">Save Email</button></div>`;
+  } else if (idx === 42) {
+    body = `<div class="info-card"><label class="muted">Coin Earn % per Order</label><input id="admCoinPct" type="number" value="${state.admin.coinRatePct ?? 2}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.coinRatePct=parseFloat(document.getElementById('admCoinPct').value)||2;saveState();showToast('Coin earn rate updated!');">Save Coin Rules</button></div>`;
+  } else if (idx === 43) {
+    body = `<div class="info-card"><label class="muted">Referral Bonus (₹)</label><input id="admRefBonus" type="number" value="${state.admin.referralBonus ?? 50}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.referralBonus=parseInt(document.getElementById('admRefBonus').value,10)||50;saveState();showToast('Referral bonus updated!');">Save Bonus</button></div>`;
+  } else if (idx === 44) {
+    body = `<div class="info-card"><label class="muted">Current Seller Tier: <b>${state.admin.sellerTier || 'Gold'}</b></label><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">${['Bronze','Silver','Gold','Platinum'].map(t=>`<button class="${state.admin.sellerTier===t?'btn-sm-primary':'btn-sm-ghost'}" onclick="state.admin.sellerTier='${t}';saveState();renderSubsection('admin',44);showToast('Seller tier set to ${t}');">${t}</button>`).join('')}</div></div>`;
+  } else if (idx === 45) {
+    body = `<div class="info-card"><div class="row-between" style="margin-bottom:8px;"><span>Show Home Announcement Ticker</span><button class="btn-sm-primary" onclick="state.admin.tickerEnabled=!state.admin.tickerEnabled;saveState();renderSubsection('admin',45);">${state.admin.tickerEnabled?'ON':'OFF'}</button></div><input id="admTickTxt" value="${state.admin.tickerText || ''}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.tickerText=document.getElementById('admTickTxt').value.trim();saveState();showToast('Ticker updated!');">Save Ticker</button></div>`;
+  } else if (idx === 46) {
+    const avg = (state.products.reduce((s,p)=>s+p.rating,0) / Math.max(1,state.products.length)).toFixed(2);
+    body = `<div class="info-card"><h3>Average Store Rating: ${avg} ★</h3><p class="muted">Total Reviews Across Catalog: ${state.products.reduce((s,p)=>s+(p.reviewsCount||0),0).toLocaleString('en-IN')}</p></div>`;
+  } else if (idx === 47) {
+    const zeros = state.products.filter(p => p.stock === 0);
+    body = `<div class="info-card"><strong>Zero-Stock Products: ${zeros.length}</strong><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-emerald" onclick="state.products.forEach(p=>{if(p.stock===0)p.stock=15;});saveState();renderHomeProducts();renderSubsection('admin',47);showToast('All 0-stock items restocked to 15');">Restock All 0-Stock (+15)</button></div></div>`;
+  } else if (idx === 48) {
+    body = `<div class="info-card"><strong>Security Monitor</strong><p class="muted" style="margin-top:4px;">Failed Admin Login Attempts: <b>${state.admin.failedAdminLogins || 0}</b> • Used UTRs Locked: <b>${(state.usedUtrs||[]).length}</b></p></div>`;
+  } else {
+    const kb = Math.round(JSON.stringify(state).length / 1024);
+    body = `<div class="info-card"><strong>Storage Usage: ${kb} KB</strong><p class="muted" style="margin-top:4px;">Products: ${state.products.length} • Orders: ${state.orders.length} • Pending Deposits: ${state.pendingDeposits.length} • Notifications: ${state.notifications.length}</p></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Tool</span></div>${body}`;
 }
@@ -4322,7 +4474,7 @@ window.addEventListener('touchmove', onOrbMove, { passive: true });
 window.addEventListener('touchend', onOrbUp);
 
 const aiHistory = [
-  { role: 'bot', text: 'Namaste! Main SRP AI hoon (powered by Gemini). Ask me for earbuds, neckbands, speakers, chargers, or help with Wallet QR & Orders!' }
+  { role: 'bot', text: 'Namaste! Main SRP AI & Instant Help Chat hoon (Meesho-style instant support). Ask about Orders, 48h Cancellation, Replacements, Wallet Refunds, Legal Terms, or Products!' }
 ];
 
 function renderAiChat() {
@@ -4336,6 +4488,38 @@ function askSrpAi(prompt) {
   sendAiChat();
 }
 
+function openHelpRefundForm() {
+  const box = document.getElementById('helpRefundRequestBox');
+  if (box) box.style.display = 'block';
+}
+
+function submitHelpRefundRequest() {
+  const amt = parseInt(document.getElementById('hrfAmt').value || '0', 10);
+  const upi = (document.getElementById('hrfUpi').value || '').trim();
+  const reason = (document.getElementById('hrfReason').value || '').trim();
+  if (amt <= 0 || !upi.includes('@')) {
+    return showToast('Enter valid Amount and your UPI ID (e.g. name@okaxis)!');
+  }
+  const req = {
+    id: 'WRF-' + Math.floor(1000 + Math.random() * 9000),
+    userName: state.user.name || 'SRP Shopper',
+    amount: amt,
+    upiId: upi,
+    reason: reason || 'User requested bank/UPI refund instead of wallet',
+    status: 'Pending Admin Review',
+    date: new Date().toLocaleString('en-IN')
+  };
+  state.admin.walletRefundRequests = state.admin.walletRefundRequests || [];
+  state.admin.walletRefundRequests.unshift(req);
+  pushAppNotification('Wallet-to-Bank Refund Request Sent', `Request #${req.id} for ₹${amt} (${upi}) sent to Admin for approval.`);
+  if (adminUnlocked) playAdminPaymentAlertSound();
+  saveState();
+  document.getElementById('helpRefundRequestBox').style.display = 'none';
+  aiHistory.push({ role: 'bot', text: `✅ Your refund request #${req.id} for ₹${amt} (UPI: ${upi}) has been sent to Admin. If approved, ₹${amt} will be automatically deducted from your SRP Wallet. If declined, it stays in your SRP Wallet.` });
+  renderAiChat();
+  showToast(`Refund request #${req.id} sent to Admin!`);
+}
+
 async function sendAiChat() {
   const inp = document.getElementById('aiUserInput');
   const q = (inp.value || '').trim();
@@ -4345,13 +4529,18 @@ async function sendAiChat() {
   renderAiChat();
 
   const lower = q.toLowerCase();
+  const grEmail = (state.admin && state.admin.grievanceEmail) || 'srpstudio1@gmail.com';
+  const isForcing = /(force|insist|must|urgent|please|lawyer|court|consumer|police|fraud|cheated|want my money|give back|not wallet)/i.test(lower);
+  const isWalletBankRefund = /(wallet|bank|upi refund|don't want|dont want|not in wallet|withdraw|money back|refund)/i.test(lower);
+
   let reply = '';
   if (state.admin.geminiApiKey) {
     try {
+      const sysRules = `You are SRP AI & Instant Help Chat (Meesho-style instant support) for SRP Shopping (India). Strict rules: 1) Orders paid via SRP Wallet are strictly refunded to SRP Wallet ONLY—never back to bank from the website. 2) If user insists/forces too much, tell them to send a formal email to ${grEmail}. 3) NEVER publish or share any phone number anywhere. 4) Replacement orders can only be cancelled within 48 hours of confirmation; mistakes/defects are replaced if in stock or refunded to wallet if out of stock. 5) Answer legal questions under Indian Consumer Protection Act 2019 & E-Commerce Rules 2020 clearly. Keep reply under 80 words.`;
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(state.admin.geminiApiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: `You are SRP AI for SRP Shopping mobile accessories store in India. User asks: ${q}. Keep reply under 60 words.` }] }] })
+        body: JSON.stringify({ contents: [{ parts: [{ text: `${sysRules}\nUser: ${q}` }] }] })
       });
       const data = await res.json();
       reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -4359,18 +4548,35 @@ async function sendAiChat() {
   }
 
   if (!reply) {
-    if (lower.includes('earbud') || lower.includes('1200') || lower.includes('airpod')) {
+    if (isWalletBankRefund && (lower.includes('wallet') || lower.includes('bank') || lower.includes("don't want") || lower.includes('dont want'))) {
+      if (isForcing) {
+        reply = `⚖️ Policy Notice: Any order paid via **SRP Wallet** can ONLY be refunded to your SRP Wallet—there is no option to transfer wallet-paid money back to a bank account from the website. If you still wish to appeal formally, please send a formal email to **${grEmail}** with your Order ID. (For eligible non-wallet refunds, you can also submit an Admin Review Request below.)`;
+      } else {
+        reply = `💸 Instant Refund Solution: 1) If you paid from **SRP Wallet**, refunds go to **SRP Wallet only** (cannot be sent back to bank). 2) If you don't want non-wallet refund money in your wallet, tap **"Request Bank/UPI Refund"** below to notify Admin—if approved, it is auto-deducted from your wallet; if declined, it stays in your wallet. Need formal help? Email **${grEmail}**.`;
+      }
+      openHelpRefundForm();
+    } else if (lower.includes('legal') || lower.includes('law') || lower.includes('policy') || lower.includes('gst') || lower.includes('privacy') || lower.includes('terms') || lower.includes('court')) {
+      reply = `⚖️ SRP Shopping Legal & Compliance: 1) Complies with **Consumer Protection Act 2019** & **E-Commerce Rules 2020**. 2) All sellers undergo **Govt KYC** (PAN, GSTIN, Aadhaar last 4, Address) & category checks. 3) Prices include **18% GST** (download invoice in Account). 4) Wallet-paid orders refund strictly to Wallet. For formal legal or grievance notices, write to **${grEmail}**.`;
+    } else if (lower.includes('replace') || lower.includes('mistake') || lower.includes('defect') || lower.includes('wrong')) {
+      reply = `🔄 Instant Replacement Solution: Go to **Orders** and tap **"Mistake / Replace"** on your order. If the item is **in stock**, a free replacement is dispatched immediately with a new OTP. If it is **out of stock**, the full amount is automatically refunded to your **SRP Wallet**!`;
+    } else if (lower.includes('cancel') || lower.includes('order') || lower.includes('track') || lower.includes('48')) {
+      const latest = state.orders[0];
+      reply = `📦 Order Help: ${latest ? `Latest Order #${latest.id} is **${latest.status}** (OTP: ${latest.otp}). ` : ''}Refundable items can be cancelled anytime before delivery for an instant **SRP Wallet** refund. Replacement-only items can be cancelled within **48 hours** of order confirmation.`;
+    } else if (lower.includes('3-photo') || lower.includes('qr') || lower.includes('screenshot') || lower.includes('utr')) {
+      reply = `🧾 QR & 3-Photo Verification: Download the exact-amount UPI QR in Wallet or Checkout Step 2. Made a split payment by mistake? Upload **up to 3 screenshots**—our Smart OCR sums the total across all 3 photos, checks Subhash Chandra Rajpurohit in "To", and locks each UTR!`;
+    } else if (lower.includes('earbud') || lower.includes('1200') || lower.includes('airpod')) {
       reply = 'Top picks under ₹1,200: 1) boAt Airdopes 163 (₹899, 40H), 2) boAt Airdopes 141 (₹999, 42H), 3) boAt Airdopes Plus 224 (₹1,199, 60H Spatial Audio).';
     } else if (lower.includes('neckband')) {
       reply = 'Best Neckbands: OnePlus Bullets Wireless Z2 (₹1,999, 10min=20H) and boAt Rockerz 255 Z Plus (₹1,299, 50H playback).';
-    } else if (lower.includes('wallet') || lower.includes('qr') || lower.includes('utr')) {
-      reply = 'In Wallet, enter your exact amount (e.g. ₹500), scan the UPI QR, pay, and submit your 12-digit UTR. Admin verifies it so no fake payments can credit!';
     } else if (lower.includes('speaker')) {
       reply = 'Speakers in stock: boAt Stone 352 (₹1,399, IPX7), boAt Stone R 20W RGB (₹2,199), and JBL Go 3 (₹2,799, IP67).';
     } else {
-      reply = `I found ${state.products.length} verified mobile accessories in SRP Shopping. Try asking about earbuds, neckbands, GaN chargers, or use coupons SRP10 / SAVE100 in your Cart!`;
+      reply = `I'm SRP Instant Help Chat! I can help with Orders, 48h Cancellations, Replacements, Legal/GST FAQs, 3-Photo QR Checks, or Wallet Refunds (formal email: ${grEmail}).`;
     }
   }
+
+  // Safety filter: never expose phone numbers in Help Chat
+  reply = reply.replace(/(\+91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}/g, '[contact via ' + grEmail + ']');
 
   aiHistory.push({ role: 'bot', text: reply });
   renderAiChat();
