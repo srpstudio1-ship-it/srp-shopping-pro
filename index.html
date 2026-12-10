@@ -1226,6 +1226,26 @@
       color: #FDA4AF;
     }
   </style>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <style>
+    .login-form{width:100%;padding:8px 4px;color:var(--text);}
+    .login-title{font-size:22px;font-weight:800;text-align:center;margin-bottom:14px;background:linear-gradient(90deg,#fff,#C4B5FD);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .input-box{position:relative;display:flex;align-items:center;margin-bottom:12px;}
+    .input-box i{position:absolute;left:13px;color:var(--muted);font-size:14px;pointer-events:none;}
+    .input-box input{width:100%;padding:11px 12px 11px 38px;border-radius:12px;border:1px solid var(--border);background:rgba(15,23,42,0.8);color:var(--text);font-size:13px;outline:none;}
+    .input-box input:focus{border-color:var(--primary);}
+    .remember-forgot-box{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:14px;color:var(--muted);}
+    .remember-forgot-box label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+    .remember-forgot-box input[type="checkbox"]{width:auto;margin:0;}
+    .remember-forgot-box a{color:#A5B4FC;text-decoration:none;}
+    .login-btn{width:100%;padding:11px;border-radius:12px;border:none;background:linear-gradient(135deg,var(--primary),#8B5CF6);color:#fff;font-weight:700;font-size:14px;cursor:pointer;margin-bottom:10px;}
+    .google-login-btn{width:100%;padding:10px;border-radius:12px;border:1px solid var(--border);background:#fff;color:#0F172A;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;}
+    .auth-actions-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
+    .auth-actions-row button{flex:1;min-width:120px;}
+    .register{text-align:center;font-size:12.5px;color:var(--muted);margin-top:10px;}
+    .register a{color:#A5B4FC;font-weight:700;text-decoration:none;}
+    .header-auth-btn{padding:6px 11px;border-radius:10px;border:1px solid var(--border);background:rgba(99,102,241,0.16);color:#E0E7FF;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+  </style>
 </head>
 <body>
 
@@ -1259,6 +1279,7 @@
     </div>
 
     <div class="upr-actions">
+      <button class="header-auth-btn" id="openAuthBtn" onclick="openAuthModal()">Login</button>
       <button class="icon-btn" id="openNotifBtn" title="Notifications" onclick="openNotifModal()">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
@@ -1545,6 +1566,11 @@
 <!-- SCREENSHOT PROOF LIGHTBOX MODAL -->
 <div class="modal-backdrop" id="proofPreviewModal" style="z-index:1100;">
   <div class="modal-sheet" id="proofPreviewContent" style="max-width:520px;"></div>
+</div>
+
+<!-- LOGIN / REGISTER / GOOGLE / SWITCH / LOGOUT MODAL -->
+<div class="modal-backdrop" id="authModal">
+  <div class="modal-sheet" id="authContent" style="max-width:430px;"></div>
 </div>
 
 <!-- NOTIFICATION CENTER MODAL -->
@@ -1857,9 +1883,14 @@ function saveOrSwitchUserAccount() {
   state.user.name = name;
   state.user.phone = phone;
   state.user.email = email;
+  if (state.user.needsReapproval) {
+    state.user.reapprovalRequested = true;
+    pushAppNotification('User Re-Approval Requested', `Your updated basic details (${email}) were sent to Admin for approval.`);
+  }
   if (!state.accounts) state.accounts = {};
   state.activeAccountKey = email;
   saveState();
+  updateAuthHeaderBtn();
   renderSubsection('account', 0);
   showToast('User account saved & active: ' + email);
 }
@@ -1879,6 +1910,7 @@ function switchUserAccount(key) {
   state.seller = acc.seller || JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
   saveState();
   updateCartBadge(); updateWishBadge(); updateNotifBadge();
+updateAuthHeaderBtn();
   renderSubsection('account', 0);
   showToast('Switched to account: ' + key);
 }
@@ -1901,10 +1933,237 @@ async function pullCloudSync(manual) {
     if (remote && Array.isArray(remote.products)) {
       state = Object.assign({}, DEFAULT_STATE, remote);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderHomeProducts(); updateCartBadge(); updateWishBadge(); updateNotifBadge();
+      renderHomeProducts(); updateCartBadge(); updateWishBadge(); updateNotifBadge(); updateAuthHeaderBtn();
       if (manual) showToast('Synced latest store data from Cloud!');
     }
   } catch (e) {}
+}
+
+// ==================== LOGIN / REGISTER / GOOGLE / SWITCH / SIGN OUT ====================
+let authMode = 'login';
+let showSwitchList = false;
+
+function updateAuthHeaderBtn() {
+  const btn = document.getElementById('openAuthBtn');
+  if (!btn) return;
+  if (state.activeAccountKey) {
+    const nm = (state.user && state.user.name) ? state.user.name.split(' ')[0] : state.activeAccountKey.split('@')[0];
+    btn.textContent = '👤 ' + nm;
+  } else {
+    btn.textContent = 'Login';
+  }
+}
+
+function openAuthModal(showSwitch) {
+  showSwitchList = !!showSwitch;
+  renderAuthModal();
+  openModal('authModal');
+}
+
+function toggleAuthMode() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  renderAuthModal();
+}
+
+function forgotAuthPassword() {
+  const u = (document.getElementById('authUserInput') && document.getElementById('authUserInput').value.trim()) || '';
+  showToast(u ? `Password reset link sent to ${u} (or contact srpstudio1@gmail.com)` : 'Enter your Username/Email first to reset password.');
+}
+
+function renderAuthModal() {
+  const accKeys = Object.keys(state.accounts || {});
+  const box = document.getElementById('authContent');
+  if (!box) return;
+  box.innerHTML = `
+    <div class="modal-top" style="margin-bottom:4px;">
+      <span class="muted">${state.activeAccountKey ? 'Signed in: ' + state.activeAccountKey : 'Guest Session'}</span>
+      <button class="close-btn" onclick="closeModal('authModal')">✕</button>
+    </div>
+    <form class="login-form" onsubmit="event.preventDefault();submitAuthForm();">
+      <h1 class="login-title">${authMode === 'login' ? 'Login' : 'Register'}</h1>
+      <div class="input-box">
+        <i class="fa-solid fa-user"></i>
+        <input id="authUserInput" type="text" placeholder="Username or Email" value="${state.user.email || state.user.name || ''}" required>
+      </div>
+      <div class="input-box">
+        <i class="fa-solid fa-lock"></i>
+        <input id="authPassInput" type="password" placeholder="Password" required>
+      </div>
+      <div class="remember-forgot-box">
+        <label for="remember">
+          <input type="checkbox" id="remember" checked>
+          Remember me
+        </label>
+        <a href="javascript:void(0)" onclick="forgotAuthPassword()">Forgot Password</a>
+      </div>
+      <button type="submit" class="login-btn">${authMode === 'login' ? 'Login' : 'Register &amp; Sign In'}</button>
+      <button type="button" class="google-login-btn" onclick="loginWithGoogle()">
+        <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Login with Google
+      </button>
+      <div class="auth-actions-row">
+        <button type="button" class="btn-sm-ghost" onclick="showSwitchList=!showSwitchList;renderAuthModal();">🔄 Switch Account (${accKeys.length})</button>
+        ${state.activeAccountKey ? `<button type="button" class="btn-rose" onclick="signOutUser()">🚪 Sign Out / Log Out</button>` : ''}
+      </div>
+      ${showSwitchList ? `
+        <div class="info-card" style="margin-top:10px;">
+          <strong style="font-size:12px;">Saved Accounts</strong>
+          ${accKeys.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${accKeys.map(k => `<button type="button" class="btn-sm-ghost" onclick="switchUserAccount('${k.replace(/'/g, "\'")}');closeModal('authModal');">${k === state.activeAccountKey ? '✅ ' : ''}${k}</button>`).join('')}</div>` : '<p class="muted" style="margin-top:4px;">No other saved accounts yet.</p>'}
+        </div>` : ''}
+      <p class="register">
+        ${authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}
+        <a href="javascript:void(0)" onclick="toggleAuthMode()">${authMode === 'login' ? 'Register' : 'Login'}</a>
+      </p>
+    </form>
+  `;
+}
+
+function submitAuthForm() {
+  const userKey = (document.getElementById('authUserInput').value || '').trim().toLowerCase();
+  const pass = (document.getElementById('authPassInput').value || '').trim();
+  if (!userKey || !pass) return showToast('Enter Username/Email and Password');
+  if (!state.accounts) state.accounts = {};
+  const existing = state.accounts[userKey];
+  if (existing && existing.user) {
+    if (existing.user.suspended) return showToast('🚫 Account suspended by Admin.');
+    if (existing.user.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
+    if (authMode === 'login' && existing.user.password && existing.user.password !== pass) {
+      return showToast('Incorrect password!');
+    }
+    switchUserAccount(userKey);
+  } else {
+    state.activeAccountKey = userKey;
+    state.user.name = userKey.includes('@') ? userKey.split('@')[0] : userKey;
+    state.user.email = userKey;
+    state.user.password = pass;
+    state.user.suspended = false;
+    state.user.tempRemoved = false;
+    saveState();
+  }
+  updateAuthHeaderBtn();
+  closeModal('authModal');
+  showToast('Signed in as ' + userKey);
+}
+
+function loginWithGoogle() {
+  const typed = (document.getElementById('authUserInput') && document.getElementById('authUserInput').value.trim().toLowerCase()) || '';
+  const gEmail = typed.includes('@') ? typed : (typed ? typed + '@gmail.com' : 'google.user' + Math.floor(100 + Math.random() * 900) + '@gmail.com');
+  if (!state.accounts) state.accounts = {};
+  const existing = state.accounts[gEmail];
+  if (existing && existing.user && (existing.user.suspended || existing.user.tempRemoved)) {
+    return showToast('🚫 This Google account is suspended or temporarily removed by Admin.');
+  }
+  if (existing) {
+    switchUserAccount(gEmail);
+  } else {
+    state.activeAccountKey = gEmail;
+    state.user.name = gEmail.split('@')[0];
+    state.user.email = gEmail;
+    state.user.googleVerified = true;
+    saveState();
+  }
+  updateAuthHeaderBtn();
+  closeModal('authModal');
+  showToast('✅ Signed in with Google: ' + gEmail);
+}
+
+function signOutUser() {
+  saveState();
+  state.activeAccountKey = '';
+  state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
+  state.walletBalance = 0;
+  state.walletTransactions = [];
+  state.orders = [];
+  state.cart = [];
+  state.wishlist = [];
+  saveState();
+  updateCartBadge(); updateWishBadge(); updateNotifBadge(); updateAuthHeaderBtn();
+  if (currentView === 'account') renderSubsection('account', 0);
+  closeModal('authModal');
+  showToast('Signed out successfully!');
+}
+
+// ==================== ADMIN #51 & #52 SELLER / USER ACCOUNT CONTROL ====================
+function adminToggleSellerSuspend() {
+  state.seller.suspended = !state.seller.suspended;
+  state.products.forEach(p => { if (p.sellerId) p.sellerRemoved = !!(state.seller.suspended || state.seller.tempRemoved); });
+  pushAppNotification('Seller Account Status Updated', state.seller.suspended ? 'Your Seller account was suspended by Admin.' : 'Your Seller account was unsuspended by Admin.');
+  saveState(); renderHomeProducts(); renderSubsection('admin', 50);
+  showToast(state.seller.suspended ? 'Seller Suspended!' : 'Seller Unsuspended!');
+}
+
+function adminToggleSellerTempRemove() {
+  state.seller.tempRemoved = !state.seller.tempRemoved;
+  state.products.forEach(p => { if (p.sellerId) p.sellerRemoved = !!(state.seller.suspended || state.seller.tempRemoved); });
+  pushAppNotification('Seller Store Visibility Updated', state.seller.tempRemoved ? 'Your Seller store was temporarily removed by Admin.' : 'Your Seller store was restored by Admin.');
+  saveState(); renderHomeProducts(); renderSubsection('admin', 50);
+  showToast(state.seller.tempRemoved ? 'Seller Temp Removed!' : 'Seller Restored!');
+}
+
+function adminForceSellerLogout() {
+  state.seller.needsReapproval = true;
+  state.seller.storeName = '';
+  state.seller.gstin = '';
+  state.seller.bankUpi = '';
+  state.seller.kyc = { verified: false, submitted: false, legalName: '', pan: '', aadhaarLast4: '', address: '', allowedCategories: [], pendingCategoryRequest: null };
+  pushAppNotification('Seller Logged Out by Admin', 'Admin forced a Seller log out. Please re-fill your basic Govt KYC details and request approval.');
+  saveState(); renderSubsection('admin', 50);
+  if (currentView === 'seller') renderSubsection('seller', 17);
+  showToast('Seller forced logged out! Must re-fill basic details & request approval.');
+}
+
+function adminToggleUserSuspend(key) {
+  const acc = state.accounts && state.accounts[key];
+  if (acc && acc.user) {
+    acc.user.suspended = !acc.user.suspended;
+    if (state.activeAccountKey === key) state.user.suspended = acc.user.suspended;
+  } else {
+    state.user.suspended = !state.user.suspended;
+  }
+  saveState(); renderSubsection('admin', 51);
+  showToast('User suspension status updated!');
+}
+
+function adminToggleUserTempRemove(key) {
+  const acc = state.accounts && state.accounts[key];
+  if (acc && acc.user) {
+    acc.user.tempRemoved = !acc.user.tempRemoved;
+    if (state.activeAccountKey === key) state.user.tempRemoved = acc.user.tempRemoved;
+  } else {
+    state.user.tempRemoved = !state.user.tempRemoved;
+  }
+  saveState(); renderSubsection('admin', 51);
+  showToast('User temporary removal status updated!');
+}
+
+function adminForceUserLogout(key) {
+  const acc = state.accounts && state.accounts[key];
+  if (acc && acc.user) {
+    acc.user.name = '';
+    acc.user.phone = '';
+    acc.user.needsReapproval = true;
+  }
+  if (state.activeAccountKey === key || !state.activeAccountKey) {
+    signOutUser();
+  }
+  pushAppNotification('Account Logged Out by Admin', 'Admin forced a log out. Please sign in, re-fill your basic details, and request approval.');
+  saveState(); renderSubsection('admin', 51);
+  showToast('User forced logged out & basic details cleared! Must re-fill & request approval.');
+}
+
+function adminApproveUserReverify(key) {
+  const acc = state.accounts && state.accounts[key];
+  if (acc && acc.user) {
+    acc.user.needsReapproval = false;
+    acc.user.reapprovalRequested = false;
+  }
+  if (state.activeAccountKey === key) {
+    state.user.needsReapproval = false;
+    state.user.reapprovalRequested = false;
+  }
+  pushAppNotification('User Account Approved', 'Your re-submitted basic details have been approved by Admin.');
+  saveState(); renderSubsection('admin', 51);
+  showToast('User re-verification approved!');
 }
 
 function showToast(msg) {
@@ -1956,7 +2215,7 @@ function getFilteredProducts() {
   const sort = document.getElementById('filterSortSelect').value || 'popular';
 
   let list = state.products.filter(p => {
-    if (p.pendingApproval || p.categoryBlocked || p.needsLicense) return false;
+    if (p.pendingApproval || p.categoryBlocked || p.needsLicense || p.sellerRemoved) return false;
     if (state.admin && state.admin.hideOutOfStock && p.stock <= 0) return false;
     if (catSel !== 'All' && p.category !== catSel) return false;
     if (p.price > maxP) return false;
@@ -2437,6 +2696,12 @@ function startCartCheckout() {
 }
 
 function initCheckoutCtx(items) {
+  if (state.user && (state.user.suspended || state.user.tempRemoved)) {
+    return showToast('🚫 Your account is suspended or temporarily removed by Admin.');
+  }
+  if (state.user && state.user.needsReapproval) {
+    return showToast('⚠️ Admin reset your account. Please fill your basic details in Account & await approval.');
+  }
   const defAddr = state.user.addresses.find(a => a.isDefault) || state.user.addresses[0];
   checkoutCtx = {
     step: 1,
@@ -3862,7 +4127,9 @@ const ADMIN_FEATURES = [
   'Customer Rating & NPS Summary',
   'Zero-Stock Cleanup Tool',
   'Admin Security & Login Logs',
-  'Platform Storage & Health Monitor'
+  'Platform Storage & Health Monitor',
+  'Seller Account Control (Suspend / Remove / Logout)',
+  'User Account Control (Suspend / Remove / Logout)'
 ];
 
 function renderFeatureScroller(hub) {
@@ -3910,6 +4177,12 @@ function renderAccountSub(panel, idx) {
       <div class="info-card" style="margin-bottom:10px;">
         <strong>👤 Multi-User Account (${state.activeAccountKey ? 'Signed in: ' + state.activeAccountKey : 'Guest Session'})</strong>
         <p class="muted" style="margin-top:4px;">Each user gets their own Wallet, Orders, Cart, Wishlist, Notifications &amp; Seller KYC.</p>
+        <div class="auth-actions-row">
+          <button class="btn-sm-primary" onclick="openAuthModal()">🔐 Login / Register</button>
+          <button class="btn-sm-ghost" onclick="openAuthModal(true)">🔄 Switch Account</button>
+          ${state.activeAccountKey ? `<button class="btn-rose" onclick="signOutUser()">🚪 Sign Out</button>` : ''}
+        </div>
+        ${state.user.needsReapproval ? `<p style="color:#FBBF24;font-size:12px;margin-top:6px;">⚠️ Admin logged you out &amp; reset your details. Please re-enter your details below and submit for Admin approval.</p>` : ''}
         ${accKeys.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${accKeys.map(k => `<button class="btn-sm-ghost" onclick="switchUserAccount('${k.replace(/'/g, "\'")}')">${k === state.activeAccountKey ? '✅ ' : ''}${k}</button>`).join('')}</div>` : ''}
       </div>
       <label class="muted">Full Name</label>
@@ -4016,6 +4289,9 @@ function publishGalleryProduct(isAdminDirect) {
     : buildPhotos(name, brand, '#6366F1', cat);
   while (photos.length < 3) photos.push(photos[0]);
 
+  if (!isAdminDirect && (state.seller.suspended || state.seller.tempRemoved)) {
+    return showToast('🚫 Seller account is suspended or temporarily removed by Admin!');
+  }
   const kyc = state.seller.kyc || { verified: false, allowedCategories: [] };
   if (!isAdminDirect && !kyc.verified) {
     return showToast('⚠️ Complete & verify Seller Govt KYC (Feature #18) before publishing products!');
@@ -4035,6 +4311,7 @@ function publishGalleryProduct(isAdminDirect) {
     desc: desc || `${name} by ${brand} — genuine mobile accessory engineered for high durability and daily performance, backed by SRP verified warranty and quality check.`,
     specs: { Brand: brand, Category: cat, Warranty: '1 Year', Stock: `${stock} Units` },
     photos: photos.slice(0, 8),
+    sellerId: !isAdminDirect ? (state.activeAccountKey || state.seller.storeName || 'seller') : '',
     pendingApproval: pending,
     categoryBlocked: !catAllowed,
     reviews: [{ user: 'Verified Launch', rating: 5, text: 'Newly published from Seller Gallery!' }]
@@ -4174,12 +4451,18 @@ function renderSellerSub(panel, idx) {
   } else {
     body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName} • Tier: Gold Verified Seller • Packaging: Anti-Static Bubble Mailer • Policy: 7-Day Replacement</p><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.acknowledgedPolicy=true;saveState();showToast('${title} verified &amp; synced!');">Acknowledge &amp; Sync</button></div>`;
   }
-  const kycBanner = (!state.seller.kyc || !state.seller.kyc.verified) && idx !== 17
+  const sellerStatusBanner = (state.seller.suspended || state.seller.tempRemoved || state.seller.needsReapproval)
+    ? `<div class="info-card" style="border-color:rgba(244,63,94,0.6);background:rgba(244,63,94,0.12);margin-bottom:10px;">
+        <strong>${state.seller.suspended ? '🚫 Seller Account Suspended by Admin' : (state.seller.tempRemoved ? '⏸️ Seller Store Temporarily Removed by Admin' : '🔐 Admin Forced Seller Log Out — Re-Fill Basic Details')}</strong>
+        <p class="muted" style="margin-top:4px;">Please update your basic Govt KYC details in Feature #18 and submit a fresh request for Admin approval.</p>
+       </div>`
+    : '';
+  const kycBanner = sellerStatusBanner + ((!state.seller.kyc || !state.seller.kyc.verified) && idx !== 17
     ? `<div class="info-card" style="border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1);margin-bottom:10px;">
         <div class="row-between"><strong>⚠️ Govt KYC Verification Required</strong><button class="btn-sm-primary" onclick="selectFeature('seller',17)">Verify Now →</button></div>
         <p class="muted" style="margin-top:4px;">Submit your Govt details (PAN, Aadhaar Last 4, GSTIN/Udyam) and select product categories before selling.</p>
        </div>`
-    : '';
+    : '');
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${kycBanner}${body}`;
 }
 
@@ -4223,7 +4506,7 @@ function renderAdminHub() {
   document.getElementById('adminContent').innerHTML = `
     <div class="modal-top">
       <div>
-        <h3>🛡️ SRP Admin Command Center (50 Tools)</h3>
+        <h3>🛡️ SRP Admin Command Center (52 Tools)</h3>
         <span class="muted">Commission: ${state.admin.commissionRate}% • Pending UTRs: ${state.pendingDeposits.filter(d => d.status.startsWith('Pending')).length} • Refund Reqs: ${(state.admin.walletRefundRequests||[]).filter(r=>r.status==='Pending Admin Review').length}</span>
       </div>
       <div style="display:flex;gap:6px;">
@@ -4502,6 +4785,50 @@ function renderAdminSub(panel, idx) {
     body = `<div class="info-card"><strong>Zero-Stock Products: ${zeros.length}</strong><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-emerald" onclick="state.products.forEach(p=>{if(p.stock===0)p.stock=15;});saveState();renderHomeProducts();renderSubsection('admin',47);showToast('All 0-stock items restocked to 15');">Restock All 0-Stock (+15)</button></div></div>`;
   } else if (idx === 48) {
     body = `<div class="info-card"><strong>Security Monitor</strong><p class="muted" style="margin-top:4px;">Failed Admin Login Attempts: <b>${state.admin.failedAdminLogins || 0}</b> • Used UTRs Locked: <b>${(state.usedUtrs||[]).length}</b></p></div>`;
+  } else if (idx === 50) {
+    // #51 Seller Account Control (Suspend / Temp Remove / Force Logout & Reset KYC)
+    const kyc = state.seller.kyc || {};
+    const sellerLabel = state.seller.storeName || kyc.legalName || state.activeAccountKey || 'Active Seller';
+    body = `
+      <div class="info-card">
+        <div class="row-between">
+          <strong>🏪 ${sellerLabel}</strong>
+          <span class="tag-pill ${state.seller.suspended || state.seller.tempRemoved ? 'tag-danger' : (kyc.verified ? '' : 'tag-warn')}">
+            ${state.seller.suspended ? 'Suspended' : (state.seller.tempRemoved ? 'Temp Removed' : (kyc.verified ? 'Verified Active' : 'Pending KYC / Logged Out'))}
+          </span>
+        </div>
+        <p class="muted" style="margin-top:4px;">Legal Name: <b>${kyc.legalName || 'Not Filled'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${state.seller.gstin || 'N/A'}</b></p>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <button class="btn-rose" onclick="adminToggleSellerSuspend()">${state.seller.suspended ? '✅ Unsuspend Seller' : '🚫 Suspend Seller'}</button>
+          <button class="btn-sm-ghost" onclick="adminToggleSellerTempRemove()">${state.seller.tempRemoved ? '♻️ Restore Temp Removed' : '⏸️ Temp Remove Seller'}</button>
+          <button class="btn-sm-primary" onclick="adminForceSellerLogout()">🚪 Force Log Out &amp; Reset Basic Details</button>
+          ${!kyc.verified && kyc.submitted ? `<button class="btn-sm-primary" onclick="state.seller.kyc.verified=true;state.seller.needsReapproval=false;saveState();renderSubsection('admin',50);showToast('Seller re-approved!');">✅ Approve Seller Request</button>` : ''}
+        </div>
+      </div>`;
+  } else if (idx === 51) {
+    // #52 User Account Control (Suspend / Temp Remove / Force Logout & Reset Details)
+    const accEntries = Object.entries(state.accounts || {});
+    const currentFallback = (!accEntries.length && (state.user.email || state.user.name))
+      ? [[state.user.email || state.user.name, { user: state.user }]]
+      : accEntries;
+    body = currentFallback.length ? currentFallback.map(([key, acc]) => {
+      const u = acc.user || {};
+      const st = u.suspended ? 'Suspended' : (u.tempRemoved ? 'Temp Removed' : (u.needsReapproval ? 'Logged Out (Needs Re-Approval)' : 'Active'));
+      return `
+      <div class="info-card">
+        <div class="row-between">
+          <strong>👤 ${u.name || 'Unnamed User'} (${key})</strong>
+          <span class="tag-pill ${u.suspended || u.tempRemoved ? 'tag-danger' : (u.needsReapproval ? 'tag-warn' : '')}">${st}</span>
+        </div>
+        <p class="muted" style="margin-top:4px;">Phone: <b>${u.phone || 'Cleared'}</b> • Email: <b>${u.email || key}</b></p>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <button class="btn-rose" onclick="adminToggleUserSuspend('${key.replace(/'/g, "\'")}')">${u.suspended ? '✅ Unsuspend User' : '🚫 Suspend User'}</button>
+          <button class="btn-sm-ghost" onclick="adminToggleUserTempRemove('${key.replace(/'/g, "\'")}')">${u.tempRemoved ? '♻️ Restore User' : '⏸️ Temp Remove User'}</button>
+          <button class="btn-sm-primary" onclick="adminForceUserLogout('${key.replace(/'/g, "\'")}')">🚪 Force Log Out &amp; Reset Details</button>
+          ${u.needsReapproval ? `<button class="btn-sm-primary" onclick="adminApproveUserReverify('${key.replace(/'/g, "\'")}')">✅ Approve User Request</button>` : ''}
+        </div>
+      </div>`;
+    }).join('') : '<div class="info-card"><p class="muted">No registered users yet. Users appear here once they Login / Register.</p></div>';
   } else {
     const kb = Math.round(JSON.stringify(state).length / 1024);
     body = `
