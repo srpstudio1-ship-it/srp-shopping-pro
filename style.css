@@ -63,8 +63,6 @@
 @media(max-width:760px){.srp-auth-shell{grid-template-columns:1fr;max-width:480px;min-height:0;margin:12px auto 45px;border-radius:16px}.srp-auth-visual{display:none}.srp-auth-main{padding:30px 23px}.srp-auth-mobile-brand{display:flex}.srp-auth-card h2{font-size:27px}}
 @media(max-width:420px){.srp-auth-shell{margin:4px auto 30px;border-radius:13px}.srp-auth-main{padding:25px 18px}.srp-auth-card h2{font-size:25px}}
 
-/* Unified sign-in and account dashboard */
-.srp-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;margin:0 0 20px;background:#eef3fb;border-radius:12px}
 .srp-auth-tabs a{display:flex;justify-content:center;align-items:center;min-height:42px;border-radius:9px;color:#52627a;text-decoration:none;font-weight:700;font-size:13px}
 .srp-auth-tabs a.active{background:#fff;color:#1557c0;box-shadow:0 2px 8px rgba(20,45,80,.09)}
 .srp-account-overview{margin:22px 0}
