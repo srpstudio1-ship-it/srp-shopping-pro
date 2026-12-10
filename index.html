@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SRP Shopping — Premium Mobile Accessories Store</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <style>
@@ -1250,6 +1252,11 @@
     .hub-kpi-card{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
     .hub-kpi-card .k-lbl{font-size:11px;color:var(--muted);}
     .hub-kpi-card .k-val{font-size:15px;font-weight:800;margin-top:2px;}
+    .srp-location-map{width:100%;height:310px;min-height:260px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#e2e8f0;z-index:1;}
+    .srp-location-map-help{font-size:11px;color:var(--muted);margin:6px 0 8px;}
+    .srp-location-map-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+    .srp-location-map-actions button{flex:1;min-width:145px;}
+    @media(max-width:420px){.srp-location-map{height:270px;}}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -2900,10 +2907,164 @@ function calcCheckoutTotals() {
   return { subtotal, bulkDiscount, couponDiscount, shipping, grandTotal, adminCommission };
 }
 
-// Requests the device's best available GPS fix only after the user taps a location button.
+// India delivery map + consent-based location selection.
 let locationCaptureBusy = false;
+let pinLookupBusy = false;
 let pendingSavedAddressLocation = null;
+let srpDeliveryMap = null;
+let srpDeliveryMapMarker = null;
+let srpDeliveryMapContext = '';
+let lastSrpReverseGeocodeAt = 0;
+const SRP_INDIA_CENTER = [22.9734, 78.6569];
+const SRP_INDIA_BOUNDS = [[6.4, 68.0], [37.6, 97.5]];
 
+function deliveryLocationStatus(context, message) {
+  const id = context === 'checkout' ? 'coLocStatus' : 'savedAddrLocStatus';
+  const el = document.getElementById(id);
+  if (el) el.textContent = message;
+}
+
+async function reverseGeocodeIndiaPoint(latitude, longitude) {
+  // Public Nominatim is called only after a customer asks to resolve a pin, never for autocomplete.
+  const waitMs = Math.max(0, 1200 - (Date.now() - lastSrpReverseGeocodeAt));
+  if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
+  lastSrpReverseGeocodeAt = Date.now();
+
+  const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
+    + encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude)
+    + '&zoom=18&addressdetails=1';
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error('The address service is busy. Try again in a moment or enter the PIN code manually.');
+  const result = await response.json();
+  if (result.error) throw new Error('No street address was found for this pin. Move the pin closer to a road or enter your address manually.');
+
+  const a = result.address || {};
+  if (a.country_code && a.country_code.toLowerCase() !== 'in') {
+    throw new Error('Please place the delivery pin somewhere in India.');
+  }
+  const city = a.city || a.town || a.village || a.municipality || '';
+  const road = [a.house_number, a.building, a.road || a.pedestrian || a.residential || a.path]
+    .filter(Boolean).join(' ');
+  const locality = a.suburb || a.neighbourhood || a.quarter || a.residential || '';
+  const parts = [road, locality, a.city_district, city, a.district, a.state, a.postcode, a.country]
+    .filter(Boolean)
+    .filter((part, index, all) => all.indexOf(part) === index);
+  const address = parts.join(', ') || result.display_name || '';
+  const pincodeMatch = String(a.postcode || '').match(/\b\d{6}\b/);
+  return { address, pincode: pincodeMatch ? pincodeMatch[0] : '' };
+}
+
+function setDeliveryMapPoint(latitude, longitude, context, options = {}) {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const source = options.source || 'map';
+  const location = {
+    latitude: lat,
+    longitude: lng,
+    accuracyMeters: Number.isFinite(options.accuracyMeters) ? options.accuracyMeters : null,
+    source,
+    capturedAt: new Date().toISOString()
+  };
+
+  if (context === 'checkout') checkoutCtx.location = location;
+  else pendingSavedAddressLocation = location;
+
+  if (srpDeliveryMap && srpDeliveryMapContext === context && window.L) {
+    if (!srpDeliveryMapMarker) {
+      srpDeliveryMapMarker = L.marker([lat, lng], { draggable: true }).addTo(srpDeliveryMap);
+      srpDeliveryMapMarker.on('dragend', () => {
+        const p = srpDeliveryMapMarker.getLatLng();
+        setDeliveryMapPoint(p.lat, p.lng, context, { source: 'map', pan: false });
+      });
+    } else {
+      srpDeliveryMapMarker.setLatLng([lat, lng]);
+    }
+    srpDeliveryMapMarker.bindPopup('Delivery pin — drag to adjust').openPopup();
+    if (options.pan !== false) srpDeliveryMap.setView([lat, lng], options.zoom || 17);
+  }
+  deliveryLocationStatus(context, source === 'gps'
+    ? '📍 GPS point added to the map. You can drag the pin to your building entrance, then tap “Get Address + PIN”.'
+    : '📍 Pin selected. Drag it to your building entrance, then tap “Get Address + PIN”.');
+}
+
+function initDeliveryLocationMap(context) {
+  const mapId = context === 'checkout' ? 'checkoutLocationMap' : 'savedDeliveryLocationMap';
+  const mapElement = document.getElementById(mapId);
+  if (!mapElement) return;
+  if (!window.L) {
+    deliveryLocationStatus(context, 'Map library could not load. Please enter your delivery address and PIN code manually.');
+    return;
+  }
+
+  if (srpDeliveryMap) {
+    try { srpDeliveryMap.remove(); } catch (e) {}
+    srpDeliveryMap = null;
+    srpDeliveryMapMarker = null;
+  }
+  srpDeliveryMapContext = context;
+  const initial = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
+  srpDeliveryMap = L.map(mapElement, { scrollWheelZoom: true, tap: true });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+  }).addTo(srpDeliveryMap);
+
+  if (initial && Number.isFinite(Number(initial.latitude)) && Number.isFinite(Number(initial.longitude))) {
+    srpDeliveryMap.fitBounds(SRP_INDIA_BOUNDS, { padding: [8, 8] });
+    setDeliveryMapPoint(initial.latitude, initial.longitude, context, {
+      source: initial.source || 'gps',
+      accuracyMeters: initial.accuracyMeters,
+      zoom: 16
+    });
+  } else {
+    srpDeliveryMap.fitBounds(SRP_INDIA_BOUNDS, { padding: [8, 8] });
+  }
+  srpDeliveryMap.on('click', event => {
+    setDeliveryMapPoint(event.latlng.lat, event.latlng.lng, context, { source: 'map' });
+  });
+  setTimeout(() => { if (srpDeliveryMap) srpDeliveryMap.invalidateSize(true); }, 180);
+}
+
+async function resolveSelectedDeliveryPin(context) {
+  if (pinLookupBusy) return;
+  const selected = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
+  if (!selected) {
+    deliveryLocationStatus(context, 'First tap the map to drop a pin, or use “Use Current Location”.');
+    return;
+  }
+  pinLookupBusy = true;
+  deliveryLocationStatus(context, 'Finding the street address and Indian PIN code for the selected map pin…');
+  const button = document.getElementById(context === 'checkout' ? 'checkoutResolvePinBtn' : 'savedResolvePinBtn');
+  if (button) { button.disabled = true; button.textContent = 'Finding address…'; }
+  try {
+    const found = await reverseGeocodeIndiaPoint(selected.latitude, selected.longitude);
+    if (context === 'checkout') {
+      checkoutCtx.address = found.address || checkoutCtx.address;
+      checkoutCtx.pincode = found.pincode || checkoutCtx.pincode;
+      const addressInput = document.getElementById('coAddress');
+      const pinInput = document.getElementById('coPincode');
+      if (addressInput && found.address) addressInput.value = found.address;
+      if (pinInput && found.pincode) pinInput.value = found.pincode;
+    } else {
+      const input = document.getElementById('newAddrInput');
+      if (input) input.value = (found.address || '') + (found.pincode ? ', PIN: ' + found.pincode : '');
+      pendingSavedAddressLocation = { ...selected };
+    }
+    if (found.pincode) {
+      deliveryLocationStatus(context, '✅ Map pin resolved. Indian PIN code: ' + found.pincode + '. Verify your house/flat and street address before saving.');
+    } else {
+      deliveryLocationStatus(context, '📍 Map pin resolved, but no PIN code was returned for this exact point. Enter the 6-digit PIN code manually and verify the address.');
+    }
+  } catch (error) {
+    deliveryLocationStatus(context, error && error.message ? error.message : 'Could not resolve this map pin. Please enter the address and PIN code manually.');
+  } finally {
+    pinLookupBusy = false;
+    if (button) { button.disabled = false; button.textContent = '✓ Get Address + PIN for Pin'; }
+  }
+}
+
+// Requests the device's best available GPS fix only after the user taps a location button.
 function captureCurrentAddressFromDevice() {
   return new Promise((resolve, reject) => {
     if (!window.isSecureContext) {
@@ -2911,56 +3072,28 @@ function captureCurrentAddressFromDevice() {
       return;
     }
     if (!navigator.geolocation) {
-      reject(new Error('This browser does not support GPS location. Enter your address manually.'));
+      reject(new Error('This browser does not support GPS location. You can select your location on the map.'));
       return;
     }
-
-    navigator.geolocation.getCurrentPosition(async position => {
-      try {
-        const latitude = position.coords.latitude;
-        const longitude = position.coords.longitude;
-        const accuracyMeters = Math.max(1, Math.round(position.coords.accuracy || 0));
-        const reverseUrl = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
-          + encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude)
-          + '&zoom=18&addressdetails=1';
-        const response = await fetch(reverseUrl, { headers: { Accept: 'application/json' } });
-        if (!response.ok) throw new Error('GPS was detected, but the address service did not respond. Please try again or type your address.');
-        const result = await response.json();
-        if (result.error) throw new Error('Could not convert this GPS position into an address. Please type your address manually.');
-
-        const a = result.address || {};
-        const city = a.city || a.town || a.village || a.municipality || '';
-        const road = [a.house_number, a.building, a.road || a.pedestrian || a.residential || a.path]
-          .filter(Boolean).join(' ');
-        const locality = a.suburb || a.neighbourhood || a.quarter || a.residential || '';
-        const parts = [road, locality, a.city_district, city, a.district, a.state, a.postcode, a.country]
-          .filter(Boolean)
-          .filter((part, index, all) => all.indexOf(part) === index);
-        const address = parts.join(', ') || result.display_name || '';
-        if (!address) throw new Error('GPS was detected, but no readable address was returned. Please type your address manually.');
-
-        resolve({
-          address,
-          pincode: String(a.postcode || '').replace(/\D/g, '').slice(0, 6),
-          location: {
-            latitude,
-            longitude,
-            accuracyMeters,
-            capturedAt: new Date().toISOString()
-          }
-        });
-      } catch (error) {
-        reject(error);
-      }
+    navigator.geolocation.getCurrentPosition(position => {
+      resolve({
+        location: {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: Math.max(1, Math.round(position.coords.accuracy || 0)),
+          source: 'gps',
+          capturedAt: new Date().toISOString()
+        }
+      });
     }, error => {
       if (error && error.code === 1) {
-        reject(new Error('Location permission was denied. Allow Location for this website in browser settings, or enter your address manually.'));
+        reject(new Error('Location permission was denied. Allow Location for this website, or tap the map to select your address.'));
       } else if (error && error.code === 2) {
-        reject(new Error('Your device could not determine its location. Turn on GPS/location services and try again.'));
+        reject(new Error('Your device could not determine its location. You can tap the map and place the pin manually.'));
       } else if (error && error.code === 3) {
-        reject(new Error('GPS took too long. Try again outdoors with location services turned on.'));
+        reject(new Error('GPS took too long. Try again outdoors, or tap the map and place the pin manually.'));
       } else {
-        reject(new Error('Could not detect your location. Enter your address manually.'));
+        reject(new Error('Could not detect your location. You can select it directly on the map.'));
       }
     }, {
       enableHighAccuracy: true,
@@ -2969,7 +3102,6 @@ function captureCurrentAddressFromDevice() {
     });
   });
 }
-
 async function autoFetchCheckoutLocation() {
   const statusEl = document.getElementById('coLocStatus');
   const button = document.getElementById('checkoutUseLocationBtn');
@@ -2979,22 +3111,15 @@ async function autoFetchCheckoutLocation() {
   if (statusEl) statusEl.textContent = 'Requesting precise device location… Please allow the browser permission prompt.';
   try {
     const detected = await captureCurrentAddressFromDevice();
-    checkoutCtx.address = detected.address;
     checkoutCtx.location = detected.location;
-    checkoutCtx.pincode = detected.pincode || '';
-
-    const pinEl = document.getElementById('coPincode');
-    const addrEl = document.getElementById('coAddress');
-    if (pinEl) pinEl.value = checkoutCtx.pincode;
-    if (addrEl) addrEl.value = checkoutCtx.address;
-
-    if (statusEl) {
-      const pinNote = detected.pincode ? ' Pincode filled.' : ' Add your 6-digit pincode if missing.';
-      const accuracyNote = detected.location.accuracyMeters > 100
-        ? ' GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m); try again outdoors for a better fix.'
-        : ' GPS accuracy reported by device: ±' + detected.location.accuracyMeters + ' m.';
-      statusEl.textContent = '✅ Address detected.' + pinNote + accuracyNote + ' Check flat/house number and edit before continuing.';
-    }
+    setDeliveryMapPoint(detected.location.latitude, detected.location.longitude, 'checkout', {
+      source: 'gps', accuracyMeters: detected.location.accuracyMeters, zoom: 17
+    });
+    await resolveSelectedDeliveryPin('checkout');
+    const accuracyNote = detected.location.accuracyMeters > 100
+      ? ' Device GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m); drag the pin to the exact building entrance.'
+      : ' Device GPS reports ±' + detected.location.accuracyMeters + ' m accuracy.';
+    if (statusEl) statusEl.textContent += accuracyNote;
   } catch (error) {
     if (statusEl) statusEl.textContent = error && error.message ? error.message : 'Location could not be detected. Enter your address manually.';
   } finally {
@@ -3014,11 +3139,14 @@ async function captureSavedDeliveryAddress() {
   try {
     const detected = await captureCurrentAddressFromDevice();
     pendingSavedAddressLocation = detected.location;
-    input.value = detected.address + (detected.pincode ? ', PIN: ' + detected.pincode : '');
+    setDeliveryMapPoint(detected.location.latitude, detected.location.longitude, 'saved', {
+      source: 'gps', accuracyMeters: detected.location.accuracyMeters, zoom: 17
+    });
+    await resolveSelectedDeliveryPin('saved');
     const accuracyNote = detected.location.accuracyMeters > 100
-      ? 'GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m). Try again outdoors for a better fix.'
-      : 'Device GPS accuracy: ±' + detected.location.accuracyMeters + ' m.';
-    if (statusEl) statusEl.textContent = '✅ Address filled. ' + accuracyNote + ' Confirm house/flat details, then tap Add Address.';
+      ? ' GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m); drag the pin to the exact building entrance.'
+      : ' GPS accuracy: ±' + detected.location.accuracyMeters + ' m.';
+    if (statusEl) statusEl.textContent += accuracyNote;
   } catch (error) {
     if (statusEl) statusEl.textContent = error && error.message ? error.message : 'Location could not be detected. Type your address manually.';
   } finally {
@@ -3090,7 +3218,12 @@ function renderCheckoutModal() {
           <strong>📍 Step 1: Delivery &amp; Contact Details</strong>
           <button class="btn-sm-primary" id="checkoutUseLocationBtn" onclick="autoFetchCheckoutLocation()">📍 Use Current Location</button>
         </div>
-        <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">Optional: tap Use Current Location and allow browser permission. GPS coordinates are sent to OpenStreetMap to find the address and saved with this order. You can edit the address before continuing.</div>
+        <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">The map opens over India. Tap anywhere to drop a pin, drag it to the building entrance, or use your device GPS. Then get the street address and PIN code.</div>
+        <div id="checkoutLocationMap" class="srp-location-map" aria-label="India delivery location map"></div>
+        <div class="srp-location-map-help">Tap the map or drag the pin to choose the exact delivery point. Map data © OpenStreetMap contributors.</div>
+        <div class="srp-location-map-actions">
+          <button class="btn-sm-primary" id="checkoutResolvePinBtn" onclick="resolveSelectedDeliveryPin('checkout')">✓ Get Address + PIN for Pin</button>
+        </div>
         <label class="muted">Full Name *</label>
         <input id="coName" value="${checkoutCtx.name}" placeholder="Enter your full name" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
@@ -3180,6 +3313,7 @@ function renderCheckoutModal() {
     ${body}
   `;
 
+  if (checkoutCtx.step === 1) initDeliveryLocationMap('checkout');
   if (checkoutCtx.step === 2 && checkoutCtx.payMethod === 'UPI') {
     const box = document.getElementById('coUpiQrBox');
     if (box && typeof qrcode === 'function') {
@@ -4512,7 +4646,12 @@ function renderAccountSub(panel, idx) {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
         <button class="btn-sm-primary" id="savedUseLocationBtn" onclick="captureSavedDeliveryAddress()">📍 Use Current Location</button>
       </div>
-      <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">Location is optional. Browser permission is requested only when you tap the button; coordinates are sent to OpenStreetMap for address lookup and saved with this address.</div>
+      <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">The map opens over India. Tap to drop a pin or use GPS, drag it to the delivery entrance, then get the address and 6-digit PIN code.</div>
+      <div id="savedDeliveryLocationMap" class="srp-location-map" aria-label="India saved delivery address map"></div>
+      <div class="srp-location-map-help">Tap the map or drag the pin to select your delivery point. Map data © OpenStreetMap contributors.</div>
+      <div class="srp-location-map-actions">
+        <button class="btn-sm-primary" id="savedResolvePinBtn" onclick="resolveSelectedDeliveryPin('saved')">✓ Get Address + PIN for Pin</button>
+      </div>
       <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" />
       <button class="btn-primary" style="margin-top:8px;" onclick="saveNewDeliveryAddress()">Add Address</button>
     `;
@@ -4567,6 +4706,7 @@ function renderAccountSub(panel, idx) {
     body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history or sign out of this device.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}</div></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
+  if (hub === 'account' && idx === 1) initDeliveryLocationMap('saved');
 }
 
 function exportUserDataJson() {
