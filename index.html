@@ -2161,7 +2161,11 @@ function loginWithGoogle() {
   }).catch(error => showToast('Google sign-in failed: ' + (error?.message || 'Please try again.')));
 }
 
-function signOutUser() {
+async function signOutUser() {
+  if (srpSupabase) {
+    const { error } = await srpSupabase.auth.signOut();
+    if (error) return showToast('Sign out failed: ' + error.message);
+  }
   saveState();
   state.activeAccountKey = '';
   state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
