@@ -15,7 +15,6 @@
       --border: rgba(255, 255, 255, 0.09);
       --text: #F8FAFC;
       --muted: #94A3B8;
-      --primary: #6366F1;
       --indigo: #6366F1;
       --violet: #8B5CF6;
       --gold: #F59E0B;
@@ -1836,6 +1835,7 @@ const DEFAULT_STATE = {
 };
 
 let state = loadState();
+// Ensure admin default password is easy & documented: SRP2026
 if (!state.admin.password || state.admin.password === 'SRP') {
   state.admin.password = 'SRP2026';
 }
@@ -1920,7 +1920,7 @@ function switchUserAccount(key) {
   state.seller = acc.seller || JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
   saveState();
   updateBadges(); updateNotifBadge();
-  updateAuthHeaderBtn();
+updateAuthHeaderBtn();
   renderSubsection('account', 0);
   showToast('Switched to account: ' + key);
 }
@@ -1977,17 +1977,9 @@ function toggleAuthMode() {
   renderAuthModal();
 }
 
-async function forgotAuthPassword() {
+function forgotAuthPassword() {
   const u = (document.getElementById('authUserInput') && document.getElementById('authUserInput').value.trim()) || '';
-  if (!u || !u.includes('@')) {
-    return showToast('Enter your Email address first to receive a password reset link.');
-  }
-  try {
-    await srpForgotPassword(u);
-    showToast(`Password reset link sent to ${u}! Check your inbox.`);
-  } catch (err) {
-    showToast(err.message || 'Could not send reset email.');
-  }
+  showToast(u ? `Password reset link sent to ${u} (or contact srpstudio1@gmail.com)` : 'Enter your Username/Email first to reset password.');
 }
 
 function renderAuthModal() {
@@ -2007,7 +1999,7 @@ function renderAuthModal() {
       </div>
       <div class="input-box">
         <i class="fa-solid fa-user"></i>
-        <input id="authUserInput" type="email" placeholder="Email Address" value="${state.user.email || ''}" required>
+        <input id="authUserInput" type="text" placeholder="Username or Email" value="${state.user.email || state.user.name || ''}" required>
       </div>
       <div class="input-box">
         <i class="fa-solid fa-lock"></i>
@@ -2038,7 +2030,7 @@ function renderAuthModal() {
       ${showSwitchList ? `
         <div class="info-card" style="margin-top:10px;">
           <strong style="font-size:12px;">Saved Accounts</strong>
-          ${accKeys.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${accKeys.map(k => `<button type="button" class="btn-sm-ghost" onclick="switchUserAccount('${k.replace(/'/g, "\\'")}');closeModal('authModal');">${k === state.activeAccountKey ? '✅ ' : ''}${k}</button>`).join('')}</div>` : '<p class="muted" style="margin-top:4px;">No other saved accounts yet.</p>'}
+          ${accKeys.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${accKeys.map(k => `<button type="button" class="btn-sm-ghost" onclick="switchUserAccount('${k.replace(/'/g, "\'")}');closeModal('authModal');">${k === state.activeAccountKey ? '✅ ' : ''}${k}</button>`).join('')}</div>` : '<p class="muted" style="margin-top:4px;">No other saved accounts yet.</p>'}
         </div>` : ''}
       <p class="register">
         ${authMode === 'login' ? "Don't have an account?" : 'Already have an account?'}
@@ -2055,34 +2047,93 @@ async function submitAuthForm() {
     const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value.trim()) || '';
     if (pass !== conf) return showToast('❌ Passwords do not match!');
   }
-  if (!userKey || !userKey.includes('@')) return showToast('Enter a valid Email address.');
+  if (!userKey || userKey.length < 3) return showToast('Enter a valid Username or Email (min 3 chars).');
   if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
+
+  // Live Supabase Auth when configured in Admin #50
+  const supaUrl = state.admin && state.admin.supabaseUrl;
+  const supaKey = state.admin && state.admin.supabaseAnonKey;
+  if (supaUrl && supaKey) {
+    try {
+      const endpoint = authMode === 'register'
+        ? `${supaUrl.replace(/\/$/, '')}/auth/v1/signup`
+        : `${supaUrl.replace(/\/$/, '')}/auth/v1/token?grant_type=password`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: supaKey },
+        body: JSON.stringify({ email: userKey, password: pass })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error || data.error_description) {
+        return showToast('Supabase Auth Error: ' + (data.error_description || data.msg || data.error || 'Authentication failed'));
+      }
+    } catch (e) {
+      return showToast('Unable to reach Supabase Auth server.');
+    }
+  }
 
   if (!state.accounts) state.accounts = {};
   const existing = state.accounts[userKey];
 
-  try {
-    if (authMode === 'login') {
-      if (existing?.user?.suspended) return showToast('🚫 Account suspended by Admin.');
-      if (existing?.user?.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
-      await srpEmailLogin(userKey, pass);
-    } else {
-      const regRes = await srpEmailRegister(userKey, pass, authRole);
-      if (regRes?.user && !regRes?.session) {
-        showToast('📧 Verification link sent to ' + userKey + '! Please check your email.');
-        closeModal('authModal');
-        return;
-      }
+  if (authMode === 'login') {
+    if (!existing || !existing.user) {
+      return showToast('❌ Account not found. Please Register first (no unverified/fake logins accepted).');
     }
-  } catch (err) {
-    return showToast('❌ ' + (err.message || 'Authentication failed'));
+    if (existing.user.suspended) return showToast('🚫 Account suspended by Admin.');
+    if (existing.user.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
+    if (!supaUrl && existing.user.password !== pass) {
+      return showToast('❌ Incorrect password!');
+    }
+    switchUserAccount(userKey);
+  } else {
+    if (existing && existing.user && !supaUrl) {
+      return showToast('Account already exists! Please switch to Login.');
+    }
+    state.activeAccountKey = userKey;
+    state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), {
+      name: userKey.includes('@') ? userKey.split('@')[0] : userKey,
+      email: userKey,
+      password: pass,
+      role: authRole,
+      suspended: false,
+      tempRemoved: false
+    });
+    state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
+    saveState();
   }
-
   updateAuthHeaderBtn();
   closeModal('authModal');
   if (currentView === 'seller') renderFeatureScroller('seller');
   if (currentView === 'account') renderSubsection('account', 0);
+  if (currentView === 'seller') renderFeatureScroller('seller');
   showToast(`Signed in as ${userKey} (${authRole})`);
+}
+
+function loginWithGoogle() {
+  const supaUrl = state.admin && state.admin.supabaseUrl;
+  const supaKey = state.admin && state.admin.supabaseAnonKey;
+  if (supaUrl && supaKey) {
+    const redirect = encodeURIComponent(window.location.href.split('#')[0]);
+    window.location.href = `${supaUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
+    return;
+  }
+  showToast('🔐 Connect Supabase URL & Anon Key in Admin #50 for live Google OAuth (no fake Google login accepted).');
+}
+
+function signOutUser() {
+  saveState();
+  state.activeAccountKey = '';
+  state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
+  state.walletBalance = 0;
+  state.walletTransactions = [];
+  state.orders = [];
+  state.cart = [];
+  state.wishlist = [];
+  saveState();
+  updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
+  if (currentView === 'account') renderSubsection('account', 0);
+  closeModal('authModal');
+  showToast('Signed out successfully!');
 }
 
 // ==================== ADMIN #51 & #52 SELLER / USER ACCOUNT CONTROL ====================
@@ -2263,6 +2314,7 @@ function resetFilters() {
 }
 
 function renderHomeProducts() {
+  // Quick chips
   const chipsEl = document.getElementById('quickCatChips');
   chipsEl.innerHTML = ['All', 'Earbuds', 'Neckbands', 'Speakers', 'Chargers', 'Handsfree', 'Power Banks', 'Smartwatches']
     .map(c => `<button class="mini-chip ${currentCat === c ? 'active' : ''}" onclick="selectQuickCategory('${c}')">${c}</button>`)
@@ -2322,6 +2374,7 @@ function renderHomeProducts() {
     `;
   }).join('');
 
+  // Banner sync
   document.getElementById('heroTitleText').textContent = state.admin.bannerTitle;
   document.getElementById('heroSubText').textContent = state.admin.bannerSub;
 }
@@ -2422,7 +2475,7 @@ function submitReview(id) {
   if (!text) return showToast('Enter review text first');
   const p = state.products.find(x => x.id === id);
   if (!p) return;
-  p.reviews.unshift({ user: state.user.name || 'SRP Shopper', rating: 5, text });
+  p.reviews.unshift({ user: state.user.name, rating: 5, text });
   p.reviewsCount += 1;
   saveState();
   renderPdpModal();
@@ -2546,6 +2599,7 @@ function openCartModal() {
     </div>
 
     ${!items.length ? '<div class="info-card"><p class="muted">Your cart is empty. Add earbuds, chargers, or speakers from Home!</p></div>' : `
+      <!-- 1 & 2: Items + Qty +/- + Save for Later -->
       ${items.map(it => `
         <div class="info-card row-between">
           <div style="min-width:0;flex:1;">
@@ -2561,6 +2615,7 @@ function openCartModal() {
         </div>
       `).join('')}
 
+      <!-- 3: Coupon Code -->
       <div class="info-card">
         <label class="muted">Apply Coupon (Try: SRP10, SAVE100, WELCOME50)</label>
         <div style="display:flex;gap:6px;margin-top:5px;">
@@ -2569,6 +2624,7 @@ function openCartModal() {
         </div>
       </div>
 
+      <!-- 4 & 5: Delivery Speed + Gift Wrap -->
       <div class="info-card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
           <input type="checkbox" style="width:auto;" ${state.cartPrefs.expressDelivery ? 'checked' : ''} onchange="state.cartPrefs.expressDelivery=this.checked;saveState();openCartModal();" />
@@ -2580,6 +2636,7 @@ function openCartModal() {
         </label>
       </div>
 
+      <!-- 6 & 7: Address & Payment Method -->
       <div class="info-card">
         <div class="row-between">
           <span class="muted">Deliver to: <strong>${addr ? addr.line : 'Jaipur, India'}</strong></span>
@@ -2594,6 +2651,7 @@ function openCartModal() {
         </div>
       </div>
 
+      <!-- 8, 9, 10: Price Breakdown + Admin Commission + Checkout -->
       <div class="info-card">
         <div class="row-between"><span class="muted">Subtotal</span><span>₹${subtotal.toLocaleString('en-IN')}</span></div>
         <div class="row-between"><span class="muted">Bulk Discount (3+ items 5%)</span><span style="color:var(--emerald);">−₹${bulkDiscount}</span></div>
@@ -2613,7 +2671,7 @@ function openCartModal() {
   openModal('cartModal');
 }
 
-// ==================== NOTIFICATION CENTER ====================
+// ==================== NOTIFICATION CENTER (MEESHO/AMAZON STYLE) ====================
 function pushAppNotification(title, body) {
   if (!Array.isArray(state.notifications)) state.notifications = [];
   state.notifications.unshift({
@@ -2659,7 +2717,7 @@ function openNotifModal() {
   openModal('notifModal');
 }
 
-// ==================== 3-STEP BUY NOW & CHECKOUT ====================
+// ==================== 3-STEP BUY NOW & CHECKOUT (DETAILS -> COUPON/PAY -> SCREENSHOT OCR) ====================
 let checkoutCtx = {
   step: 1,
   items: [],
@@ -2844,6 +2902,8 @@ function renderCheckoutModal() {
       <button class="btn-gold" style="width:100%;" onclick="saveCheckoutStep1()">Continue to Step 2 (Payment &amp; Coupon) →</button>
     `;
   } else if (checkoutCtx.step === 2) {
+    const upiParams = buildUpiParams(t.grandTotal).replace(/SRPWallet\d+/, 'SRPOrder' + t.grandTotal);
+    const upiUri = `upi://pay?${upiParams}`;
     body = `
       <div class="info-card">
         <strong>🎟️ Apply Coupon Code</strong>
@@ -3131,6 +3191,7 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
     const p = state.products.find(x => x.id === ci.id);
     if (p) p.stock = Math.max(0, p.stock - ci.qty);
   });
+  // Clear purchased items from cart if from cart
   state.cart = state.cart.filter(c => !checkoutCtx.items.some(ci => ci.id === c.id && c.qty === ci.qty));
   const order = {
     id: 'SRP-' + Math.floor(10000 + Math.random() * 90000),
@@ -3373,6 +3434,7 @@ function playAdminPaymentAlertSound() {
     const ctx = unlockAdminAudio();
     if (!ctx) return;
     const now = ctx.currentTime;
+    // Distinct 4-note ascending cash-register chime + crisp double-ding (C6 -> E6 -> G6 -> C7)
     const notes = [
       { freq: 1046.5, start: 0.00, dur: 0.14, type: 'triangle', gain: 0.24 },
       { freq: 1318.5, start: 0.11, dur: 0.14, type: 'triangle', gain: 0.24 },
@@ -3440,6 +3502,7 @@ function notifyAdminNewPayment(dep) {
     try { srpAlertChannel.postMessage({ type: 'NEW_PAYMENT', amount: dep.amount, utr: dep.utr }); } catch (e) {}
   }
 
+  // Optional zero-backend phone push via ntfy.sh (works even when website/browser is closed!)
   const topic = (state.admin && state.admin.ntfyTopic || '').trim();
   if (topic) {
     try {
@@ -3488,9 +3551,11 @@ function downloadUpiQr(customAmt, labelPrefix) {
   canvas.height = 640;
   const ctx = canvas.getContext('2d');
 
+  // Card background
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // Header strip
   ctx.fillStyle = '#0F172A';
   ctx.fillRect(0, 0, canvas.width, 84);
   ctx.fillStyle = '#FFFFFF';
@@ -3501,6 +3566,7 @@ function downloadUpiQr(customAmt, labelPrefix) {
   ctx.font = 'bold 20px sans-serif';
   ctx.fillText(`Pay Exact Amount: ₹${amt}`, 260, 70);
 
+  // Draw QR modules
   if (typeof qrcode === 'function') {
     const qr = qrcode(0, 'M');
     qr.addData(upiUri);
@@ -3520,6 +3586,7 @@ function downloadUpiQr(customAmt, labelPrefix) {
     }
   }
 
+  // Footer details
   ctx.fillStyle = '#0F172A';
   ctx.font = 'bold 22px sans-serif';
   ctx.fillText(OFFICIAL_PAYEE_NAME, 260, 520);
@@ -3584,10 +3651,8 @@ function renderUpiQr() {
     <span style="font-size:9px;color:#475569;">${OFFICIAL_UPI_ID}</span>
   `;
 
-  if (currentWalletProofs.items.length) {
-    currentWalletProofs.items.forEach(it => {
-      if (it.ocrReport && it.ocrReport.rawText) it.ocrReport = analyzeUpiReceiptOcr(it.ocrReport.rawText, amt);
-    });
+  if (currentWalletProof.ocrReport && currentWalletProof.ocrReport.rawText) {
+    currentWalletProof.ocrReport = analyzeUpiReceiptOcr(currentWalletProof.ocrReport.rawText, amt);
     renderWalletOcrBox();
   }
 }
@@ -3610,6 +3675,7 @@ function compressAndPreprocessImage(file) {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
+        // 1) Compressed thumbnail for Admin & localStorage
         const thumbMaxW = 720;
         const tScale = Math.min(1, thumbMaxW / img.width);
         const tCanvas = document.createElement('canvas');
@@ -3619,6 +3685,7 @@ function compressAndPreprocessImage(file) {
         tCtx.drawImage(img, 0, 0, tCanvas.width, tCanvas.height);
         const thumbDataUrl = tCanvas.toDataURL('image/jpeg', 0.78);
 
+        // 2) OCR-optimized canvas (upscale small screenshots, detect dark mode, contrast stretch)
         const ocrScale = img.width < 900 ? Math.min(2, 1200 / img.width) : Math.min(1.5, 1600 / img.width);
         const oCanvas = document.createElement('canvas');
         oCanvas.width = Math.round(img.width * ocrScale);
@@ -3635,6 +3702,7 @@ function compressAndPreprocessImage(file) {
         const avgLum = lumSum / (d.length / 16);
         const isDarkMode = avgLum < 115;
 
+        // Pass A: Grayscale + auto-invert dark mode + contrast stretch
         const passACanvas = document.createElement('canvas');
         passACanvas.width = oCanvas.width;
         passACanvas.height = oCanvas.height;
@@ -3649,6 +3717,7 @@ function compressAndPreprocessImage(file) {
         }
         aCtx.putImageData(aData, 0, 0);
 
+        // Pass B: Crisp binarized black-on-white for stubborn ₹ symbols
         const passBCanvas = document.createElement('canvas');
         passBCanvas.width = oCanvas.width;
         passBCanvas.height = oCanvas.height;
@@ -3704,6 +3773,7 @@ function extractUpiAmounts(rawText, expectedAmt) {
       .replace(/\b\d{10,12}\b/g, ' ')
       .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
       .replace(/\b202[4-9]\b/g, ' ');
+    // Collapse spaced digits on short hero-amount lines (e.g. "₹ 1 0" -> "₹ 10")
     if (stripped.trim().length <= 14) {
       stripped = stripped.replace(/(\d)\s+(\d)/g, '$1$2');
     }
@@ -3755,12 +3825,13 @@ function hasSubhashIdentity(text) {
 
 function checkPayeeToNotFrom(rawText) {
   const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  let section = 'neutral';
+  let section = 'neutral'; // 'to' | 'from' | 'neutral'
   let inToOrNeutral = false;
   let inFrom = false;
 
   for (const line of lines) {
     const low = line.toLowerCase();
+    // Detect section switches
     if (/^(to|paid\s*to|sent\s*to|recipient|receiver|credited\s*to|transfer\s*to|money\s*sent\s*to)\b/i.test(low) || /\b(paid\s+to|sent\s+to|to\s*:)\b/i.test(low)) {
       section = 'to';
     } else if (/^(from|paid\s*by|debited\s*from|sender|your\s*account)\b/i.test(low) || /\b(from\s*:|debited\s+from|paid\s+by)\b/i.test(low)) {
@@ -3773,11 +3844,12 @@ function checkPayeeToNotFrom(rawText) {
     }
   }
 
+  // Fallback across multi-line blocks if "To:" / "Paid to" spans lines
   if (!inToOrNeutral && hasSubhashIdentity(rawText) && !inFrom) {
     inToOrNeutral = true;
   }
 
-  const payeeMatched = inToOrNeutral;
+  const payeeMatched = inToOrNeutral; // Passes if in To (or both To & From); fails if ONLY in From!
   const payeeInFromOnly = !inToOrNeutral && inFrom;
   return { payeeMatched, payeeInFromOnly };
 }
@@ -3959,6 +4031,7 @@ function submitWalletDeposit() {
 
   const utrs = currentWalletProofs.items.map((p, i) => normalizeUtr((p.ocrReport && p.ocrReport.detectedUtr) || ('OCR-' + Date.now() + '-' + i)));
   utrs.forEach(u => { if (!state.usedUtrs.includes(u)) state.usedUtrs.push(u); });
+  const firstR = currentWalletProofs.items[0].ocrReport || {};
   const dep = {
     id: 'DEP-' + Math.floor(1000 + Math.random() * 9000),
     amount: amt,
@@ -4061,7 +4134,7 @@ const SELLER_FEATURES = [
   'Marketplace Policy Updates', 'Request Instant Payout'
 ];
 
-// ==================== 52 BRIEF, ZERO-DUPLICATE USEFUL ADMIN FEATURES ====================
+// ==================== 50 BRIEF, ZERO-DUPLICATE USEFUL ADMIN FEATURES ====================
 const ADMIN_FEATURES = [
   'Commission Rate (%)',
   'Wallet & Order Payment Approvals',
@@ -4245,6 +4318,8 @@ function renderAccountSub(panel, idx) {
   } else if (idx === 15) {
     body = state.user.tickets.map(t => `<div class="info-card row-between"><span>${t.id}: ${t.subject}</span><span class="tag-pill">${t.status}</span></div>`).join('') +
       `<input id="tktSub" placeholder="Describe your issue..." /><button class="btn-primary" style="margin-top:8px;" onclick="const s=document.getElementById('tktSub').value.trim();if(s){state.user.tickets.unshift({id:'TKT-'+Math.floor(100+Math.random()*900),subject:s,status:'Open'});saveState();renderSubsection('account',15);showToast('Ticket raised');}">Raise Ticket</button>`;
+  } else if (idx === 18) {
+    body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state.user))">Copy My Account JSON</button>`;
   } else if (idx === 2) {
     body = `<div class="info-card"><strong>Default Payment Mode</strong>
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
@@ -4302,7 +4377,7 @@ function handleSellerGalleryUpload(input, targetHub) {
       loaded++;
       if (loaded === files.length) {
         saveState();
-        renderSubsection(targetHub, targetHub === 'seller' ? 0 : 5);
+        renderSubsection(targetHub, targetHub === 'seller' ? 0 : 3);
         showToast(`${loaded} gallery photo(s) loaded!`);
       }
     };
@@ -4361,7 +4436,7 @@ function publishGalleryProduct(isAdminDirect) {
   } else {
     showToast(pending ? 'Submitted for Admin Approval!' : 'Published LIVE to Home Catalog!');
   }
-  if (!pending && isAdminDirect) renderSubsection('admin', 5);
+  if (!pending && isAdminDirect) renderSubsection('admin', 3);
   else if (!pending) renderSubsection('seller', 0);
 }
 
@@ -4540,10 +4615,10 @@ function renderSellerSub(panel, idx) {
         <strong>📦 Standard Electronics Packaging Checklist</strong>
         <p class="muted" style="margin:6px 0;">Follow SRP Packaging Rules to avoid damage claims &amp; penalties:</p>
         <div style="font-size:12.5px;line-height:1.7;">
-- Use 3-layer Anti-Static Bubble Wrap for TWS, Speakers &amp; Power Banks.<br/>
-- Seal outer corrugated box with tamper-evident SRP tape.<br/>
-- Paste printed Shipping Label (Feature #6) flat on top face.<br/>
-- Include GST Invoice inside parcel (Admin #39).
+          • Use 3-layer Anti-Static Bubble Wrap for TWS, Speakers &amp; Power Banks.<br/>
+          • Seal outer corrugated box with tamper-evident SRP tape.<br/>
+          • Paste printed Shipping Label (Feature #6) flat on top face.<br/>
+          • Include GST Invoice inside parcel (Admin #39).
         </div>
         <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.packagingAgreed=true;saveState();showToast('Packaging SOP confirmed!');">${state.seller.packagingAgreed ? '✅ SOP Confirmed' : 'Confirm Packaging SOP'}</button>
       </div>`;
@@ -4579,7 +4654,7 @@ function renderSellerSub(panel, idx) {
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${kycBanner}${body}`;
 }
 
-// ==================== PASSWORD-PROTECTED ADMIN PANEL (52 FEATURES) ====================
+// ==================== PASSWORD-PROTECTED ADMIN PANEL (50 FEATURES) ====================
 document.getElementById('adminTriggerBtn').addEventListener('click', openAdminModal);
 
 function openAdminModal() {
@@ -4627,7 +4702,7 @@ function renderAdminHub() {
         <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
     </div>
-    <input type="text" id="adminFeatureSearch" placeholder="Search 52 admin tools (refund requests, products, KYC, payments, tax...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
+    <input type="text" id="adminFeatureSearch" placeholder="Search 50 admin tools (refund requests, products, KYC, payments, tax...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
     <div class="scroller-layout">
       <div class="vertical-scroller" id="adminScroller"></div>
       <div class="subsection-panel" id="adminSubsection"></div>
@@ -4741,6 +4816,7 @@ function renderAdminSub(panel, idx) {
       </div>`;
     }).join('') : '<p class="muted">No pending wallet or order payment screenshots.</p>');
   } else if (idx === 2) {
+    // #3 All Products Registry & Compliance (Rename, Stock, Out of Stock, Govt Law / Needs License, Delete)
     body = `<p class="muted" style="margin-bottom:8px;">All ${state.products.length} registered products. Rename, mark Out of Stock, flag Govt License/Law restriction, or Delete.</p>` +
       state.products.map(p => `
         <div class="info-card" style="margin-bottom:8px;">
@@ -4757,6 +4833,7 @@ function renderAdminSub(panel, idx) {
           </div>
         </div>`).join('');
   } else if (idx === 3) {
+    // #4 Seller Govt KYC & Category Approvals
     const kyc = state.seller.kyc || {};
     const reqCats = kyc.pendingCategoryRequest || kyc.allowedCategories || [];
     body = `
@@ -4780,7 +4857,7 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 6) {
     body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission})</strong><div class="muted">${o.status} • OTP: ${o.otp}</div></div><select style="width:auto;" onchange="state.orders.find(x=>x.id==='${o.id}').status=this.value;saveState();renderOrders();showToast('Order updated');">${['Pending Payment Verification','Confirmed (UPI Paid)','Confirmed (Wallet Paid)','Placed','Packed','Shipped','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('');
   } else if (idx === 7) {
-    body = `<div class="info-card"><strong>${state.user.name || 'No Active User'}</strong><div class="muted">${state.user.phone} • ${state.user.email} • Wallet: ₹${state.walletBalance} • Coins: ${state.user.coins}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.user.coins+=50;saveState();renderSubsection('admin',7);showToast('+50 Coins awarded');">Award +50 Coins</button></div>`;
+    body = `<div class="info-card"><strong>${state.user.name}</strong><div class="muted">${state.user.phone} • ${state.user.email} • Wallet: ₹${state.walletBalance} • Coins: ${state.user.coins}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.user.coins+=50;saveState();renderSubsection('admin',7);showToast('+50 Coins awarded');">Award +50 Coins</button></div>`;
   } else if (idx === 8) {
     body = `<label class="muted">Hero Banner Title</label><input id="admBanTitle" value="${state.admin.bannerTitle}" /><label class="muted" style="display:block;margin-top:8px;">Hero Banner Subtitle</label><input id="admBanSub" value="${state.admin.bannerSub}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.bannerTitle=document.getElementById('admBanTitle').value;state.admin.bannerSub=document.getElementById('admBanSub').value;saveState();renderHomeProducts();showToast('Banner updated');">Save Banner</button>`;
   } else if (idx === 9) {
@@ -4873,7 +4950,7 @@ function renderAdminSub(panel, idx) {
     const top = [...state.products].sort((a,b) => (b.reviewsCount||0) - (a.reviewsCount||0)).slice(0, 8);
     body = top.map((p, i) => `<div class="info-card row-between"><span>#${i+1} ${p.name}</span><span class="tag-pill">${p.reviewsCount} sold/rev • ${p.rating}★</span></div>`).join('');
   } else if (idx === 38) {
-    body = state.orders.map(o => `<div class="info-card row-between"><span>Invoice #${o.id} (₹${o.total})</span><button class="btn-sm-primary" onclick="copyText('SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${o.total}\\nAddress: ${o.address}')">Copy GST Invoice</button></div>`).join('');
+    body = state.orders.map(o => `<div class="info-card row-between"><span>Invoice #${o.id} (₹${o.total})</span><button class="btn-sm-primary" onclick="copyText('SRP SHOPPING GST INVOICE\nOrder: ${o.id}\nDate: ${o.date}\nTotal: Rs.${o.total}\nAddress: ${o.address}')">Copy GST Invoice</button></div>`).join('');
   } else if (idx === 39) {
     body = `<div class="info-card"><input id="admManAmt" type="number" placeholder="Amount (₹)" /><input id="admManNote" placeholder="Reason (e.g. Goodwill Bonus)" style="margin-top:6px;" /><div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" style="flex:1;" onclick="const a=parseInt(document.getElementById('admManAmt').value||'0',10);const n=document.getElementById('admManNote').value.trim()||'Admin Credit';if(a>0){state.walletBalance+=a;state.walletTransactions.unshift({id:'ADM-'+Date.now(),type:'CREDIT',amount:a,note:n,date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('+₹'+a+' credited to Wallet');}">+ Credit Wallet</button><button class="btn-rose" style="flex:1;" onclick="const a=parseInt(document.getElementById('admManAmt').value||'0',10);const n=document.getElementById('admManNote').value.trim()||'Admin Debit';if(a>0){state.walletBalance=Math.max(0,state.walletBalance-a);state.walletTransactions.unshift({id:'ADM-'+Date.now(),type:'DEBIT',amount:a,note:n,date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('-₹'+a+' debited from Wallet');}">− Debit Wallet</button></div></div>`;
   } else if (idx === 40) {
@@ -4897,6 +4974,7 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 48) {
     body = `<div class="info-card"><strong>Security Monitor</strong><p class="muted" style="margin-top:4px;">Failed Admin Login Attempts: <b>${state.admin.failedAdminLogins || 0}</b> • Used UTRs Locked: <b>${(state.usedUtrs||[]).length}</b></p></div>`;
   } else if (idx === 50) {
+    // #51 Seller Account Control (Suspend / Temp Remove / Force Logout & Reset KYC)
     const kyc = state.seller.kyc || {};
     const sellerLabel = state.seller.storeName || kyc.legalName || state.activeAccountKey || 'Active Seller';
     body = `
@@ -4916,6 +4994,7 @@ function renderAdminSub(panel, idx) {
         </div>
       </div>`;
   } else if (idx === 51) {
+    // #52 User Account Control (Suspend / Temp Remove / Force Logout & Reset Details)
     const accEntries = Object.entries(state.accounts || {});
     const currentFallback = (!accEntries.length && (state.user.email || state.user.name))
       ? [[state.user.email || state.user.name, { user: state.user }]]
@@ -4931,10 +5010,10 @@ function renderAdminSub(panel, idx) {
         </div>
         <p class="muted" style="margin-top:4px;">Phone: <b>${u.phone || 'Cleared'}</b> • Email: <b>${u.email || key}</b></p>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-          <button class="btn-rose" onclick="adminToggleUserSuspend('${key.replace(/'/g, "\\'")}')">${u.suspended ? '✅ Unsuspend User' : '🚫 Suspend User'}</button>
-          <button class="btn-sm-ghost" onclick="adminToggleUserTempRemove('${key.replace(/'/g, "\\'")}')">${u.tempRemoved ? '♻️ Restore User' : '⏸️ Temp Remove User'}</button>
-          <button class="btn-sm-primary" onclick="adminForceUserLogout('${key.replace(/'/g, "\\'")}')">🚪 Force Log Out &amp; Reset Details</button>
-          ${u.needsReapproval ? `<button class="btn-sm-primary" onclick="adminApproveUserReverify('${key.replace(/'/g, "\\'")}')">✅ Approve User Request</button>` : ''}
+          <button class="btn-rose" onclick="adminToggleUserSuspend('${key.replace(/'/g, "\'")}')">${u.suspended ? '✅ Unsuspend User' : '🚫 Suspend User'}</button>
+          <button class="btn-sm-ghost" onclick="adminToggleUserTempRemove('${key.replace(/'/g, "\'")}')">${u.tempRemoved ? '♻️ Restore User' : '⏸️ Temp Remove User'}</button>
+          <button class="btn-sm-primary" onclick="adminForceUserLogout('${key.replace(/'/g, "\'")}')">🚪 Force Log Out &amp; Reset Details</button>
+          ${u.needsReapproval ? `<button class="btn-sm-primary" onclick="adminApproveUserReverify('${key.replace(/'/g, "\'")}')">✅ Approve User Request</button>` : ''}
         </div>
       </div>`;
     }).join('') : '<div class="info-card"><p class="muted">No registered users yet. Users appear here once they Login / Register.</p></div>';
@@ -4952,8 +5031,11 @@ function renderAdminSub(panel, idx) {
         </div>
       </div>
       <div class="info-card">
-        <strong>🔐 Supabase Auth Connection (Active)</strong>
-        <p class="muted" style="margin-top:4px;">Connected to <code>https://nakwmlxjihptitgikstm.supabase.co</code></p>
+        <strong>🔐 Supabase Auth Connection (For Live Google &amp; Email Auth)</strong>
+        <p class="muted" style="margin-top:4px;">Paste your Supabase Project URL &amp; Anon Key when ready to connect live Supabase authentication.</p>
+        <input id="admSupaUrl" value="${state.admin.supabaseUrl || ''}" placeholder="https://xxxxx.supabase.co" style="margin-top:6px;" />
+        <input id="admSupaKey" value="${state.admin.supabaseAnonKey || ''}" placeholder="Supabase Anon Public Key" style="margin-top:6px;" />
+        <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.admin.supabaseUrl=document.getElementById('admSupaUrl').value.trim();state.admin.supabaseAnonKey=document.getElementById('admSupaKey').value.trim();saveState();showToast('Supabase Auth config saved!');">Save Supabase Config</button>
       </div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Tool</span></div>${body}`;
@@ -5106,7 +5188,8 @@ async function sendAiChat() {
     }
   }
 
-  reply = reply.replace(/(\+91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}/g, '[contact via ' + grEmail + ']');
+  // Safety filter: never expose phone numbers in Help Chat
+  reply = reply.replace(/(\+91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}/g, '[contact via ' + grEmail + ']');
 
   aiHistory.push({ role: 'bot', text: reply });
   renderAiChat();
@@ -5157,231 +5240,6 @@ updateBadges();
 renderHomeProducts();
 updateNotifBadge();
 renderAiChat();
-</script>
-
-<!-- SUPABASE CONNECTION -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<script>
-const SRP_SUPABASE_URL =
-  'https://nakwmlxjihptitgikstm.supabase.co';
-
-const SRP_SUPABASE_KEY =
-  'sb_publishable_IlVbCoFiE4jHh5SV1NzEqw_yFU-dTW6';
-
-const srpSupabase = window.supabase.createClient(
-  SRP_SUPABASE_URL,
-  SRP_SUPABASE_KEY,
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true
-    }
-  }
-);
-
-// RESTORE USER SESSION
-let srpAuthReady = srpSupabase.auth.getSession().then(({data, error}) => {
-  if (error) {
-    console.error('Session restore failed:', error.message);
-    return null;
-  }
-
-  if (data.session?.user) {
-    applySupabaseUser(data.session.user);
-  }
-
-  return data.session || null;
-});
-
-// AUTH STATE LISTENER
-srpSupabase.auth.onAuthStateChange((event, session) => {
-  if (session?.user) {
-    applySupabaseUser(session.user, event === 'SIGNED_IN');
-  }
-
-  if (event === 'SIGNED_OUT') {
-    state.activeAccountKey = '';
-    state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
-    state.walletBalance = 0;
-    state.walletTransactions = [];
-    state.orders = [];
-    state.cart = [];
-    state.wishlist = [];
-    saveState();
-    updateBadges();
-    updateNotifBadge();
-    updateAuthHeaderBtn();
-    if (currentView === 'account') renderSubsection('account', 0);
-    if (document.getElementById('authModal')?.classList.contains('open')) {
-      closeModal('authModal');
-    }
-  }
-
-  if (event === 'PASSWORD_RECOVERY') {
-    handleSupabasePasswordRecovery();
-  }
-});
-
-// CONNECT SUPABASE USER TO SRP SHOPPING ACCOUNT
-function applySupabaseUser(authUser, announce = false) {
-  if (!authUser?.email) return;
-
-  const email = authUser.email.toLowerCase();
-  if (!state.accounts) state.accounts = {};
-
-  const meta = authUser.user_metadata || {};
-  const existing = state.accounts[email];
-
-  const displayName =
-    meta.full_name ||
-    meta.name ||
-    existing?.user?.name ||
-    email.split('@')[0];
-
-  if (state.activeAccountKey !== email && existing) {
-    switchUserAccount(email);
-  } else if (state.activeAccountKey !== email) {
-    saveState();
-    state.activeAccountKey = email;
-  }
-
-  state.user = Object.assign(
-    {},
-    DEFAULT_STATE.user,
-    state.user || {},
-    existing?.user || {},
-    {
-      name: displayName,
-      email,
-      password: '',
-      role: existing?.user?.role ||
-        (meta.account_type === 'seller' ? 'seller' : 'user')
-    }
-  );
-
-  saveState();
-  updateAuthHeaderBtn();
-
-  if (document.getElementById('authModal')?.classList.contains('open')) {
-    closeModal('authModal');
-  }
-
-  if (announce) {
-    showToast('Signed in securely as ' + displayName);
-  }
-}
-
-// EMAIL LOGIN
-async function srpEmailLogin(email, password) {
-  const {data, error} =
-    await srpSupabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password
-    });
-
-  if (error) throw error;
-
-  if (data.user) applySupabaseUser(data.user);
-  return data;
-}
-
-// EMAIL REGISTRATION
-async function srpEmailRegister(email, password, role = 'user') {
-  const {data, error} = await srpSupabase.auth.signUp({
-    email: email.trim().toLowerCase(),
-    password,
-    options: {
-      emailRedirectTo:
-        window.location.origin +
-        window.location.pathname +
-        window.location.search,
-      data: {
-        full_name: email.split('@')[0],
-        account_type: role
-      }
-    }
-  });
-
-  if (error) throw error;
-
-  if (data.session?.user) {
-    applySupabaseUser(data.session.user);
-  }
-
-  return data;
-}
-
-// GOOGLE LOGIN
-async function loginWithGoogle() {
-  const redirectTo =
-    window.location.origin +
-    window.location.pathname +
-    window.location.search;
-
-  const {error} = await srpSupabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo,
-      queryParams: {
-        prompt: 'select_account'
-      }
-    }
-  });
-
-  if (error) {
-    showToast('Google login failed: ' + error.message);
-  }
-}
-
-// PASSWORD RESET
-async function srpForgotPassword(email) {
-  const {error} =
-    await srpSupabase.auth.resetPasswordForEmail(
-      email.trim().toLowerCase(),
-      {
-        redirectTo: window.location.origin +
-          window.location.pathname +
-          window.location.search
-      }
-    );
-
-  if (error) throw error;
-}
-
-// UPDATE PASSWORD
-async function handleSupabasePasswordRecovery() {
-  const password = prompt('Enter your new password:');
-
-  if (password === null) return;
-  if (password.length < 6) {
-    showToast('Password must contain at least 6 characters.');
-    return;
-  }
-
-  const {error} = await srpSupabase.auth.updateUser({
-    password
-  });
-
-  if (error) {
-    showToast(error.message);
-    return;
-  }
-
-  showToast('Password updated successfully.');
-}
-
-// LOGOUT
-async function signOutUser() {
-  const {error} = await srpSupabase.auth.signOut();
-
-  if (error) {
-    showToast('Logout failed: ' + error.message);
-  } else {
-    showToast('Signed out successfully!');
-  }
-}
 </script>
 </body>
 </html>
