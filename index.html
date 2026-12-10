@@ -1965,10 +1965,12 @@ function updateAuthHeaderBtn() {
 }
 
 function openAuthModal(showSwitch, role) {
-  showSwitchList = !!showSwitch;
-  if (role === 'seller' || role === 'user') authRole = role;
-  renderAuthModal();
-  openModal('authModal');
+  // Use the single Supabase-backed sign-in page across the storefront.
+  // Keep the existing storefront, account tools and all other features intact.
+  const next = new URLSearchParams();
+  if (role === 'seller' || role === 'user') next.set('role', role);
+  const query = next.toString();
+  window.location.href = './login.html' + (query ? '?' + query : '');
 }
 
 function toggleAuthMode() {
