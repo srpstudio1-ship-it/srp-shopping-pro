@@ -389,9 +389,14 @@
                 <span class="text-[10px] font-bold uppercase text-indigo-700 block" id="activeUpiLabel">Google Pay SBI • Subhash Rajpurohit</span>
                 <span class="font-mono font-extrabold text-sm text-obsidian select-all" id="activeUpiVpaDisplay">subhashrajpurohit406@oksbi</span>
               </div>
-              <button type="button" onclick="copyActiveUpiId()" class="px-3.5 py-2 rounded-xl bg-obsidian hover:bg-slate-800 text-amber-300 text-xs font-extrabold shrink-0 transition shadow-sm">
-                <i class="fa-regular fa-copy mr-1"></i>Copy UPI ID
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="copyActiveUpiId()" class="px-3 py-2 rounded-xl bg-obsidian hover:bg-slate-800 text-amber-300 text-xs font-extrabold transition shadow-sm">
+                  <i class="fa-regular fa-copy mr-1"></i>Copy UPI ID
+                </button>
+                <button type="button" onclick="copyExactTopupAmount()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition shadow-sm">
+                  <i class="fa-solid fa-indian-rupee-sign mr-1"></i>Copy ₹<span id="copyAmtBtnVal">500</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -407,44 +412,42 @@
             </div>
             <div class="flex gap-2">
               <input id="walletTopupInput" type="number" min="10" max="50000" value="500" oninput="updateDynamicQR()" placeholder="Enter exact amount e.g. 500" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-obsidian focus:outline-none focus:border-indigo-600" />
-              <button type="button" onclick="updateDynamicQR()" class="px-4 py-2.5 rounded-xl bg-obsidian text-white text-xs font-bold">Update QR</button>
+              <button type="button" onclick="updateDynamicQR()" class="px-4 py-2.5 rounded-xl bg-obsidian text-white text-xs font-bold">Lock Amount</button>
             </div>
           </div>
 
-          <!-- High-Contrast NPCI-Compliant QR Code + Download QR Option (Prevents GPay/PhonePe Bank/Risk Declines) -->
+          <!-- High-Contrast NPCI Static P2P QR + Risk-Free Manual UPI Guide -->
           <div class="bg-slate-50 rounded-2xl p-4 border border-dashed border-indigo-300 flex flex-col sm:flex-row items-center gap-4">
             <div class="flex flex-col items-center gap-2 shrink-0">
               <div class="bg-white p-3 rounded-2xl shadow-md border border-slate-200 flex items-center justify-center">
                 <div id="realUpiQrContainer" class="w-40 h-40 flex items-center justify-center"></div>
               </div>
               <button type="button" onclick="downloadQrCodeImage()" class="px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[11px] font-extrabold transition">
-                <i class="fa-solid fa-download mr-1"></i>Save QR to Gallery
+                <i class="fa-solid fa-download mr-1"></i>Save Static QR
               </button>
             </div>
             <div class="space-y-1.5 text-center sm:text-left flex-1">
-              <div class="inline-block px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">NPCI STANDARD QR • ₹<span id="qrLockedAmount">500</span>.00</div>
-              <p class="text-xs font-extrabold text-obsidian">Scan with Google Pay, PhonePe, Paytm or BHIM</p>
-              <p class="text-[11px] text-slate-600">Beneficiary: <strong id="qrBeneficiaryName">Subhash Rajpurohit</strong></p>
-              <p class="text-[11px] text-slate-600 font-mono">UPI ID: <strong id="qrBeneficiaryVpa">subhashrajpurohit406@oksbi</strong></p>
-              <p class="text-[11px] text-emerald-700 font-semibold"><i class="fa-solid fa-circle-info mr-1"></i>Tip: If your bank limits gallery QR scans above ₹2,000, tap <strong>Copy UPI ID</strong> above and pay directly inside Google Pay / PhonePe.</p>
+              <div class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold">NPCI RISK-FREE STATIC QR • PAY ₹<span id="qrLockedAmount">500</span>.00</div>
+              <p class="text-xs font-extrabold text-obsidian">Why Static QR + Manual VPA Entry Works 100%:</p>
+              <p class="text-[11px] text-slate-600 leading-relaxed">
+                NPCI blocks web links &amp; dynamic QRs with pre-filled amounts on personal UPI IDs (<code>@oksbi</code>/<code>@okaxis</code>/<code>@sbi</code>). Scan this static QR with your phone camera, OR tap <strong>Copy UPI ID</strong> above and send <strong>₹<span id="qrInlineAmtGuide">500</span></strong> directly inside Google Pay / PhonePe.
+              </p>
+              <p class="text-[11px] text-slate-700 font-mono">Payee: <strong id="qrBeneficiaryName">Subhash Rajpurohit</strong> (<strong id="qrBeneficiaryVpa">subhashrajpurohit406@oksbi</strong>)</p>
             </div>
           </div>
 
-          <!-- Direct One-Tap UPI App Launch Buttons -->
+          <!-- Risk-Free Payment Launchers (Opens UPI App / Merchant Gateway without NPCI Intent Block) -->
           <div class="space-y-1.5">
-            <label class="text-xs font-bold text-slate-700 block">Or Pay Directly Using Your Installed UPI App (₹<span id="upiBtnAmountLabel">500</span>):</label>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button type="button" onclick="launchUpiApp('gpay')" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 shadow-sm text-xs font-extrabold text-obsidian flex items-center justify-center gap-1.5 transition">
-                <i class="fa-brands fa-google-pay text-indigo-600 text-base"></i> Google Pay
+            <label class="text-xs font-bold text-slate-700 block">Quick Pay Options (Zero UPI Risk Policy Declines):</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button type="button" onclick="copyAndOpenUpiGuide('Google Pay')" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 shadow-sm text-xs font-extrabold text-obsidian flex items-center justify-center gap-1.5 transition">
+                <i class="fa-brands fa-google-pay text-indigo-600 text-base"></i> Copy &amp; Pay in GPay
               </button>
-              <button type="button" onclick="launchUpiApp('phonepe')" class="py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-mobile-screen-button"></i> PhonePe
+              <button type="button" onclick="copyAndOpenUpiGuide('PhonePe')" class="py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-mobile-screen-button"></i> Copy &amp; Pay in PhonePe
               </button>
-              <button type="button" onclick="launchUpiApp('paytm')" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-wallet"></i> Paytm UPI
-              </button>
-              <button type="button" onclick="launchUpiApp('any')" class="py-2.5 px-3 rounded-xl gold-gradient text-obsidian shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Any UPI App
+              <button type="button" onclick="openOfficialMerchantGateway()" class="py-2.5 px-3 rounded-xl gold-gradient text-obsidian shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-building-columns"></i> Merchant Link (₹<span id="upiBtnAmountLabel">500</span>)
               </button>
             </div>
           </div>
@@ -1808,28 +1811,43 @@
       temp.select();
       try { document.execCommand('copy'); } catch (e) {}
       temp.remove();
-      showToast('Copied Official UPI ID: ' + vpa, 'success');
+      showToast(`Copied UPI ID: ${vpa}`, 'success');
     }
 
-    // Strict NPCI-compliant UPI URI (no custom 'tr' or non-standard params that cause bank/risk declines)
-    function buildStandardUpiUri(scheme = 'upi://pay') {
-      const amt = Math.max(1, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
+    // Strict NPCI Risk-Free Static P2P UPI URI (Omits pre-filled '&am=' & custom params that trigger NPCI personal VPA risk blocks)
+    function buildStaticSafeUpiUri() {
       const activeObj = appState.upiAccounts.find(a => a.vpa === appState.activeUpiId) || appState.upiAccounts[0];
       const pa = encodeURIComponent(activeObj.vpa);
       const pn = encodeURIComponent(activeObj.name);
-      return `${scheme}?pa=${pa}&pn=${pn}&am=${amt.toFixed(2)}&cu=INR`;
+      return `upi://pay?pa=${pa}&pn=${pn}&cu=INR`;
     }
 
-    function launchUpiApp(app) {
-      const schemes = {
-        gpay: 'tez://upi/pay',
-        phonepe: 'phonepe://pay',
-        paytm: 'paytmmp://pay',
-        any: 'upi://pay'
-      };
-      const uri = buildStandardUpiUri(schemes[app] || 'upi://pay');
-      showToast('Launching UPI App with official payee & exact amount...', 'info');
-      window.location.href = uri;
+    function copyExactTopupAmount() {
+      const amt = Math.max(10, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
+      const temp = document.createElement('textarea');
+      temp.value = String(amt);
+      document.body.appendChild(temp);
+      temp.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      temp.remove();
+      showToast(`Copied exact amount ₹${amt} to clipboard!`, 'success');
+    }
+
+    function copyAndOpenUpiGuide(appName) {
+      const amt = Math.max(10, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
+      copyActiveUpiId();
+      showToast(`UPI ID copied! Open ${appName} → To UPI ID → Paste & pay ₹${amt}.`, 'success');
+    }
+
+    function openOfficialMerchantGateway() {
+      const amt = Math.max(10, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
+      const link = (appState.admin.merchantPaymentLink || '').trim();
+      if (link) {
+        window.open(link, '_blank', 'noopener');
+      } else {
+        copyActiveUpiId();
+        showToast(`Merchant Link not set in Admin #31 yet. UPI ID copied—pay ₹${amt} via GPay/PhonePe & upload receipt!`, 'info');
+      }
     }
 
     function setWalletTopupAmount(amt) {
@@ -1839,7 +1857,7 @@
 
     function updateDynamicQR() {
       const amt = Math.max(10, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
-      ['qrLockedAmount', 'upiBtnAmountLabel', 'ocrExpectedAmtText'].forEach(id => {
+      ['qrLockedAmount', 'upiBtnAmountLabel', 'ocrExpectedAmtText', 'copyAmtBtnVal', 'qrInlineAmtGuide'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = amt;
       });
@@ -1847,7 +1865,7 @@
       const qrBox = document.getElementById('realUpiQrContainer');
       if (!qrBox) return;
       qrBox.innerHTML = '';
-      const upiUri = buildStandardUpiUri('upi://pay');
+      const upiUri = buildStaticSafeUpiUri();
 
       if (typeof QRCode !== 'undefined') {
         new QRCode(qrBox, {
@@ -2736,10 +2754,19 @@
           </form>`;
       } else if (idx === 30) {
         inner = `
-          <form onsubmit="event.preventDefault(); appState.admin.gatewayAutoSettleKey=document.getElementById('admGwKey').value.trim(); saveState(); showToast('Payment Gateway Webhook setting saved!','success');" class="space-y-3 text-xs">
-            <p class="text-slate-600">Optional: Enter your live Razorpay / Cashfree Webhook Secret if you want automated bank-settled instant credit instead of manual Admin Escrow approval.</p>
-            <input id="admGwKey" type="text" value="${appState.admin.gatewayAutoSettleKey || ''}" placeholder="Leave blank to enforce strict Admin Escrow approval" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
-            <button class="px-4 py-2 rounded-xl bg-obsidian text-white font-bold">Save Gateway Config</button>
+          <form onsubmit="event.preventDefault(); appState.admin.merchantPaymentLink=document.getElementById('admMerchLink').value.trim(); appState.admin.gatewayAutoSettleKey=document.getElementById('admGwKey').value.trim(); saveState(); showToast('Merchant Payment Link & Gateway settings saved!','success');" class="space-y-3 text-xs">
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950">
+              <strong>Why NPCI Blocks Web Intent Links:</strong> Personal UPI IDs (<code>@oksbi</code>, <code>@okaxis</code>, <code>@sbi</code>) are blocked by NPCI from receiving pre-filled <code>upi://pay?am=...</code> links from websites. Adding an official <strong>Razorpay / Cashfree / PhonePe Business Payment Link</strong> below enables 1-tap intent payments without risk declines.
+            </div>
+            <div>
+              <label class="font-bold text-slate-700">Official Merchant Payment Link (Razorpay / Cashfree / Paytm Business)</label>
+              <input id="admMerchLink" type="url" value="${appState.admin.merchantPaymentLink || ''}" placeholder="https://razorpay.me/@srpshopping" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+            </div>
+            <div>
+              <label class="font-bold text-slate-700">Optional Gateway Auto-Settle Webhook Key</label>
+              <input id="admGwKey" type="text" value="${appState.admin.gatewayAutoSettleKey || ''}" placeholder="Leave blank to enforce strict Admin Escrow approval" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+            </div>
+            <button class="px-4 py-2 rounded-xl bg-obsidian text-white font-bold">Save Merchant Gateway Config</button>
           </form>`;
       } else if (idx === 32) {
         inner = `
