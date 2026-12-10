@@ -1815,7 +1815,9 @@ const DEFAULT_STATE = {
     tickerEnabled: false,
     failedAdminLogins: 0,
     grievanceEmail: 'srpstudio1@gmail.com',
-    cloudSyncUrl: ''
+    cloudSyncUrl: '',
+    supabaseUrl: '',
+    supabaseAnonKey: ''
   },
   cartPrefs: {
     couponCode: '',
@@ -1941,6 +1943,7 @@ async function pullCloudSync(manual) {
 
 // ==================== LOGIN / REGISTER / GOOGLE / SWITCH / SIGN OUT ====================
 let authMode = 'login';
+let authRole = 'user';
 let showSwitchList = false;
 
 function updateAuthHeaderBtn() {
@@ -1954,8 +1957,9 @@ function updateAuthHeaderBtn() {
   }
 }
 
-function openAuthModal(showSwitch) {
+function openAuthModal(showSwitch, role) {
   showSwitchList = !!showSwitch;
+  if (role === 'seller' || role === 'user') authRole = role;
   renderAuthModal();
   openModal('authModal');
 }
@@ -1981,6 +1985,10 @@ function renderAuthModal() {
     </div>
     <form class="login-form" onsubmit="event.preventDefault();submitAuthForm();">
       <h1 class="login-title">${authMode === 'login' ? 'Login' : 'Register'}</h1>
+      <div style="display:flex;gap:6px;margin-bottom:12px;">
+        <button type="button" class="${authRole==='user'?'btn-sm-primary':'btn-sm-ghost'}" style="flex:1;" onclick="authRole='user';renderAuthModal();">🛍️ Individual User</button>
+        <button type="button" class="${authRole==='seller'?'btn-sm-primary':'btn-sm-ghost'}" style="flex:1;" onclick="authRole='seller';renderAuthModal();">🏪 Individual Seller</button>
+      </div>
       <div class="input-box">
         <i class="fa-solid fa-user"></i>
         <input id="authUserInput" type="text" placeholder="Username or Email" value="${state.user.email || state.user.name || ''}" required>
@@ -2018,53 +2026,80 @@ function renderAuthModal() {
   `;
 }
 
-function submitAuthForm() {
+async function submitAuthForm() {
   const userKey = (document.getElementById('authUserInput').value || '').trim().toLowerCase();
   const pass = (document.getElementById('authPassInput').value || '').trim();
-  if (!userKey || !pass) return showToast('Enter Username/Email and Password');
+  if (!userKey || userKey.length < 3) return showToast('Enter a valid Username or Email (min 3 chars).');
+  if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
+
+  // Live Supabase Auth when configured in Admin #50
+  const supaUrl = state.admin && state.admin.supabaseUrl;
+  const supaKey = state.admin && state.admin.supabaseAnonKey;
+  if (supaUrl && supaKey) {
+    try {
+      const endpoint = authMode === 'register'
+        ? `${supaUrl.replace(/\/$/, '')}/auth/v1/signup`
+        : `${supaUrl.replace(/\/$/, '')}/auth/v1/token?grant_type=password`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: supaKey },
+        body: JSON.stringify({ email: userKey, password: pass })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error || data.error_description) {
+        return showToast('Supabase Auth Error: ' + (data.error_description || data.msg || data.error || 'Authentication failed'));
+      }
+    } catch (e) {
+      return showToast('Unable to reach Supabase Auth server.');
+    }
+  }
+
   if (!state.accounts) state.accounts = {};
   const existing = state.accounts[userKey];
-  if (existing && existing.user) {
+
+  if (authMode === 'login') {
+    if (!existing || !existing.user) {
+      return showToast('❌ Account not found. Please Register first (no unverified/fake logins accepted).');
+    }
     if (existing.user.suspended) return showToast('🚫 Account suspended by Admin.');
     if (existing.user.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
-    if (authMode === 'login' && existing.user.password && existing.user.password !== pass) {
-      return showToast('Incorrect password!');
+    if (!supaUrl && existing.user.password !== pass) {
+      return showToast('❌ Incorrect password!');
     }
     switchUserAccount(userKey);
   } else {
+    if (existing && existing.user && !supaUrl) {
+      return showToast('Account already exists! Please switch to Login.');
+    }
     state.activeAccountKey = userKey;
-    state.user.name = userKey.includes('@') ? userKey.split('@')[0] : userKey;
-    state.user.email = userKey;
-    state.user.password = pass;
-    state.user.suspended = false;
-    state.user.tempRemoved = false;
+    state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), {
+      name: userKey.includes('@') ? userKey.split('@')[0] : userKey,
+      email: userKey,
+      password: pass,
+      role: authRole,
+      suspended: false,
+      tempRemoved: false
+    });
+    state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
     saveState();
   }
   updateAuthHeaderBtn();
   closeModal('authModal');
-  showToast('Signed in as ' + userKey);
+  if (currentView === 'seller') renderFeatureScroller('seller');
+  if (currentView === 'account') renderSubsection('account', 0);
+  if (currentView === 'seller') renderFeatureScroller('seller');
+  showToast(`Signed in as ${userKey} (${authRole})`);
 }
 
 function loginWithGoogle() {
-  const typed = (document.getElementById('authUserInput') && document.getElementById('authUserInput').value.trim().toLowerCase()) || '';
-  const gEmail = typed.includes('@') ? typed : (typed ? typed + '@gmail.com' : 'google.user' + Math.floor(100 + Math.random() * 900) + '@gmail.com');
-  if (!state.accounts) state.accounts = {};
-  const existing = state.accounts[gEmail];
-  if (existing && existing.user && (existing.user.suspended || existing.user.tempRemoved)) {
-    return showToast('🚫 This Google account is suspended or temporarily removed by Admin.');
+  const supaUrl = state.admin && state.admin.supabaseUrl;
+  const supaKey = state.admin && state.admin.supabaseAnonKey;
+  if (supaUrl && supaKey) {
+    const redirect = encodeURIComponent(window.location.href.split('#')[0]);
+    window.location.href = `${supaUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
+    return;
   }
-  if (existing) {
-    switchUserAccount(gEmail);
-  } else {
-    state.activeAccountKey = gEmail;
-    state.user.name = gEmail.split('@')[0];
-    state.user.email = gEmail;
-    state.user.googleVerified = true;
-    saveState();
-  }
-  updateAuthHeaderBtn();
-  closeModal('authModal');
-  showToast('✅ Signed in with Google: ' + gEmail);
+  showToast('🔐 Connect Supabase URL & Anon Key in Admin #50 for live Google OAuth (no fake Google login accepted).');
 }
 
 function signOutUser() {
@@ -2696,6 +2731,11 @@ function startCartCheckout() {
 }
 
 function initCheckoutCtx(items) {
+  if (!state.activeAccountKey) {
+    showToast('🔐 Please Login or Register first before buying products!');
+    openAuthModal(false, 'user');
+    return;
+  }
   if (state.user && (state.user.suspended || state.user.tempRemoved)) {
     return showToast('🚫 Your account is suspended or temporarily removed by Admin.');
   }
@@ -4139,6 +4179,11 @@ function renderFeatureScroller(hub) {
   const activeIdx = hub === 'account' ? activeAccountFeature : hub === 'seller' ? activeSellerFeature : activeAdminFeature;
 
   const scroller = document.getElementById(hub + 'Scroller');
+  if (hub === 'seller' && (!state.activeAccountKey || !state.seller.kyc || !state.seller.kyc.verified)) {
+    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Seller Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">${!state.activeAccountKey ? 'Login as Seller first.' : 'Fill Basic Govt KYC & get Admin approval to unlock all 35 Seller tools.'}</p></div>`;
+    renderSubsection('seller', 17);
+    return;
+  }
   const filtered = list.map((name, idx) => ({ name, idx })).filter(x => !q || x.name.toLowerCase().includes(q));
 
   scroller.innerHTML = filtered.map(x => `
@@ -4376,6 +4421,20 @@ function saveSellerKycAndRequest() {
 }
 
 function renderSellerSub(panel, idx) {
+  if (!state.activeAccountKey) {
+    panel.innerHTML = `
+      <div class="sub-head"><span class="sub-title">🔒 Seller Authentication Required</span><span class="tag-pill tag-warn">Locked</span></div>
+      <div class="info-card">
+        <strong>Please Login or Register as an Individual Seller</strong>
+        <p class="muted" style="margin-top:6px;">You must sign in and complete your basic Govt KYC details before accessing the Seller page or selling products.</p>
+        <button class="btn-primary" style="margin-top:10px;" onclick="openAuthModal(false, 'seller')">🔐 Seller Login / Register</button>
+      </div>`;
+    return;
+  }
+  if ((!state.seller.kyc || !state.seller.kyc.verified) && idx !== 17) {
+    idx = 17;
+    activeSellerFeature = 17;
+  }
   const title = SELLER_FEATURES[idx];
   let body = '';
   if (idx === 0) {
@@ -4841,6 +4900,13 @@ function renderAdminSub(panel, idx) {
           <button class="btn-sm-primary" onclick="state.admin.cloudSyncUrl=document.getElementById('admCloudUrl').value.trim();saveState();pushCloudSync();showToast('Cloud Sync URL saved & pushed!');">Save &amp; Push Sync</button>
           <button class="btn-sm-ghost" onclick="pullCloudSync(true)">Pull Latest from Cloud</button>
         </div>
+      </div>
+      <div class="info-card">
+        <strong>🔐 Supabase Auth Connection (For Live Google &amp; Email Auth)</strong>
+        <p class="muted" style="margin-top:4px;">Paste your Supabase Project URL &amp; Anon Key when ready to connect live Supabase authentication.</p>
+        <input id="admSupaUrl" value="${state.admin.supabaseUrl || ''}" placeholder="https://xxxxx.supabase.co" style="margin-top:6px;" />
+        <input id="admSupaKey" value="${state.admin.supabaseAnonKey || ''}" placeholder="Supabase Anon Public Key" style="margin-top:6px;" />
+        <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.admin.supabaseUrl=document.getElementById('admSupaUrl').value.trim();state.admin.supabaseAnonKey=document.getElementById('admSupaKey').value.trim();saveState();showToast('Supabase Auth config saved!');">Save Supabase Config</button>
       </div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Tool</span></div>${body}`;
