@@ -1445,7 +1445,7 @@
 
     <div class="info-card">
       <h3 style="margin-bottom:6px;">Add Money via UPI QR (Exact Amount Match)</h3>
-      <p class="muted" style="margin-bottom:10px;">1. Enter amount &amp; scan QR in GPay/PhonePe/Paytm. 2. Enter your 12-digit UTR &amp; submit. Admin verifies UTR so no fake payments can credit.</p>
+      <p class="muted" style="margin-bottom:10px;">1. Enter amount &amp; scan/download QR with any UPI app. 2. Enter your 12-digit UTR &amp; submit. Admin verifies UTR so no fake payments can credit.</p>
 
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
         <button class="pager-btn" onclick="setWalletAmount(100)">₹100</button>
@@ -1718,52 +1718,35 @@ const DEFAULT_STATE = {
     { id: 'N1', title: 'Welcome to SRP Shopping!', body: 'Use code SRP10 for 10% OFF on earbuds, neckbands & GaN chargers.', time: 'Just now', read: false },
     { id: 'N2', title: 'UPI Wallet Shield Active', body: 'Pay via subhashrajpurohit406@okaxis & upload receipt for instant OCR verification.', time: 'Today', read: false }
   ],
-  orders: [
-    {
-      id: 'SRP-90421',
-      date: '2026-12-08',
-      items: [{ id: 'p1', name: 'boAt Airdopes 141 TWS Earbuds', price: 999, qty: 1 }],
-      subtotal: 999,
-      discount: 0,
-      shipping: 0,
-      commission: 80,
-      total: 999,
-      paymentMethod: 'UPI Verified',
-      status: 'Shipped',
-      policyType: 'Refundable',
-      confirmedAt: Date.now() - 3600000 * 6,
-      otp: '4829',
-      address: 'Jaipur, Rajasthan 302001'
-    }
-  ],
+  orders: [],
+  accounts: {},
+  activeAccountKey: '',
   user: {
-    name: 'SRP Shopper',
-    phone: '+91 98765 43210',
-    email: 'shopper@srpshopping.in',
+    name: '',
+    phone: '',
+    email: '',
     language: 'EN',
-    coins: 250,
+    coins: 0,
     referralCode: 'SRP-USER-2026',
-    addresses: [
-      { id: 'a1', label: 'Home', line: 'Plot 42, Vaishali Nagar, Jaipur, Rajasthan 302021', isDefault: true }
-    ],
+    addresses: [],
     notifications: { sms: true, whatsapp: true, offers: true },
-    tickets: [{ id: 'TKT-101', subject: 'Warranty info for Airdopes', status: 'Resolved' }]
+    tickets: []
   },
   seller: {
-    storeName: 'SRP Official Audio Hub',
-    gstin: '08AABCS1429B1ZS',
-    bankUpi: 'srpseller@upi',
+    storeName: '',
+    gstin: '',
+    bankUpi: '',
     holidayMode: false,
-    payoutBalance: 4250,
+    payoutBalance: 0,
     draftGalleryPhotos: [],
     kyc: {
-      verified: true,
-      submitted: true,
-      legalName: 'Subhash Chandra Rajpurohit',
-      pan: 'ABCDE1234F',
-      aadhaarLast4: '4821',
-      address: 'Vaishali Nagar, Jaipur, Rajasthan 302021',
-      allowedCategories: ['Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches'],
+      verified: false,
+      submitted: false,
+      legalName: '',
+      pan: '',
+      aadhaarLast4: '',
+      address: '',
+      allowedCategories: [],
       pendingCategoryRequest: null
     }
   },
@@ -1805,7 +1788,8 @@ const DEFAULT_STATE = {
     tickerText: '🔥 SRP Mega Tech Fest • 100% Genuine Accessories • Instant OCR UPI Verification',
     tickerEnabled: false,
     failedAdminLogins: 0,
-    grievanceEmail: 'srpstudio1@gmail.com'
+    grievanceEmail: 'srpstudio1@gmail.com',
+    cloudSyncUrl: ''
   },
   cartPrefs: {
     couponCode: '',
@@ -1845,7 +1829,81 @@ function loadState() {
 
 function saveState() {
   try {
+    if (state.activeAccountKey && state.accounts) {
+      state.accounts[state.activeAccountKey] = {
+        user: JSON.parse(JSON.stringify(state.user)),
+        walletBalance: state.walletBalance,
+        walletTransactions: state.walletTransactions,
+        orders: state.orders,
+        cart: state.cart,
+        wishlist: state.wishlist,
+        notifications: state.notifications,
+        seller: state.seller
+      };
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (state.admin && state.admin.cloudSyncUrl) {
+      clearTimeout(window._cloudPushT);
+      window._cloudPushT = setTimeout(() => pushCloudSync(), 800);
+    }
+  } catch (e) {}
+}
+
+function saveOrSwitchUserAccount() {
+  const name = document.getElementById('accName').value.trim();
+  const phone = document.getElementById('accPhone').value.trim();
+  const email = document.getElementById('accEmail').value.trim().toLowerCase();
+  if (!name || !email) return showToast('Enter Full Name & Gmail/Email ID');
+  state.user.name = name;
+  state.user.phone = phone;
+  state.user.email = email;
+  if (!state.accounts) state.accounts = {};
+  state.activeAccountKey = email;
+  saveState();
+  renderSubsection('account', 0);
+  showToast('User account saved & active: ' + email);
+}
+
+function switchUserAccount(key) {
+  if (!state.accounts || !state.accounts[key]) return;
+  saveState();
+  const acc = JSON.parse(JSON.stringify(state.accounts[key]));
+  state.activeAccountKey = key;
+  state.user = acc.user || state.user;
+  state.walletBalance = acc.walletBalance || 0;
+  state.walletTransactions = acc.walletTransactions || [];
+  state.orders = acc.orders || [];
+  state.cart = acc.cart || [];
+  state.wishlist = acc.wishlist || [];
+  state.notifications = acc.notifications || [];
+  state.seller = acc.seller || JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
+  saveState();
+  updateCartBadge(); updateWishBadge(); updateNotifBadge();
+  renderSubsection('account', 0);
+  showToast('Switched to account: ' + key);
+}
+
+async function pushCloudSync() {
+  const url = state.admin && state.admin.cloudSyncUrl;
+  if (!url || !url.startsWith('https://')) return;
+  try {
+    await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) });
+  } catch (e) {}
+}
+
+async function pullCloudSync(manual) {
+  const url = state.admin && state.admin.cloudSyncUrl;
+  if (!url || !url.startsWith('https://')) return;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (remote && Array.isArray(remote.products)) {
+      state = Object.assign({}, DEFAULT_STATE, remote);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderHomeProducts(); updateCartBadge(); updateWishBadge(); updateNotifBadge();
+      if (manual) showToast('Synced latest store data from Cloud!');
+    }
   } catch (e) {}
 }
 
@@ -2073,7 +2131,7 @@ function renderPdpModal() {
         </div>
         <span class="rating-pill">${p.rating} ★ (${p.reviewsCount.toLocaleString('en-IN')})</span>
       </div>
-      <p class="muted" style="margin-top:6px;">Stock: <strong>${p.stock} units</strong> • Free Delivery • Policy: <strong>${p.policyType === 'Replacement' ? '48h Cancel / 7-Day Replacement' : 'Refundable to SRP Wallet'}</strong></p>
+      <p class="muted" style="margin-top:6px;">Stock: <strong>${p.stock} units</strong> • Free Delivery • Policy: <strong>${p.policyType === 'Replacement' ? '48h Cancel / 7-Day Replacement' : (p.policyType === 'Non-Refundable' ? 'Non-Refundable' : 'Refundable to SRP Wallet')}</strong></p>
       <p style="margin-top:8px;font-size:13px;color:#E2E8F0;">${p.desc}</p>
     </div>
 
@@ -2936,7 +2994,8 @@ function renderOrders() {
       <div class="row-between" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
         <strong>Total: ₹${o.total.toLocaleString('en-IN')} <span class="muted">(Comm: ₹${o.commission})</span></strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${!isCancelled ? `<button class="btn-rose" onclick="cancelOrder('${o.id}')">Cancel</button>` : ''}
+          ${!isCancelled && policy !== 'Non-Refundable' ? `<button class="btn-rose" onclick="cancelOrder('${o.id}')">Cancel</button>` : ''}
+          ${!isCancelled && policy === 'Non-Refundable' ? `<span class="tag-pill tag-warn">Non-Refundable</span>` : ''}
           ${!isCancelled ? `<button class="btn-sm-primary" onclick="requestOrderReplacement('${o.id}')">Mistake / Replace</button>` : ''}
           <button class="btn-sm-ghost" onclick="reorderItems('${o.id}')">Reorder</button>
         </div>
@@ -2949,6 +3008,9 @@ function cancelOrder(id) {
   const o = state.orders.find(x => x.id === id);
   if (!o || o.status.includes('Cancelled') || o.status.includes('Refunded')) return;
   const policy = o.policyType || 'Refundable';
+  if (policy === 'Non-Refundable') {
+    return showToast('🚫 Non-Refundable product: cancellation & refund are not available after order confirmation.');
+  }
   if (policy === 'Replacement') {
     const hrsElapsed = (Date.now() - (o.confirmedAt || Date.parse(o.date) || Date.now())) / 3600000;
     if (hrsElapsed > 48) {
@@ -3210,7 +3272,7 @@ function downloadUpiQr(customAmt, labelPrefix) {
   ctx.fillText(`UPI ID: ${OFFICIAL_UPI_ID}`, 260, 552);
   ctx.fillStyle = '#64748B';
   ctx.font = '15px sans-serif';
-  ctx.fillText('Scan in GPay / PhonePe / Paytm & upload receipt screenshot', 260, 594);
+  ctx.fillText('Scan with any UPI app & upload receipt screenshot', 260, 594);
 
   const link = document.createElement('a');
   link.download = `SRP_UPI_QR_${amt}.png`;
@@ -3843,12 +3905,20 @@ function renderAccountSub(panel, idx) {
   const title = ACCOUNT_FEATURES[idx];
   let body = '';
   if (idx === 0) {
+    const accKeys = Object.keys(state.accounts || {});
     body = `
+      <div class="info-card" style="margin-bottom:10px;">
+        <strong>👤 Multi-User Account (${state.activeAccountKey ? 'Signed in: ' + state.activeAccountKey : 'Guest Session'})</strong>
+        <p class="muted" style="margin-top:4px;">Each user gets their own Wallet, Orders, Cart, Wishlist, Notifications &amp; Seller KYC.</p>
+        ${accKeys.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${accKeys.map(k => `<button class="btn-sm-ghost" onclick="switchUserAccount('${k.replace(/'/g, "\'")}')">${k === state.activeAccountKey ? '✅ ' : ''}${k}</button>`).join('')}</div>` : ''}
+      </div>
       <label class="muted">Full Name</label>
-      <input id="accName" value="${state.user.name}" />
-      <label class="muted" style="display:block;margin-top:8px;">Phone</label>
-      <input id="accPhone" value="${state.user.phone}" />
-      <button class="btn-primary" style="margin-top:10px;" onclick="state.user.name=document.getElementById('accName').value;state.user.phone=document.getElementById('accPhone').value;saveState();showToast('Profile saved');">Save Profile</button>
+      <input id="accName" value="${state.user.name || ''}" placeholder="Enter your full name" />
+      <label class="muted" style="display:block;margin-top:8px;">Phone Number</label>
+      <input id="accPhone" value="${state.user.phone || ''}" placeholder="10-digit mobile number" />
+      <label class="muted" style="display:block;margin-top:8px;">Gmail / Email ID (used as Account ID)</label>
+      <input id="accEmail" value="${state.user.email || ''}" placeholder="yourname@gmail.com" />
+      <button class="btn-primary" style="margin-top:10px;" onclick="saveOrSwitchUserAccount()">Save &amp; Sync User Account</button>
     `;
   } else if (idx === 1) {
     body = state.user.addresses.map(a => `
@@ -4104,7 +4174,13 @@ function renderSellerSub(panel, idx) {
   } else {
     body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName} • Tier: Gold Verified Seller • Packaging: Anti-Static Bubble Mailer • Policy: 7-Day Replacement</p><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.acknowledgedPolicy=true;saveState();showToast('${title} verified &amp; synced!');">Acknowledge &amp; Sync</button></div>`;
   }
-  panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${body}`;
+  const kycBanner = (!state.seller.kyc || !state.seller.kyc.verified) && idx !== 17
+    ? `<div class="info-card" style="border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1);margin-bottom:10px;">
+        <div class="row-between"><strong>⚠️ Govt KYC Verification Required</strong><button class="btn-sm-primary" onclick="selectFeature('seller',17)">Verify Now →</button></div>
+        <p class="muted" style="margin-top:4px;">Submit your Govt details (PAN, Aadhaar Last 4, GSTIN/Udyam) and select product categories before selling.</p>
+       </div>`
+    : '';
+  panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${kycBanner}${body}`;
 }
 
 // ==================== PASSWORD-PROTECTED ADMIN PANEL (50 FEATURES) ====================
@@ -4380,7 +4456,12 @@ function renderAdminSub(panel, idx) {
     const low = state.products.filter(p => p.stock < 25);
     body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=25;saveState();renderHomeProducts();renderSubsection('admin',31);showToast('+25 restocked');">+25 Stock</button></div>`).join('') : '<div class="info-card muted">All products have 25+ units in stock.</div>';
   } else if (idx === 32) {
-    body = state.products.map(p => `<div class="info-card row-between"><span>${p.name}</span><button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.policyType=(pr.policyType==='Replacement'?'Refundable':'Replacement');saveState();renderSubsection('admin',32);showToast('Policy updated');">${p.policyType==='Replacement'?'🔄 48h Replacement':'💰 Refundable'}</button></div>`).join('');
+    body = state.products.map(p => {
+      const pol = p.policyType || 'Refundable';
+      const nextPol = pol === 'Refundable' ? 'Replacement' : (pol === 'Replacement' ? 'Non-Refundable' : 'Refundable');
+      const label = pol === 'Replacement' ? '🔄 48h Replacement' : (pol === 'Non-Refundable' ? '🚫 Non-Refundable' : '💰 Refundable');
+      return `<div class="info-card row-between"><span>${p.name}</span><button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.policyType='${nextPol}';saveState();renderSubsection('admin',32);showToast('Policy set to ${nextPol}');">${label}</button></div>`;
+    }).join('');
   } else if (idx === 33) {
     const pins = state.admin.blockedPincodes || [];
     body = `<div class="info-card"><input id="admBlkPin" maxlength="6" placeholder="Block Pincode (e.g. 110099)" /><button class="btn-rose" style="margin-top:6px;" onclick="const v=document.getElementById('admBlkPin').value.trim();if(v.length===6){state.admin.blockedPincodes.push(v);saveState();renderSubsection('admin',33);}">Block Pincode</button></div>` + pins.map((p, i) => `<div class="info-card row-between"><span>🚫 ${p}</span><button class="btn-sm-ghost" onclick="state.admin.blockedPincodes.splice(${i},1);saveState();renderSubsection('admin',33);">Unblock</button></div>`).join('');
@@ -4423,7 +4504,17 @@ function renderAdminSub(panel, idx) {
     body = `<div class="info-card"><strong>Security Monitor</strong><p class="muted" style="margin-top:4px;">Failed Admin Login Attempts: <b>${state.admin.failedAdminLogins || 0}</b> • Used UTRs Locked: <b>${(state.usedUtrs||[]).length}</b></p></div>`;
   } else {
     const kb = Math.round(JSON.stringify(state).length / 1024);
-    body = `<div class="info-card"><strong>Storage Usage: ${kb} KB</strong><p class="muted" style="margin-top:4px;">Products: ${state.products.length} • Orders: ${state.orders.length} • Pending Deposits: ${state.pendingDeposits.length} • Notifications: ${state.notifications.length}</p></div>`;
+    body = `
+      <div class="info-card"><strong>Storage Usage: ${kb} KB</strong><p class="muted" style="margin-top:4px;">Products: ${state.products.length} • Orders: ${state.orders.length} • Pending Deposits: ${state.pendingDeposits.length} • Notifications: ${state.notifications.length} • Accounts: ${Object.keys(state.accounts||{}).length}</p></div>
+      <div class="info-card">
+        <strong>🌐 Live Multi-User Cloud Sync (For All Users on GitHub Pages)</strong>
+        <p class="muted" style="margin-top:4px;">Paste a Firebase Realtime Database <code>.json</code> URL so all users share live catalog, orders, KYC &amp; refund approvals across devices.</p>
+        <input id="admCloudUrl" value="${state.admin.cloudSyncUrl || ''}" placeholder="https://your-project-default-rtdb.firebaseio.com/srp.json" style="margin-top:6px;" />
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button class="btn-sm-primary" onclick="state.admin.cloudSyncUrl=document.getElementById('admCloudUrl').value.trim();saveState();pushCloudSync();showToast('Cloud Sync URL saved & pushed!');">Save &amp; Push Sync</button>
+          <button class="btn-sm-ghost" onclick="pullCloudSync(true)">Pull Latest from Cloud</button>
+        </div>
+      </div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Tool</span></div>${body}`;
 }
