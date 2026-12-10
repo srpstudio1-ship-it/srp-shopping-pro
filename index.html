@@ -1847,21 +1847,38 @@ function applySupabaseUser(authUser, announce = false) {
   if (!email) return;
   if (!state.accounts) state.accounts = {};
   const meta = authUser.user_metadata || {};
-  const displayName = meta.full_name || meta.name || email.split('@')[0];
-  state.activeAccountKey = email;
-  state.user = Object.assign({}, DEFAULT_STATE.user, {
+  const existing = state.accounts[email];
+  const displayName = meta.full_name || meta.name || existing?.user?.name || email.split('@')[0];
+
+  // Preserve account-scoped shopping data when an existing account signs in.
+  if (state.activeAccountKey !== email && existing) {
+    switchUserAccount(email);
+  } else if (state.activeAccountKey !== email) {
+    saveState();
+    state.activeAccountKey = email;
+  }
+  const storedRole = existing?.user?.role;
+  const requestedRole = meta.account_type === 'seller' ? 'seller' : 'user';
+  state.user = Object.assign({}, DEFAULT_STATE.user, state.user || {}, existing?.user || {}, {
     name: displayName,
     email,
     password: '',
-    role: state.accounts[email]?.user?.role || 'user',
-    suspended: false,
-    tempRemoved: false
+    role: storedRole === 'seller' ? 'seller' : (storedRole === 'user' ? 'user' : requestedRole),
+    suspended: !!existing?.user?.suspended,
+    tempRemoved: !!existing?.user?.tempRemoved
   });
-  state.accounts[email] = { user: Object.assign({}, state.user) };
   saveState();
   updateAuthHeaderBtn();
   if (document.getElementById('authModal')?.classList.contains('open')) closeModal('authModal');
-  if (announce) showToast('Signed in securely with Google as ' + displayName);
+  if (announce) showToast('Signed in securely as ' + displayName);
+}
+async function handleSupabasePasswordRecovery() {
+  const newPassword = window.prompt('Enter your new password (at least 6 characters):');
+  if (newPassword === null) return;
+  if (newPassword.length < 6) return showToast('Password must be at least 6 characters.');
+  const { error } = await srpSupabase.auth.updateUser({ password: newPassword });
+  if (error) return showToast('Password update failed: ' + error.message);
+  showToast('Your password has been updated successfully.');
 }
 if (srpSupabase) {
   srpSupabase.auth.getSession().then(({ data, error }) => {
@@ -1870,6 +1887,7 @@ if (srpSupabase) {
   });
   srpSupabase.auth.onAuthStateChange((event, session) => {
     if (session?.user) applySupabaseUser(session.user, event === 'SIGNED_IN');
+    if (event === 'PASSWORD_RECOVERY') handleSupabasePasswordRecovery();
   });
 }
 // Ensure admin default password is easy & documented: SRP2026
@@ -2014,9 +2032,14 @@ function toggleAuthMode() {
   renderAuthModal();
 }
 
-function forgotAuthPassword() {
-  const u = (document.getElementById('authUserInput') && document.getElementById('authUserInput').value.trim()) || '';
-  showToast(u ? `Password reset link sent to ${u} (or contact srpstudio1@gmail.com)` : 'Enter your Username/Email first to reset password.');
+async function forgotAuthPassword() {
+  const email = ((document.getElementById('authUserInput') && document.getElementById('authUserInput').value) || '').trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showToast('Enter your registered email address first to reset your password.');
+  if (!srpSupabase) return showToast('Secure authentication is unavailable. Please refresh and try again.');
+  const redirectTo = window.location.origin + window.location.pathname + window.location.search;
+  const { error } = await srpSupabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) return showToast('Password reset could not be sent: ' + error.message);
+  showToast('If an account exists for ' + email + ', Supabase will send a password reset email.');
 }
 
 function renderAuthModal() {
@@ -2036,7 +2059,7 @@ function renderAuthModal() {
       </div>
       <div class="input-box">
         <i class="fa-solid fa-user"></i>
-        <input id="authUserInput" type="text" placeholder="Username or Email" value="${state.user.email || state.user.name || ''}" required>
+        <input id="authUserInput" type="text" placeholder="Email address" value="${state.user.email || state.user.name || ''}" required>
       </div>
       <div class="input-box">
         <i class="fa-solid fa-lock"></i>
@@ -2084,68 +2107,51 @@ async function submitAuthForm() {
     const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value.trim()) || '';
     if (pass !== conf) return showToast('❌ Passwords do not match!');
   }
-  if (!userKey || userKey.length < 3) return showToast('Enter a valid Username or Email (min 3 chars).');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userKey)) return showToast('Enter a valid email address. Supabase email/password login requires an email.');
   if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
+  if (!srpSupabase) return showToast('Secure authentication is unavailable. Please refresh and try again.');
 
-  // Live Supabase Auth when configured in Admin #50
-  const supaUrl = state.admin && state.admin.supabaseUrl;
-  const supaKey = state.admin && state.admin.supabaseAnonKey;
-  if (supaUrl && supaKey) {
-    try {
-      const endpoint = authMode === 'register'
-        ? `${supaUrl.replace(/\/$/, '')}/auth/v1/signup`
-        : `${supaUrl.replace(/\/$/, '')}/auth/v1/token?grant_type=password`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: supaKey },
-        body: JSON.stringify({ email: userKey, password: pass })
+  const submitButton = document.querySelector('#authContent .login-btn');
+  if (submitButton) { submitButton.disabled = true; submitButton.textContent = 'Please wait…'; }
+  try {
+    if (!state.accounts) state.accounts = {};
+    const existing = state.accounts[userKey];
+    if (authMode === 'login') {
+      if (existing?.user?.suspended) return showToast('🚫 Account suspended by Admin.');
+      if (existing?.user?.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
+      const { data, error } = await srpSupabase.auth.signInWithPassword({ email: userKey, password: pass });
+      if (error) return showToast('Login failed: ' + error.message);
+      if (data?.user) applySupabaseUser(data.user, false);
+      showToast('Signed in securely as ' + userKey);
+    } else {
+      const displayName = userKey.split('@')[0];
+      const { data, error } = await srpSupabase.auth.signUp({
+        email: userKey,
+        password: pass,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname + window.location.search,
+          data: { full_name: displayName, account_type: authRole === 'seller' ? 'seller' : 'user' }
+        }
       });
-      const data = await res.json();
-      if (!res.ok || data.error || data.error_description) {
-        return showToast('Supabase Auth Error: ' + (data.error_description || data.msg || data.error || 'Authentication failed'));
+      if (error) return showToast('Registration failed: ' + error.message);
+      if (data?.session?.user) {
+        applySupabaseUser(data.session.user, false);
+        showToast('Your SRP Shopping account has been created.');
+      } else {
+        showToast('Registration started. Check your email and confirm it before logging in.');
       }
-    } catch (e) {
-      return showToast('Unable to reach Supabase Auth server.');
+    }
+    if (currentView === 'seller') renderFeatureScroller('seller');
+    if (currentView === 'account') renderSubsection('account', 0);
+  } catch (error) {
+    showToast('Authentication failed: ' + (error?.message || 'Please try again.'));
+  } finally {
+    if (submitButton && document.body.contains(submitButton)) {
+      submitButton.disabled = false;
+      submitButton.textContent = authMode === 'login' ? 'Login' : 'Register & Sign In';
     }
   }
-
-  if (!state.accounts) state.accounts = {};
-  const existing = state.accounts[userKey];
-
-  if (authMode === 'login') {
-    if (!existing || !existing.user) {
-      return showToast('❌ Account not found. Please Register first (no unverified/fake logins accepted).');
-    }
-    if (existing.user.suspended) return showToast('🚫 Account suspended by Admin.');
-    if (existing.user.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
-    if (!supaUrl && existing.user.password !== pass) {
-      return showToast('❌ Incorrect password!');
-    }
-    switchUserAccount(userKey);
-  } else {
-    if (existing && existing.user && !supaUrl) {
-      return showToast('Account already exists! Please switch to Login.');
-    }
-    state.activeAccountKey = userKey;
-    state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), {
-      name: userKey.includes('@') ? userKey.split('@')[0] : userKey,
-      email: userKey,
-      password: pass,
-      role: authRole,
-      suspended: false,
-      tempRemoved: false
-    });
-    state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
-    saveState();
-  }
-  updateAuthHeaderBtn();
-  closeModal('authModal');
-  if (currentView === 'seller') renderFeatureScroller('seller');
-  if (currentView === 'account') renderSubsection('account', 0);
-  if (currentView === 'seller') renderFeatureScroller('seller');
-  showToast(`Signed in as ${userKey} (${authRole})`);
 }
-
 function loginWithGoogle() {
   if (!srpSupabase) {
     showToast('Supabase authentication could not load. Please refresh and try again.');
