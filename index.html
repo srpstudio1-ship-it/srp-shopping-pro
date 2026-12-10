@@ -2981,7 +2981,7 @@ async function autoFetchCheckoutLocation() {
     const detected = await captureCurrentAddressFromDevice();
     checkoutCtx.address = detected.address;
     checkoutCtx.location = detected.location;
-    if (detected.pincode) checkoutCtx.pincode = detected.pincode;
+    checkoutCtx.pincode = detected.pincode || '';
 
     const pinEl = document.getElementById('coPincode');
     const addrEl = document.getElementById('coAddress');
@@ -4512,8 +4512,8 @@ function renderAccountSub(panel, idx) {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
         <button class="btn-sm-primary" id="savedUseLocationBtn" onclick="captureSavedDeliveryAddress()">📍 Use Current Location</button>
       </div>
-      <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">Location is optional. Browser permission is requested only when you tap the button; detected GPS coordinates are saved with this address.</div>
-      <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" oninput="pendingSavedAddressLocation=null" />
+      <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">Location is optional. Browser permission is requested only when you tap the button; coordinates are sent to OpenStreetMap for address lookup and saved with this address.</div>
+      <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" />
       <button class="btn-primary" style="margin-top:8px;" onclick="saveNewDeliveryAddress()">Add Address</button>
     `;
   } else if (idx === 4) {
