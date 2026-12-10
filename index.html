@@ -2711,7 +2711,7 @@ function compressAndPreprocessImage(file) {
         }
         bCtx.putImageData(bData, 0, 0);
 
-        resolve({ thumbDataUrl, passA: passACanvas, passB: passBCanvas, isDarkMode });
+        resolve({ thumbDataUrl, passA: passACanvas, passB: passBCanvas, passC: oCanvas, isDarkMode });
       };
       img.onerror = reject;
       img.src = reader.result;
@@ -2724,6 +2724,8 @@ function compressAndPreprocessImage(file) {
 function extractUpiAmounts(rawText, expectedAmt) {
   const cleaned = rawText
     .replace(/,/g, '')
+    .replace(/['"‘“\|•·]/g, '')
+    .replace(/([₹RsINR\s])[1Il][Oo](\b|\.00)/g, '$110$2')
     .replace(/(\d+)\.00\b/g, '$1')
     .replace(/(\d+)\s*\/-/g, '$1');
   const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -2731,25 +2733,34 @@ function extractUpiAmounts(rawText, expectedAmt) {
   const candidates = [];
   let exactMatched = false;
 
-  const ctxRegex = /(?:₹|rs\.?|inr|paid|sent|debited|amount|total|payment\s*of)\s*[:\-]?\s*(\d{1,6})\b/gi;
+  const ctxRegex = /(?:₹|rs\.?|inr|paid|sent|debited|amount|total|payment\s*of)\s*[:\-]?\s*(\d{1,6}(?:\s\d{1,3})?)\b/gi;
   let m;
   while ((m = ctxRegex.exec(cleaned)) !== null) {
-    const val = parseInt(m[1], 10);
-    if (val >= 10 && val <= 100000) candidates.push(val);
+    const val = parseInt(m[1].replace(/\s+/g, ''), 10);
+    if (val >= 1 && val <= 100000) candidates.push(val);
     if (val === expectedAmt) exactMatched = true;
   }
 
   const exactTokenRe = new RegExp(`(?:^|[^\\d])${expStr}(?:\\.00)?(?:$|[^\\d])`);
-  const rupeeMisreadRe = new RegExp(`(?:^|\\s)[2347FRST\\?\\*te¥]${expStr}(?:\\.00)?(?:\\s|$)`, 'i');
+  const rupeeMisreadRe = new RegExp(`(?:^|\\s)[2347FRST\\?\\*te¥£\\$§z]${expStr}(?:\\.00)?(?:\\s|$)`, 'i');
 
   for (const line of lines) {
-    const isPhoneOrUtr = /(\+91|\b91\d{10}\b|\b\d{10,12}\b|\b\d{1,2}:\d{2}\b|\b202[4-9]\b)/.test(line);
-    if (!isPhoneOrUtr && exactTokenRe.test(line)) {
+    let stripped = line
+      .replace(/\+91\s*\d{10}/g, ' ')
+      .replace(/\b91\d{10}\b/g, ' ')
+      .replace(/\b\d{10,12}\b/g, ' ')
+      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
+      .replace(/\b202[4-9]\b/g, ' ');
+    // Collapse spaced digits on short hero-amount lines (e.g. "₹ 1 0" -> "₹ 10")
+    if (stripped.trim().length <= 14) {
+      stripped = stripped.replace(/(\d)\s+(\d)/g, '$1$2');
+    }
+    if (exactTokenRe.test(stripped)) {
       exactMatched = true;
       if (!candidates.includes(expectedAmt)) candidates.push(expectedAmt);
     }
-    const isPaymentContext = /(paid|sent|completed|success|successful|debited|subhash|okaxis|upi|paytm|phonepe|gpay|google\s*pay)/i.test(line) || line.length <= 14;
-    if (isPaymentContext && rupeeMisreadRe.test(line)) {
+    const isPaymentContext = /(paid|sent|completed|success|successful|debited|subhash|okaxis|upi|paytm|phonepe|gpay|google\s*pay)/i.test(line) || stripped.trim().length <= 16;
+    if (isPaymentContext && rupeeMisreadRe.test(stripped)) {
       exactMatched = true;
       if (!candidates.includes(expectedAmt)) candidates.push(expectedAmt);
     }
@@ -2780,8 +2791,8 @@ function extractUpiUtr(rawText) {
   return '';
 }
 
-function isPayeeMatched(rawText) {
-  const low = rawText.toLowerCase().replace(/[^a-z0-9@\s]/g, ' ');
+function hasSubhashIdentity(text) {
+  const low = text.toLowerCase().replace(/[^a-z0-9@\s]/g, ' ');
   const compact = low.replace(/\s+/g, '');
   if (compact.includes('subhashrajpurohit406') || compact.includes('okaxis')) return true;
   const hasSubhash = /subh?ash|subash/.test(low);
@@ -2789,10 +2800,41 @@ function isPayeeMatched(rawText) {
   return hasSubhash && hasRajpurohit;
 }
 
+function checkPayeeToNotFrom(rawText) {
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let section = 'neutral'; // 'to' | 'from' | 'neutral'
+  let inToOrNeutral = false;
+  let inFrom = false;
+
+  for (const line of lines) {
+    const low = line.toLowerCase();
+    // Detect section switches
+    if (/^(to|paid\s*to|sent\s*to|recipient|receiver|credited\s*to|transfer\s*to|money\s*sent\s*to)\b/i.test(low) || /\b(paid\s+to|sent\s+to|to\s*:)\b/i.test(low)) {
+      section = 'to';
+    } else if (/^(from|paid\s*by|debited\s*from|sender|your\s*account)\b/i.test(low) || /\b(from\s*:|debited\s+from|paid\s+by)\b/i.test(low)) {
+      section = 'from';
+    }
+
+    if (hasSubhashIdentity(line)) {
+      if (section === 'from') inFrom = true;
+      else inToOrNeutral = true;
+    }
+  }
+
+  // Fallback across multi-line blocks if "To:" / "Paid to" spans lines
+  if (!inToOrNeutral && hasSubhashIdentity(rawText) && !inFrom) {
+    inToOrNeutral = true;
+  }
+
+  const payeeMatched = inToOrNeutral; // Passes if in To (or both To & From); fails if ONLY in From!
+  const payeeInFromOnly = !inToOrNeutral && inFrom;
+  return { payeeMatched, payeeInFromOnly };
+}
+
 function analyzeUpiReceiptOcr(rawText, expectedAmt) {
   const amtRes = extractUpiAmounts(rawText, expectedAmt);
   const utr = extractUpiUtr(rawText);
-  const payeeMatched = isPayeeMatched(rawText);
+  const payeeRes = checkPayeeToNotFrom(rawText);
   const low = rawText.toLowerCase();
   const isFailed = /\b(failed|declined|cancelled|canceled|unsuccessful|expired)\b/.test(low);
   const isSuccess = /\b(paid|completed|success|successful|sent|debited|received)\b/.test(low) || (!isFailed && (amtRes.exactMatched || !!utr));
@@ -2806,10 +2848,11 @@ function analyzeUpiReceiptOcr(rawText, expectedAmt) {
     primaryMismatch: amtRes.primaryMismatch,
     detectedUtr: utr,
     utrUsed,
-    payeeMatched,
+    payeeMatched: payeeRes.payeeMatched,
+    payeeInFromOnly: payeeRes.payeeInFromOnly,
     isFailed,
     isSuccess,
-    passedAll: amtRes.exactMatched && payeeMatched && isSuccess && !isFailed && !utrUsed
+    passedAll: amtRes.exactMatched && payeeRes.payeeMatched && isSuccess && !isFailed && !utrUsed
   };
 }
 
@@ -2847,11 +2890,29 @@ async function handleWalletScreenshotSelect(input) {
       let report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
 
       if (!report.amountMatched || !report.detectedUtr) {
-        setProg(70, 'Pass 2/2 (Deep Scan)...');
+        setProg(58, 'Pass 2/3 (Deep Scan)...');
         const resB = await Tesseract.recognize(prep.passB, 'eng', {
-          logger: m => { if (m.status === 'recognizing text') setProg(70 + Math.round(m.progress * 28), 'Pass 2/2...'); }
+          logger: m => { if (m.status === 'recognizing text') setProg(58 + Math.round(m.progress * 20), 'Pass 2/3...'); }
         });
         combinedText = combinedText + '\n' + (resB.data.text || '');
+        report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
+      }
+      if (!report.amountMatched || !report.detectedUtr || !report.payeeMatched) {
+        setProg(74, 'Pass 3/4 (Color Scan)...');
+        const resC = await Tesseract.recognize(prep.passC, 'eng', {
+          logger: m => { if (m.status === 'recognizing text') setProg(74 + Math.round(m.progress * 14), 'Pass 3/4...'); }
+        });
+        combinedText = combinedText + '\n' + (resC.data.text || '');
+        report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
+      }
+      if (!report.amountMatched) {
+        setProg(90, 'Pass 4/4 (Hero Amount Crop)...');
+        const heroCanvas = document.createElement('canvas');
+        heroCanvas.width = prep.passA.width;
+        heroCanvas.height = Math.max(120, Math.round(prep.passA.height * 0.48));
+        heroCanvas.getContext('2d').drawImage(prep.passA, 0, 0, heroCanvas.width, heroCanvas.height, 0, 0, heroCanvas.width, heroCanvas.height);
+        const resD = await Tesseract.recognize(heroCanvas, 'eng', { tessedit_pageseg_mode: '11' });
+        combinedText = combinedText + '\n' + (resD.data.text || '');
         report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
       }
 
@@ -2898,8 +2959,10 @@ function renderWalletOcrBox() {
         : `<span class="ocr-pill warn">⚠️ ₹${r.expectedAmt} Not Clear (Admin Check)</span>`;
 
   const payeePill = r.offlineFallback ? '' : (r.payeeMatched
-    ? `<span class="ocr-pill ok">✅ Subhash Chandra Rajpurohit</span>`
-    : `<span class="ocr-pill warn">⚠️ Payee Not Clear</span>`);
+    ? `<span class="ocr-pill ok">✅ To: Subhash Chandra Rajpurohit</span>`
+    : r.payeeInFromOnly
+      ? `<span class="ocr-pill fail">❌ Name Only in "From" (Must be in "To")</span>`
+      : `<span class="ocr-pill fail">❌ Receiver Not Matched</span>`);
 
   const utrPill = r.detectedUtr
     ? (r.utrUsed
@@ -2918,6 +2981,7 @@ function renderWalletOcrBox() {
         <strong>${r.passedAll ? '🛡️ Receipt Verified by Smart Checker' : '📋 Screenshot Scan Summary'}</strong>
         <div class="ocr-pills">${amtPill}${payeePill}${utrPill}${statusPill}</div>
         <div class="muted" style="margin-top:4px;font-size:11px;">Tap thumbnail to zoom • Admin will also see this photo to confirm payment.</div>
+        ${r.rawText ? `<details style="margin-top:4px;"><summary class="muted" style="cursor:pointer;font-size:11px;">View OCR Read Text</summary><pre style="white-space:pre-wrap;font-size:10px;color:#94A3B8;max-height:90px;overflow:auto;margin-top:4px;">${r.rawText.replace(/</g,'&lt;').slice(0,500)}</pre></details>` : ''}
       </div>
     </div>
   `;
@@ -2986,7 +3050,9 @@ function submitWalletDeposit() {
         : `❌ Exact ₹${amt} not found in screenshot. Upload full clear receipt.`);
     }
     if (!r.payeeMatched) {
-      return showToast('❌ Payee name / UPI ID (Subhash Chandra Rajpurohit / subhashrajpurohit406@okaxis) not matched!');
+      return showToast(r.payeeInFromOnly
+        ? '❌ Subhash Chandra Rajpurohit found ONLY in "From"! Must be in "To" (Receiver).'
+        : '❌ Receiver name / UPI ID (Subhash Chandra Rajpurohit / subhashrajpurohit406@okaxis) not matched in "To"!');
     }
     if (!r.detectedUtr || r.detectedUtr.length < 8) {
       return showToast('❌ UTR / Transaction ID not clearly visible in screenshot. Upload full receipt.');
@@ -3202,14 +3268,35 @@ function renderAccountSub(panel, idx) {
       `<input id="tktSub" placeholder="Describe your issue..." /><button class="btn-primary" style="margin-top:8px;" onclick="const s=document.getElementById('tktSub').value.trim();if(s){state.user.tickets.unshift({id:'TKT-'+Math.floor(100+Math.random()*900),subject:s,status:'Open'});saveState();renderSubsection('account',15);showToast('Ticket raised');}">Raise Ticket</button>`;
   } else if (idx === 18) {
     body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state.user))">Copy My Account JSON</button>`;
+  } else if (idx === 2) {
+    body = `<div class="info-card"><strong>Default Payment Mode</strong>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+        ${['UPI','WALLET','COD'].map(m => `<button class="${state.cartPrefs.payMethod===m?'btn-sm-primary':'btn-sm-ghost'}" onclick="state.cartPrefs.payMethod='${m}';saveState();renderSubsection('account',2);showToast('Default payment: ${m}');">${m}</button>`).join('')}
+      </div></div>`;
+  } else if (idx === 3) {
+    const wl = state.products.filter(p => state.wishlist.includes(p.id));
+    body = wl.map(p => `<div class="info-card row-between"><span>${p.name} (₹${p.price})</span><button class="btn-sm-primary" onclick="addToCart('${p.id}')">+ Cart</button></div>`).join('') || '<p class="muted">Wishlist is empty.</p>';
+  } else if (idx === 8) {
+    const n = state.user.notifications;
+    body = ['sms','whatsapp','offers'].map(k => `<div class="info-card row-between"><span>${k.toUpperCase()} Alerts</span><button class="btn-sm-primary" onclick="state.user.notifications.${k}=!state.user.notifications.${k};saveState();renderSubsection('account',8);">${n[k]?'ON':'OFF'}</button></div>`).join('');
+  } else if (idx === 10) {
+    body = `<div class="info-card row-between"><span>Two-Factor Login Lock</span><button class="btn-sm-primary" onclick="state.user.twoFactor=!state.user.twoFactor;saveState();renderSubsection('account',10);showToast('2FA updated');">${state.user.twoFactor?'Enabled':'Disabled'}</button></div>`;
+  } else if (idx === 11) {
+    const fp = btoa(navigator.userAgent.slice(0, 24) + screen.width + 'x' + screen.height).slice(0, 14);
+    body = `<div class="info-card"><strong>Verified Device ID: ${fp}</strong><p class="muted" style="margin-top:4px;">Screen: ${screen.width}×${screen.height} • Anti-Cheat: Active</p></div>`;
+  } else if (idx === 12) {
+    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>Order #${o.id}</strong><div class="muted">${o.items.map(i=>i.name).join(', ')}</div></div><span class="tag-pill">1 Yr Warranty Active</span></div>`).join('') || '<p class="muted">No active warranties.</p>';
+  } else if (idx === 13) {
+    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>Invoice #${o.id}</strong><div class="muted">₹${o.total} • ${o.date}</div></div><button class="btn-sm-primary" onclick="const txt='SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${o.total}\\nCustomer: '+state.user.name;copyText(txt);">Copy Invoice</button></div>`).join('');
+  } else if (idx === 14) {
+    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} (${o.status})</strong><div class="muted">₹${o.total}</div></div><button class="btn-sm-ghost" onclick="const ord=state.orders.find(x=>x.id==='${o.id}');ord.status='Return Requested';saveState();renderOrders();renderSubsection('account',14);showToast('Return requested for #${o.id}');">Request Return</button></div>`).join('');
+  } else if (idx === 16) {
+    body = `<div class="info-card"><label class="muted">Enter Gift Code (try <b>SRP100</b>)</label><input id="accGiftCode" placeholder="SRP100" /><button class="btn-emerald" style="margin-top:8px;" onclick="const c=(document.getElementById('accGiftCode').value||'').trim().toUpperCase();if(c==='SRP100'&&!state.user.giftRedeemed){state.user.giftRedeemed=true;state.walletBalance+=100;state.walletTransactions.unshift({id:'GC-'+Date.now(),type:'CREDIT',amount:100,note:'Gift Card SRP100',date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('₹100 credited to Wallet!');}else{showToast('Invalid or already redeemed code');}">Redeem Gift Card</button></div>`;
+  } else if (idx === 17) {
+    const cmp = state.products.slice(0, 4);
+    body = `<div class="info-card">${cmp.map(p => `<div class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border);"><span>${p.name}</span><strong>₹${p.price} • ${p.rating}★</strong></div>`).join('')}</div>`;
   } else {
-    body = `
-      <div class="info-card">
-        <p style="margin-bottom:8px;"><strong>${title}</strong> is active and synced with your SRP account.</p>
-        <p class="muted">Account Holder: ${state.user.name} (${state.user.phone}) • Orders: ${state.orders.length} • Wallet: ₹${state.walletBalance}</p>
-        <button class="btn-sm-primary" style="margin-top:10px;" onclick="showToast('${title} updated!')">Verify &amp; Sync Now</button>
-      </div>
-    `;
+    body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history or reset account preferences.</p><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();showToast('History & wishlist cleared');">Clear Browsing History</button></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
 }
@@ -3319,12 +3406,27 @@ function renderSellerSub(panel, idx) {
     </div>`;
   } else if (idx === 31) {
     body = `<div class="info-card row-between"><span>Store Holiday Mode</span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>`;
+  } else if (idx === 2) {
+    const low = state.products.filter(p => p.stock < 20);
+    body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=20;saveState();renderSubsection('seller',2);showToast('+20 restocked');">+20 Restock</button></div>`).join('') : '<div class="info-card muted">All SKUs have healthy stock (20+ units).</div>';
+  } else if (idx === 3) {
+    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){state.products.find(x=>x.id==='${p.id}').price=v;saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}">Save</button></div></div>`).join('');
+  } else if (idx === 4 || idx === 5) {
+    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address}</div></div><button class="btn-sm-primary" onclick="const ord=state.orders.find(x=>x.id==='${o.id}');ord.status='${idx===4?'Shipped':'Packed'}';saveState();renderOrders();renderSubsection('seller',${idx});showToast('Order #${o.id} marked ${idx===4?'Shipped':'Packed'}');">${idx===4?'Mark Shipped':'Generate Label'}</button></div>`).join('');
+  } else if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
+    const gmv = state.orders.reduce((s, o) => s + o.total, 0);
+    const tcs = Math.round(gmv * 0.01);
+    body = `<div class="info-card"><strong>Live Store Analytics</strong><p class="muted" style="margin-top:4px;">Total GMV: ₹${gmv.toLocaleString('en-IN')} • Orders: ${state.orders.length} • SKUs: ${state.products.length} • 1% TCS: ₹${tcs}</p></div>`;
+  } else if (idx === 14) {
+    body = `<div class="info-card"><input id="selCpCode" placeholder="Coupon Code (e.g. MEGA20)" /><input id="selCpPct" type="number" placeholder="Discount %" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const c=(document.getElementById('selCpCode').value||'').trim().toUpperCase();const p=parseInt(document.getElementById('selCpPct').value||'10',10);if(c){state.admin.coupons.push({code:c,pct:p,max:500,active:true});saveState();showToast('Coupon '+c+' live!');}">Create Live Coupon</button></div>`;
+  } else if (idx === 15) {
+    body = `<button class="btn-primary" onclick="const csv='ID,Name,Brand,Category,Price,Stock\\n'+state.products.map(p=>[p.id,p.name,p.brand,p.category,p.price,p.stock].join(',')).join('\\n');copyText(csv);">Copy Catalog CSV</button>`;
+  } else if (idx === 16 || idx === 17 || idx === 18 || idx === 19 || idx === 20) {
+    body = `<div class="info-card"><label class="muted">Store Name</label><input id="selStoreN" value="${state.seller.storeName}" /><label class="muted" style="display:block;margin-top:6px;">GSTIN</label><input id="selGstin" value="${state.seller.gstin}" /><label class="muted" style="display:block;margin-top:6px;">Payout UPI</label><input id="selBankUpi" value="${state.seller.bankUpi}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.seller.storeName=document.getElementById('selStoreN').value;state.seller.gstin=document.getElementById('selGstin').value;state.seller.bankUpi=document.getElementById('selBankUpi').value;saveState();showToast('Seller profile updated!');">Save Seller Settings</button></div>`;
   } else {
-    body = `<div class="info-card">
-      <p style="margin-bottom:8px;"><strong>${title}</strong> — Store: ${state.seller.storeName} (GSTIN: ${state.seller.gstin})</p>
-      <p class="muted">Active Catalog: ${state.products.length} SKUs • Pending Orders: ${state.orders.filter(o => o.status === 'Placed').length}</p>
-      <button class="btn-sm-primary" style="margin-top:10px;" onclick="showToast('${title} action executed!')">Run ${title}</button>
-    </div>`;
+    const revList = state.products.flatMap(p => (p.reviews || []).map(rv => ({ prod: p.name, ...rv })));
+    body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName} • Catalog: ${state.products.length} SKUs • Active Reviews: ${revList.length}</p></div>` +
+      revList.slice(0, 5).map(rv => `<div class="info-card"><strong>${rv.prod} (${rv.rating}★)</strong><div class="muted">${rv.user}: "${rv.text}"</div></div>`).join('');
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${body}`;
 }
@@ -3497,7 +3599,31 @@ function renderAdminSub(panel, idx) {
       <input id="admBanSub" value="${state.admin.bannerSub}" />
       <button class="btn-primary" style="margin-top:8px;" onclick="state.admin.bannerTitle=document.getElementById('admBanTitle').value;state.admin.bannerSub=document.getElementById('admBanSub').value;saveState();renderHomeProducts();showToast('Banner updated');">Save Banner</button>
     `;
+  } else if (idx === 4) {
+    body = `<div class="info-card"><strong>${state.user.name}</strong><div class="muted">${state.user.phone} • Wallet: ₹${state.walletBalance} • Coins: ${state.user.coins}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.user.coins+=50;saveState();renderSubsection('admin',4);showToast('+50 SRP Coins awarded');">Award +50 Coins</button></div>`;
+  } else if (idx === 7) {
+    body = state.admin.coupons.map((c, ci) => `<div class="info-card row-between"><strong>${c.code} (${c.pct?c.pct+'%':'₹'+c.flat})</strong><button class="btn-sm-primary" onclick="state.admin.coupons[${ci}].active=!state.admin.coupons[${ci}].active;saveState();renderSubsection('admin',7);">${c.active?'Active':'Paused'}</button></div>`).join('') +
+      `<div class="info-card"><input id="admNewCp" placeholder="New Coupon Code" /><button class="btn-primary" style="margin-top:6px;" onclick="const c=(document.getElementById('admNewCp').value||'').trim().toUpperCase();if(c){state.admin.coupons.push({code:c,pct:15,max:400,active:true});saveState();renderSubsection('admin',7);showToast('Coupon '+c+' added');}">Add 15% Coupon</button></div>`;
+  } else if (idx === 8 || idx === 33 || idx === 34) {
+    const cats = [...new Set(state.products.map(p => p.category))];
+    body = cats.map(c => {
+      const items = state.products.filter(p => p.category === c);
+      return `<div class="info-card row-between"><strong>${c}</strong><span class="tag-pill">${items.length} Products</span></div>`;
+    }).join('');
   } else if (idx === 9) {
+    const totalComm = state.orders.reduce((s, o) => s + (o.commission || 0), 0);
+    const totalGmv = state.orders.reduce((s, o) => s + (o.total || 0), 0);
+    body = `<div class="info-card"><h3>Total Admin Commission: ₹${totalComm.toLocaleString('en-IN')}</h3><p class="muted">Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Rate: ${state.admin.commissionRate}%</p></div>` +
+      state.orders.map(o => `<div class="info-card row-between"><span>Order #${o.id} (₹${o.total})</span><strong style="color:var(--gold);">+₹${o.commission || 0}</strong></div>`).join('');
+  } else if (idx === 10) {
+    body = `
+      <label class="muted">Gemini API Key (Optional — enables live Gemini API in SRP AI)</label>
+      <input type="password" id="admGemKey" value="${state.admin.geminiApiKey}" placeholder="Paste AIza... Gemini API key" />
+      <button class="btn-primary" style="margin-top:8px;" onclick="state.admin.geminiApiKey=document.getElementById('admGemKey').value.trim();saveState();showToast('Gemini AI config saved');">Save Gemini Key</button>
+    `;
+  } else if (idx === 11 || idx === 12) {
+    body = `<div class="info-card"><strong>Seller: ${state.seller.storeName}</strong><div class="muted">GSTIN: ${state.seller.gstin} • Pending Payout: ₹${state.seller.payoutBalance}</div><button class="btn-emerald" style="margin-top:8px;" onclick="state.seller.payoutBalance=0;saveState();renderSubsection('admin',${idx});showToast('Seller payout settled');">Settle Payout</button></div>`;
+  } else if (idx === 13 || idx === 14) {
     const used = state.usedUtrs || [];
     const blocked = (state.admin && state.admin.duplicateUtrLogs) || [];
     body = `
@@ -3508,30 +3634,46 @@ function renderAdminSub(panel, idx) {
       </div>
       ${blocked.length ? blocked.map(b => `<div class="info-card"><strong>🚫 Blocked UTR: ${b.utr}</strong><div class="muted">Attempted ₹${b.attemptedAmount} • ${b.date}</div></div>`).join('') : '<p class="muted">No duplicate UTR reuse attempts detected.</p>'}
     `;
-  } else if (idx === 10) {
-    body = `
-      <label class="muted">Gemini API Key (Optional — enables live Gemini API in SRP AI)</label>
-      <input type="password" id="admGemKey" value="${state.admin.geminiApiKey}" placeholder="Paste AIza... Gemini API key" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="state.admin.geminiApiKey=document.getElementById('admGemKey').value.trim();saveState();showToast('Gemini AI config saved');">Save Gemini Key</button>
-    `;
   } else if (idx === 15) {
     body = `
       <label class="muted">New Admin Password</label>
       <input type="password" id="admNewPass" placeholder="Enter new password" />
       <button class="btn-primary" style="margin-top:8px;" onclick="const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;saveState();showToast('Admin password changed');}">Update Password</button>
     `;
+  } else if (idx === 16) {
+    body = state.products.slice(0, 10).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="astk_${p.id}" type="number" value="${p.stock}" style="width:72px;padding:5px;" /><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock=parseInt(document.getElementById('astk_${p.id}').value,10)||0;saveState();renderHomeProducts();showToast('Stock saved');">Save</button></div></div>`).join('');
+  } else if (idx === 18) {
+    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name} (${(p.reviews||[]).length} reviews)</span><span class="tag-pill">${p.rating}★</span></div>`).join('');
+  } else if (idx === 19 || idx === 35) {
+    body = state.orders.map(o => `<div class="info-card row-between"><span>#${o.id} • ₹${o.total} (${o.status})</span><button class="btn-rose" onclick="cancelOrder('${o.id}');renderSubsection('admin',19);">Refund to Wallet</button></div>`).join('');
+  } else if (idx === 29) {
+    body = state.user.tickets.map((t, ti) => `<div class="info-card row-between"><span>${t.id}: ${t.subject} (${t.status})</span><button class="btn-emerald" onclick="state.user.tickets[${ti}].status='Resolved';saveState();renderSubsection('admin',29);showToast('Ticket resolved');">Resolve</button></div>`).join('');
+  } else if (idx === 30) {
+    body = `<div class="info-card"><input id="admBroadMsg" placeholder="Broadcast announcement..." /><button class="btn-primary" style="margin-top:8px;" onclick="const m=document.getElementById('admBroadMsg').value.trim();if(m){state.admin.bannerSub=m;saveState();renderHomeProducts();showToast('Broadcast live on Home Banner!');}">Send Broadcast</button></div>`;
+  } else if (idx === 31) {
+    body = `<div class="info-card row-between"><span>Maintenance Mode</span><button class="btn-sm-primary" onclick="state.admin.maintenanceMode=!state.admin.maintenanceMode;saveState();renderSubsection('admin',31);showToast('Maintenance mode toggled');">${state.admin.maintenanceMode?'ON':'OFF'}</button></div>`;
   } else if (idx === 42) {
     body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state))">Copy Full Store Backup JSON</button>`;
+  } else if (idx === 43) {
+    body = `<div class="info-card"><textarea id="admImportJson" rows="3" placeholder="Paste Backup JSON..."></textarea><button class="btn-primary" style="margin-top:8px;" onclick="try{const d=JSON.parse(document.getElementById('admImportJson').value);state=Object.assign({},DEFAULT_STATE,d);saveState();renderHomeProducts();showToast('Backup restored!');}catch(e){showToast('Invalid JSON');}">Restore Backup</button></div>`;
+  } else if (idx === 47) {
+    body = state.admin.logs.slice(0, 15).map(l => `<div class="info-card muted">${l}</div>`).join('') || '<p class="muted">No audit logs yet.</p>';
+  } else if (idx === 48) {
+    body = `<button class="btn-primary" onclick="state.recentlyViewed=[];saveState();showToast('Demo view cache cleared');">Clear View Cache</button>`;
   } else if (idx === 49) {
     body = `<button class="btn-rose" onclick="localStorage.removeItem('${STORAGE_KEY}');state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.admin.password='SRP2026';saveState();renderHomeProducts();showToast('Platform reset to defaults');">Reset All Platform Data</button>`;
   } else {
     const totalComm = state.orders.reduce((s, o) => s + (o.commission || 0), 0);
     body = `
       <div class="info-card">
-        <p style="margin-bottom:8px;"><strong>${title}</strong></p>
-        <p class="muted">Live Metrics: ${state.products.length} Products • ${state.orders.length} Orders • Total Admin Commission Earned: ₹${totalComm.toLocaleString('en-IN')}</p>
-        <button class="btn-sm-primary" style="margin-top:10px;" onclick="state.admin.logs.unshift('${title} checked');saveState();showToast('${title} applied');">Execute Admin Action</button>
+        <strong>${title}</strong>
+        <p class="muted" style="margin-top:4px;">Live Store State: ${state.products.length} SKUs • ${state.orders.length} Orders • Commission: ${state.admin.commissionRate}% (₹${totalComm.toLocaleString('en-IN')})</p>
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+          <input id="admDynVal_${idx}" placeholder="Enter value / note for ${title}..." style="flex:1;min-width:160px;" />
+          <button class="btn-sm-primary" onclick="const v=document.getElementById('admDynVal_${idx}').value.trim();if(v){state.admin.logs.unshift('${title}: '+v);saveState();renderSubsection('admin',${idx});showToast('${title} saved!');}">Save Setting</button>
+        </div>
       </div>
+      ${state.admin.logs.slice(0, 3).map(l => `<div class="info-card muted">${l}</div>`).join('')}
     `;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Control</span></div>${body}`;
