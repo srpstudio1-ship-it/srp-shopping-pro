@@ -533,6 +533,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
   border: 1px solid var(--border);
   color: var(--gold);
 }
+
+/* SRP premium marketplace palette */
+:root{--bg:#f3f6fb;--surface:#fff;--surface-2:#edf2fa;--glass:rgba(255,255,255,.97);--text:#13233d;--muted:#66758c;--border:rgba(28,83,165,.16);--border-soft:#e1e8f2;--primary:#155bd5;--primary-2:#2677f5;--gold:#155bd5;--gold-2:#0b3f98;--accent:#e23b45;--success:#13845b;--warning:#e6a12b;--danger:#d93443;--shadow:0 5px 18px rgba(17,43,82,.07);--radius:15px;--nav-h:68px}
+body,body.light{background:var(--bg);color:var(--text);background-image:none}.topbar{background:rgba(255,255,255,.98);border-bottom:1px solid #e2e9f3;box-shadow:0 3px 16px rgba(16,38,73,.05)}.brand-title{background:none;color:#12376f;-webkit-text-fill-color:#12376f;font-size:20px}.brand-sub{color:#6a7890}.icon-pill{background:#f2f6fc;color:#17345f;border-color:#e0e8f3}.search-input{background:#f4f7fc;border-color:#dce5f1;color:#13233d}.search-wrap svg{color:#155bd5}.container{max-width:1320px;padding:14px 18px 28px}.hero{background:linear-gradient(115deg,#103b82,#155bd5 58%,#2680f5);border:0;border-radius:17px;padding:23px 25px;box-shadow:0 12px 28px rgba(21,91,213,.18);min-height:150px}.hero h1{font-size:clamp(22px,3vw,32px)}.hero p{color:#e5efff}.flash-pill{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28);color:#fff}.hero-cta,.btn-gold,.chip.active{background:#e23b45;color:#fff;border:0;box-shadow:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}@media(min-width:980px){.grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}}.card{padding:10px;border:1px solid #e5ebf4;box-shadow:0 4px 14px rgba(18,43,78,.045);border-radius:14px;background:#fff}.card:hover{border-color:#9dbbe9;transform:translateY(-3px);box-shadow:0 10px 22px rgba(21,91,213,.09)}.prod-art{height:150px;background:#f5f8fd;border:0;border-radius:11px}.prod-title{color:#182c4b}.prod-meta{color:#73819a}.price{color:#153e7c}.btn-primary{background:#155bd5;color:#fff}.btn-outline{background:#f4f7fc;color:#17345f;border:1px solid #dce5f1}.panel,.feat-card{background:#fff;border:1px solid #e4eaf3;box-shadow:0 4px 14px rgba(18,43,78,.04)}.stat-box{background:#f4f7fc;border-color:#e0e8f3}.stat-val{color:#155bd5}.feat-num{background:#eaf1fc;color:#155bd5}.pill-badge{color:#155bd5;background:#eff5ff;border-color:#dbe8fa}.bottom-nav{background:rgba(255,255,255,.98);border-top:1px solid #e2e9f3;box-shadow:0 -5px 20px rgba(17,43,82,.06)}.nav-item{color:#78869b}.nav-item.active{color:#155bd5}.nav-item.active:before{background:#155bd5}.srp-ai-fab{background:linear-gradient(135deg,#155bd5,#2677f5);box-shadow:0 8px 22px rgba(21,91,213,.28);border:1px solid #fff}.modal-sheet{background:#fff;border-color:#e2e9f3;color:#13233d}.modal-backdrop{background:rgba(9,24,48,.55)}.toast{background:#12376f;border-color:#e23b45}.feature-grid{grid-template-columns:1fr;gap:8px}.feat-card{padding:13px 14px;border-radius:12px}.feat-title{color:#1b3152}.feat-desc{color:#6c7a90}
 </style>
 </head>
 <body>
@@ -832,7 +836,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
     lang: "en",
     lightTheme: false,
     adminUnlocked: false,
-    adminPassword: "SRP@2026",
+    adminPassword: "",
     commissionRate: 12,
     platformFee: 19,
     gstRate: 18,
@@ -846,20 +850,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
     maxPrice: 5000,
     sortBy: "popular",
     search: "",
-    walletBalance: 2450,
+    walletBalance: 0,
     loyaltyPoints: 340,
     user: {
-      name: "Rahul Sharma",
-      email: "rahul@srpshopping.in",
-      phone: "+91 98765 43210",
-      address: "MI Road, Jaipur, Rajasthan 302001",
-      pincode: "302001",
-      upi: "rahul@okaxis",
+      name: "Guest",
+      email: "Sign in to view your account",
+      phone: "",
+      address: "",
+      pincode: "",
+      upi: "",
       twoFA: true,
       priceAlerts: true,
       newsletter: true,
       audioFit: "Bass Boost / In-Ear",
-      referralCode: "SRP-RAHUL50"
+      referralCode: ""
     },
     cart: [
       { id: "p1", qty: 1 },
@@ -873,7 +877,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
       giftNote: "",
       pincode: "302001"
     },
-    wishlist: ["p2", "p4"],
+    wishlist: [],
     recentlyViewed: ["p1", "p2"],
     products: [
       { id: "p1", name: "SRP BassPods Pro TWS Earbuds", cat: "Earbuds", brand: "SRP Audio", price: 1299, mrp: 2999, rating: 4.8, stock: 42, kind: "earbuds", specs: "ANC 32dB • 48h Playtime • BT 5.3 • IPX5" },
@@ -898,12 +902,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
       storeName: "SRP Official Audio Hub",
       vacationMode: false,
       kycVerified: true,
-      pendingPayout: 14820,
-      totalSales: 86450,
+      pendingPayout: 0,
+      totalSales: 0,
       rating: 4.8,
       autoReorder: true,
-      gstNo: "08AABCS1429B1Z5",
-      bankAcc: "HDFC •••• 4910",
+      gstNo: "",
+      bankAcc: "",
       coupons: ["SRP10", "AUDIO20"]
     },
     tickets: [{ id: "TKT-1", subject: "Warranty check for NB-500", status: "Open" }],
