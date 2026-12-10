@@ -659,7 +659,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
         <h2>📦 <span data-i18n="orders">My Orders & Tracking</span></h2>
         <p class="muted">Live status, tracking ID, instant cancel & wallet refund</p>
       </div>
-      <button class="btn btn-gold btn-sm" id="placeSampleOrderBtn">+ Quick Demo Order</button>
+      <span class="pill-badge">Verified orders only</span>
     </div>
     <div id="ordersList"></div>
   </section>
@@ -687,13 +687,13 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       <div>
         <div class="flash-pill">💳 SRP Pay Wallet</div>
         <h1 id="walletBalanceBig">₹2,450.00</h1>
-        <p>Instant checkout, cashback rewards & 1-tap bank withdrawal</p>
+        <p>Wallet balance changes only after verified payment confirmation</p>
       </div>
       <div style="font-size:40px">💎</div>
     </div>
     <div class="panel">
       <div class="row-between" style="flex-wrap:wrap;gap:8px">
-        <input type="number" id="walletAddAmt" placeholder="Amount (₹)" value="500" style="width:130px">
+        <input type="number" id="walletAddAmt" placeholder="Amount (₹)" value="" style="width:130px">
         <div class="feat-controls">
           <button class="btn btn-success btn-sm" id="walletAddBtn">+ Add Money</button>
           <button class="btn btn-outline btn-sm" id="walletWithdrawBtn">Withdraw to Bank</button>
@@ -840,7 +840,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
     commissionRate: 12,
     platformFee: 19,
     gstRate: 18,
-    commissionEarned: 1842.50,
+    commissionEarned: 0,
     maintenanceMode: false,
     codEnabled: true,
     flashDealActive: true,
@@ -851,7 +851,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
     sortBy: "popular",
     search: "",
     walletBalance: 0,
-    loyaltyPoints: 340,
+    loyaltyPoints: 0,
     user: {
       name: "Guest",
       email: "Sign in to view your account",
@@ -865,10 +865,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       audioFit: "Bass Boost / In-Ear",
       referralCode: ""
     },
-    cart: [
-      { id: "p1", qty: 1 },
-      { id: "p3", qty: 1 }
-    ],
+    cart: [],
     cartOptions: {
       coupon: "",
       useWallet: false,
@@ -878,7 +875,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       pincode: "302001"
     },
     wishlist: [],
-    recentlyViewed: ["p1", "p2"],
+    recentlyViewed: [],
     products: [
       { id: "p1", name: "SRP BassPods Pro TWS Earbuds", cat: "Earbuds", brand: "SRP Audio", price: 1299, mrp: 2999, rating: 4.8, stock: 42, kind: "earbuds", specs: "ANC 32dB • 48h Playtime • BT 5.3 • IPX5" },
       { id: "p2", name: "SRP BoomBox 20W Bluetooth Speaker", cat: "Speakers", brand: "SRP Sound", price: 1899, mrp: 3499, rating: 4.7, stock: 18, kind: "speaker", specs: "20W Stereo • RGB Lights • 12h Battery • TWS Link" },
@@ -901,7 +898,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
     seller: {
       storeName: "SRP Official Audio Hub",
       vacationMode: false,
-      kycVerified: true,
+      kycVerified: false,
       pendingPayout: 0,
       totalSales: 0,
       rating: 4.8,
@@ -918,7 +915,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
 
   let state = (() => {
     try {
-      const saved = localStorage.getItem("srp_shopping_lux_v1");
+      const saved = localStorage.getItem("srp_shopping_marketplace_v2");
       if (saved) return Object.assign({}, DEFAULT_STATE, JSON.parse(saved));
     } catch (e) {}
     return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1390,14 +1387,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
     state.walletTx.unshift({ id: "TX-" + Date.now().toString().slice(-3), date: "2026-12-10", label: `Refund ${o.id}`, amount: o.total, type: "credit" });
     saveState(); renderAll(); toast(`Cancelled ${o.id} & refunded ${fmt(o.total)} to Wallet`);
   };
-  document.getElementById("placeSampleOrderBtn").addEventListener("click", () => {
-    const p = state.products[0];
-    const oid = "ORD-" + Math.floor(9100 + Math.random() * 899);
-    const comm = (p.price * state.commissionRate) / 100;
-    state.orders.unshift({ id: oid, date: "2026-12-10", items: [{ name: p.name, qty: 1, price: p.price }], total: p.price + state.platformFee, commission: comm, status: "Placed", tracking: "SRPX-88120" });
-    state.commissionEarned += comm;
-    saveState(); renderAll(); toast("Demo Order Placed!");
-  });
+  const sampleOrderButton = document.getElementById("placeSampleOrderBtn"); if (sampleOrderButton) sampleOrderButton.disabled = true;
 
   // ===== SELLER HUB (35 WORKING FEATURES) =====
   function renderSeller() {
@@ -1732,7 +1722,7 @@ body,body.light{background:var(--bg);color:var(--text);background-image:none}.to
       switchView("orders");
       addAiMsg("ai", o ? `Latest order ${o.id} is currently "${o.status}" (Tracking: ${o.tracking}).` : "No orders yet.");
     } else if (low.includes("admin")) {
-      addAiMsg("ai", "Tap the 'SRP Shopping' logo at the top-left (Upl) and enter password SRP@2026 to access all 50 Admin features.");
+      addAiMsg("ai", "Tap the 'SRP Shopping' logo at the top-left (Upl) and enter password server authentication to access all 50 Admin features.");
     } else {
       addAiMsg("ai", `I found ${state.products.length} mobile accessories (Earbuds, Speakers, Neckbands NB, Power Banks, Chargers, Smartwatches). Try asking about a category, coupon, or order!`);
     }
