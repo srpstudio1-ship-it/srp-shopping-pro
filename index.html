@@ -378,7 +378,7 @@
             <p class="text-xs text-slate-500 mt-0.5">Select either official QR below, pay exact amount via any UPI app, and upload your payment receipt screenshot.</p>
           </div>
 
-          <!-- Dual Official QR Cards Side-by-Side (Google Pay SBI + PhonePe/BHIM SBI + Axis) -->
+          <!-- Dual Official QR Cards Side-by-Side (Axis + Google Pay SBI + PhonePe/BHIM SBI) -->
           <div class="space-y-2">
             <label class="text-xs font-bold text-slate-700 block">Step 1: Choose Official Merchant UPI QR & Copy UPI ID</label>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="upiAccountSelectorGrid"></div>
@@ -386,8 +386,8 @@
             <!-- Active Selected UPI ID & One-Tap Copy Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/90 border border-indigo-200 rounded-xl px-3 py-2.5 text-xs">
               <div class="min-w-0">
-                <span class="text-[10px] font-bold uppercase text-indigo-700 block" id="activeUpiLabel">Google Pay SBI • Subhash Rajpurohit</span>
-                <span class="font-mono font-extrabold text-sm text-obsidian select-all" id="activeUpiVpaDisplay">subhashrajpurohit406@oksbi</span>
+                <span class="text-[10px] font-bold uppercase text-indigo-700 block" id="activeUpiLabel">Primary Axis UPI • Subhash Chandra Rajpurohit</span>
+                <span class="font-mono font-extrabold text-sm text-obsidian select-all" id="activeUpiVpaDisplay">subhashrajpurohit406@okaxis</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="copyActiveUpiId()" class="px-3 py-2 rounded-xl bg-obsidian hover:bg-slate-800 text-amber-300 text-xs font-extrabold transition shadow-sm">
@@ -430,36 +430,21 @@
               <div class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-extrabold">NPCI RISK-FREE STATIC QR • PAY ₹<span id="qrLockedAmount">500</span>.00</div>
               <p class="text-xs font-extrabold text-obsidian">Why Static QR + Manual VPA Entry Works 100%:</p>
               <p class="text-[11px] text-slate-600 leading-relaxed">
-                NPCI blocks web links &amp; dynamic QRs with pre-filled amounts on personal UPI IDs (<code>@oksbi</code>/<code>@okaxis</code>/<code>@sbi</code>). Scan this static QR with your phone camera, OR tap <strong>Copy UPI ID</strong> above and send <strong>₹<span id="qrInlineAmtGuide">500</span></strong> directly inside Google Pay / PhonePe.
+                NPCI blocks web links &amp; dynamic QRs with pre-filled amounts on personal UPI IDs (<code>@okaxis</code>/<code>@oksbi</code>/<code>@sbi</code>). Scan this static QR with your phone camera, OR tap <strong>Copy UPI ID</strong> above and send <strong>₹<span id="qrInlineAmtGuide">500</span></strong> directly inside Google Pay / PhonePe.
               </p>
-              <p class="text-[11px] text-slate-700 font-mono">Payee: <strong id="qrBeneficiaryName">Subhash Rajpurohit</strong> (<strong id="qrBeneficiaryVpa">subhashrajpurohit406@oksbi</strong>)</p>
+              <p class="text-[11px] text-slate-700 font-mono">Payee: <strong id="qrBeneficiaryName">SUBHASH CHANDRA RAJPUROHIT</strong> (<strong id="qrBeneficiaryVpa">subhashrajpurohit406@okaxis</strong>)</p>
             </div>
           </div>
 
           <!-- Risk-Free Payment Launchers (Opens UPI App / Merchant Gateway without NPCI Intent Block) -->
-          <div class="space-y-1.5">
-            <label class="text-xs font-bold text-slate-700 block">Quick Pay Options (Zero UPI Risk Policy Declines):</label>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button type="button" onclick="copyAndOpenUpiGuide('Google Pay')" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 shadow-sm text-xs font-extrabold text-obsidian flex items-center justify-center gap-1.5 transition">
-                <i class="fa-brands fa-google-pay text-indigo-600 text-base"></i> Copy &amp; Pay in GPay
-              </button>
-              <button type="button" onclick="copyAndOpenUpiGuide('PhonePe')" class="py-2.5 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-mobile-screen-button"></i> Copy &amp; Pay in PhonePe
-              </button>
-              <button type="button" onclick="openOfficialMerchantGateway()" class="py-2.5 px-3 rounded-xl gold-gradient text-obsidian shadow-sm text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-building-columns"></i> Merchant Link (₹<span id="upiBtnAmountLabel">500</span>)
-              </button>
-            </div>
-          </div>
-
-          <!-- Step 3: Mandatory Payment Receipt Screenshot + OCR Forensic Audit (NO Manual Random UTR Bypass!) -->
+          <!-- Step 3: Multi-Pass Preprocessed OCR Screenshot Checker + Single-Use UTR Lock -->
           <div class="space-y-2.5 pt-3 border-t border-slate-200">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-extrabold text-obsidian">Step 3: Upload Payment Success Screenshot for Automated OCR Audit</label>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800">Manual UTR Bypass Disabled</span>
+            <div class="flex items-center justify-between flex-wrap gap-1">
+              <label class="text-xs font-extrabold text-obsidian">Step 3: Upload Payment Success Screenshot (Multi-Pass OCR Audit)</label>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Single-Use UTR Lock Active</span>
             </div>
 
-            <div class="bg-emerald-50/80 border-2 border-dashed border-emerald-500 rounded-2xl p-4 text-center space-y-2">
+            <div class="bg-emerald-50/80 border-2 border-dashed border-emerald-500 rounded-2xl p-4 text-center space-y-2.5">
               <label class="cursor-pointer block">
                 <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-obsidian hover:bg-indigo-700 text-amber-300 text-xs font-extrabold shadow-md transition">
                   <i class="fa-solid fa-file-shield"></i>
@@ -468,8 +453,29 @@
                 <input id="walletScreenshotOcrInput" type="file" accept="image/*" class="hidden" onchange="processUpiScreenshotOcr(event)" />
               </label>
               <p class="text-[11px] text-slate-600 max-w-md mx-auto">
-                Our forensic OCR engine extracts the <strong>12-digit UTR</strong>, checks <strong>SHA-256 duplicate fingerprint</strong>, verifies <strong>Paid ₹<span id="ocrExpectedAmtText">500</span></strong> to <strong>Subhash Rajpurohit</strong>, and locks it in Escrow for final verification.
+                2x High-Contrast Dual-Pass OCR scans your receipt for <strong>₹<span id="ocrExpectedAmtText">500</span></strong> paid to <strong>SUBHASH CHANDRA RAJPUROHIT</strong> (<code>subhashrajpurohit406@okaxis</code> / <code>@oksbi</code> / <code>@sbi</code>) &amp; permanently locks the 12-digit UTR against reuse.
               </p>
+
+              <!-- Interactive UTR Confirmation / 1-Digit Correction Box (Visible right after valid screenshot scan) -->
+              <div id="utrConfirmCard" class="hidden text-left bg-white rounded-2xl border border-indigo-200 p-3.5 shadow-sm space-y-2.5">
+                <div class="flex items-start gap-3">
+                  <img id="utrPreviewThumb" src="" alt="Uploaded Receipt" class="w-16 h-20 rounded-xl object-cover border border-slate-300 shrink-0" />
+                  <div class="flex-1 min-w-0 space-y-1">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">✓ Receipt Verified</span>
+                      <span id="utrMatchBadge" class="text-[10px] font-bold text-indigo-700">SUBHASH CHANDRA RAJPUROHIT</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600">Verify or correct the 12-digit UTR below if OCR misread 1 digit, then submit to Escrow:</p>
+                    <div class="flex flex-col sm:flex-row gap-2 pt-0.5">
+                      <input id="confirmedUtrInput" type="text" maxlength="12" inputmode="numeric" placeholder="12-Digit UTR Number" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 font-mono font-extrabold text-sm text-obsidian tracking-wider focus:outline-none focus:border-indigo-600" />
+                      <button type="button" onclick="finalizeScreenshotEscrowSubmission()" class="px-4 py-2 rounded-xl gold-gradient text-obsidian font-extrabold text-xs shadow hover:brightness-105 transition shrink-0">
+                        <i class="fa-solid fa-lock mr-1"></i>Confirm &amp; Lock UTR
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div id="ocrVerificationStatus" class="hidden text-left text-xs font-bold rounded-xl p-3 bg-white border border-slate-200 text-obsidian"></div>
             </div>
           </div>
@@ -748,10 +754,31 @@
         </div>
       </div>
 
+      <!-- Pinned Quick-Access Banner for Pending Payment Screenshots -->
+      <div id="adminPinnedEscrowBanner" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-3.5 shadow-lg space-y-2.5"></div>
+
       <!-- Vertical Scroller Line of 50 Admin Features + Interactive Subsection -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div id="adminFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-[620px] overflow-y-auto divide-y divide-slate-100"></div>
         <div id="adminFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-5 min-h-[420px]"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FULL-SCREEN HIGH-RES SCREENSHOT ZOOM MODAL (Admin Inspector) ==================== -->
+  <div id="screenshotZoomModal" class="hidden fixed inset-0 z-[70] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeScreenshotZoom()">
+    <div class="relative max-w-lg w-full bg-obsidianLight border border-white/20 rounded-3xl p-4 space-y-3 text-white shadow-2xl" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <div>
+          <h4 class="font-display font-extrabold text-sm text-amber-300" id="zoomModalTitle">Payment Screenshot Proof</h4>
+          <p class="text-[11px] text-slate-300 font-mono" id="zoomModalSubtitle">UTR: —</p>
+        </div>
+        <button onclick="closeScreenshotZoom()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="bg-black rounded-2xl overflow-hidden flex items-center justify-center max-h-[72vh] border border-white/10">
+        <img id="zoomModalImage" src="" alt="Full Receipt Proof" class="max-h-[70vh] w-auto object-contain" />
       </div>
     </div>
   </div>
@@ -992,15 +1019,16 @@
         // ZERO-TRUST WALLET: Strictly ₹0.00 spendable & ₹0.00 pending until verified payment!
         walletBalance: 0,
         pendingWalletBalance: 0,
-        activeUpiId: 'subhashrajpurohit406@oksbi',
+        activeUpiId: 'subhashrajpurohit406@okaxis',
         upiAccounts: [
-          { id: 'gpay', label: 'Google Pay SBI QR', vpa: 'subhashrajpurohit406@oksbi', name: 'Subhash Rajpurohit', bank: 'State Bank of India' },
-          { id: 'bhim', label: 'PhonePe / BHIM SBI QR', vpa: '8233615852@sbi', name: 'SUBHASH CHANDRA RAJPUR...', bank: 'SBI Account 7290' },
-          { id: 'axis', label: 'Primary Axis UPI', vpa: 'subhashrajpurohit406@okaxis', name: 'Subhash Chandra Rajpurohit', bank: 'Axis Bank UPI' }
+          { id: 'axis', label: 'Primary Axis UPI', vpa: 'subhashrajpurohit406@okaxis', name: 'SUBHASH CHANDRA RAJPUROHIT', bank: 'Axis Bank UPI' },
+          { id: 'gpay', label: 'Google Pay SBI QR', vpa: 'subhashrajpurohit406@oksbi', name: 'SUBHASH CHANDRA RAJPUROHIT', bank: 'State Bank of India' },
+          { id: 'bhim', label: 'PhonePe / BHIM SBI QR', vpa: '8233615852@sbi', name: 'SUBHASH CHANDRA RAJPUROHIT', bank: 'SBI Account 7290' }
         ],
         usedUtrs: [],
         usedImageHashes: [],
         escrowQueue: [],
+        paymentAuditLogs: [],
         walletLedger: [],
         user: {
           name: 'Rohan Sharma',
@@ -1110,13 +1138,15 @@
       document.getElementById('bannerHeadline').textContent = appState.admin.bannerHeadline;
       document.getElementById('bannerSubtext').textContent = appState.admin.bannerSubtext;
 
-      const pendingCount = (appState.escrowQueue || []).filter(e => e.status === 'PENDING').length;
+      const auditList = appState.paymentAuditLogs || appState.escrowQueue || [];
+      const pendingCount = auditList.filter(e => e.status === 'PENDING').length;
       const pEl1 = document.getElementById('adminHeaderPendingCount');
       const pEl2 = document.getElementById('adminBtnPendingCount');
       if (pEl1) pEl1.textContent = pendingCount;
       if (pEl2) pEl2.textContent = pendingCount;
       document.getElementById('adminHeaderCommRate').textContent = appState.admin.commissionRate + '%';
       document.getElementById('adminHeaderCommEarned').textContent = appState.admin.totalCommissionEarned.toLocaleString('en-IN');
+      renderAdminPinnedEscrowBanner();
     }
 
     // ==================== HOME: FILTERS & 20+ PRODUCT GRID ====================
@@ -1510,7 +1540,7 @@
     function removeCartItem(productId) {
       const idx = appState.cart.findIndex(c => c.productId === productId);
       if (idx > -1) {
-        appState.lastRemovedCartItem = appState.cart[idx];
+        appState.lastRemovedCartItem = { ...appState.cart[idx] };
         appState.cart.splice(idx, 1);
         document.getElementById('cartUndoBar').classList.remove('hidden');
         saveState();
@@ -1519,30 +1549,29 @@
     }
 
     function undoRemoveCartItem() {
-      if (appState.lastRemovedCartItem) {
-        appState.cart.push(appState.lastRemovedCartItem);
-        appState.lastRemovedCartItem = null;
-        document.getElementById('cartUndoBar').classList.add('hidden');
-        saveState();
-        renderCartDrawer();
-        showToast('Item restored to cart!', 'success');
-      }
+      if (!appState.lastRemovedCartItem) return;
+      appState.cart.push(appState.lastRemovedCartItem);
+      appState.lastRemovedCartItem = null;
+      document.getElementById('cartUndoBar').classList.add('hidden');
+      saveState();
+      renderCartDrawer();
+      showToast('Item restored to cart!', 'success');
     }
 
     function applyCartCoupon() {
-      const code = (document.getElementById('cartCouponInput').value || '').trim().toUpperCase();
+      const code = document.getElementById('cartCouponInput').value.trim().toUpperCase();
       const msgEl = document.getElementById('cartCouponMsg');
       const found = appState.admin.coupons.find(c => c.code === code && c.active);
       if (!found) {
         appState.appliedCoupon = null;
-        msgEl.classList.remove('hidden');
+        msgEl.textContent = 'Invalid or inactive coupon code.';
         msgEl.className = 'text-[11px] text-rose-600 font-semibold';
-        msgEl.textContent = 'Invalid or inactive coupon code. Try SRP10, FIRST50 or VIP200.';
+        msgEl.classList.remove('hidden');
       } else {
         appState.appliedCoupon = found;
-        msgEl.classList.remove('hidden');
-        msgEl.className = 'text-[11px] text-emerald-600 font-semibold';
         msgEl.textContent = `Coupon ${found.code} applied! (${found.type === 'PERCENT' ? found.value + '% OFF' : '₹' + found.value + ' OFF'})`;
+        msgEl.className = 'text-[11px] text-emerald-600 font-semibold';
+        msgEl.classList.remove('hidden');
         showToast(`Coupon ${found.code} applied!`, 'success');
       }
       saveState();
@@ -1550,162 +1579,147 @@
     }
 
     function checkCartPincode() {
-      const pin = (document.getElementById('cartPincodeInput').value || '').trim();
+      const pin = document.getElementById('cartPincodeInput').value.trim();
       const res = document.getElementById('cartPincodeResult');
-      if (/^\d{6}$/.test(pin)) {
-        res.className = 'text-[10px] text-emerald-700 font-semibold';
-        res.textContent = `✓ Pincode ${pin} serviceable • Express delivery by Tomorrow, 7 PM`;
-      } else {
-        res.className = 'text-[10px] text-rose-600 font-semibold';
+      if (!/^\d{6}$/.test(pin)) {
         res.textContent = 'Enter a valid 6-digit Indian pincode';
+        res.className = 'text-[10px] text-rose-600 font-semibold';
+        return;
       }
+      res.textContent = `✓ Deliverable to ${pin} by Tomorrow, 7 PM`;
+      res.className = 'text-[10px] text-emerald-700 font-semibold';
+    }
+
+    function calculateCartTotals() {
+      let subtotal = 0;
+      let mrpTotal = 0;
+      appState.cart.forEach(item => {
+        const p = appState.products.find(x => x.id === item.productId);
+        if (p) {
+          subtotal += p.price * item.qty;
+          mrpTotal += p.mrp * item.qty;
+        }
+      });
+
+      let discount = 0;
+      if (appState.appliedCoupon && subtotal >= appState.appliedCoupon.minOrder) {
+        discount = appState.appliedCoupon.type === 'PERCENT'
+          ? Math.round(subtotal * (appState.appliedCoupon.value / 100))
+          : appState.appliedCoupon.value;
+      }
+
+      const giftWrap = document.getElementById('cartGiftWrapToggle')?.checked ? 49 : 0;
+      const shipping = document.getElementById('cartDeliverySpeed')?.value === 'express' ? 79 : 0;
+      const preWalletTotal = Math.max(0, subtotal - discount + giftWrap + shipping);
+      const useWallet = document.getElementById('cartUseWalletToggle')?.checked;
+      const walletUsed = useWallet ? Math.min(appState.walletBalance, preWalletTotal) : 0;
+      const payable = Math.max(0, preWalletTotal - walletUsed);
+
+      const commRate = appState.admin.commissionRate || 12;
+      const adminCommission = Math.round(preWalletTotal * (commRate / 100));
+      const sellerNet = Math.max(0, preWalletTotal - adminCommission);
+
+      return { subtotal, mrpTotal, discount, giftWrap, shipping, preWalletTotal, walletUsed, payable, commRate, adminCommission, sellerNet };
     }
 
     function renderCartDrawer() {
-      const container = document.getElementById('cartItemsContainer');
-      const summaryBox = document.getElementById('cartBillSummary');
-      if (!container || !summaryBox) return;
-
+      const itemsBox = document.getElementById('cartItemsContainer');
+      const controls = document.getElementById('cartControlsWrapper');
       if (!appState.cart.length) {
-        container.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs space-y-2">
-          <i class="fa-solid fa-bag-shopping text-2xl text-slate-300"></i>
-          <p>Your SRP Shopping cart is empty.</p>
+        itemsBox.innerHTML = `<div class="text-center py-10 space-y-2">
+          <i class="fa-solid fa-bag-shopping text-3xl text-slate-300"></i>
+          <p class="text-xs font-bold text-slate-500">Your SRP Smart Cart is empty</p>
         </div>`;
-        summaryBox.innerHTML = `<div class="text-center text-slate-300">Add accessories to view bill & commission breakdown.</div>`;
+        controls.classList.add('hidden');
         return;
       }
+      controls.classList.remove('hidden');
 
-      let subtotal = 0;
-      container.innerHTML = appState.cart.map(item => {
+      itemsBox.innerHTML = appState.cart.map(item => {
         const p = appState.products.find(x => x.id === item.productId);
         if (!p) return '';
-        subtotal += p.price * item.qty;
         return `
-          <div class="flex items-center gap-3 p-2.5 rounded-2xl border border-slate-200 bg-slate-50">
-            <img src="${p.photos[0]}" class="w-14 h-14 rounded-xl object-cover bg-obsidian shrink-0" />
+          <div class="flex items-center gap-3 p-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <img src="${p.photos[0]}" class="w-16 h-16 rounded-xl object-cover bg-obsidian shrink-0" />
             <div class="flex-1 min-w-0">
               <h4 class="font-bold text-xs text-obsidian truncate">${p.name}</h4>
               <div class="text-xs font-extrabold text-indigo-700 mt-0.5">₹${(p.price * item.qty).toLocaleString('en-IN')} <span class="text-[10px] text-slate-400 font-normal">(₹${p.price} each)</span></div>
-              <div class="flex items-center justify-between mt-1.5">
-                <div class="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
-                  <button onclick="updateCartQty('${p.id}', -1)" class="px-2 py-0.5 text-xs font-extrabold hover:bg-slate-100">−</button>
-                  <span class="px-2.5 py-0.5 text-xs font-bold">${item.qty}</span>
-                  <button onclick="updateCartQty('${p.id}', 1)" class="px-2 py-0.5 text-xs font-extrabold hover:bg-slate-100">+</button>
+              <div class="flex items-center justify-between mt-2">
+                <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
+                  <button onclick="updateCartQty('${p.id}', -1)" class="px-2.5 py-0.5 text-xs font-extrabold text-obsidian">−</button>
+                  <span class="px-2.5 py-0.5 text-xs font-extrabold">${item.qty}</span>
+                  <button onclick="updateCartQty('${p.id}', 1)" class="px-2.5 py-0.5 text-xs font-extrabold text-obsidian">+</button>
                 </div>
-                <button onclick="removeCartItem('${p.id}')" class="text-[11px] font-bold text-rose-600 hover:underline"><i class="fa-solid fa-trash-can mr-0.5"></i>Remove</button>
+                <button onclick="removeCartItem('${p.id}')" class="text-[11px] font-bold text-rose-600 hover:underline"><i class="fa-regular fa-trash-can mr-0.5"></i>Remove</button>
               </div>
             </div>
           </div>
         `;
       }).join('');
 
-      let discount = 0;
-      if (appState.appliedCoupon && subtotal >= appState.appliedCoupon.minOrder) {
-        discount = appState.appliedCoupon.type === 'PERCENT'
-          ? Math.round(subtotal * (appState.appliedCoupon.value / 100))
-          : appState.appliedCoupon.value;
-      }
-      const giftFee = document.getElementById('cartGiftWrapToggle')?.checked ? 49 : 0;
-      const shipFee = document.getElementById('cartDeliverySpeed')?.value === 'express' ? 79 : 0;
-      const grandTotal = Math.max(0, subtotal - discount + giftFee + shipFee);
-      const useWallet = document.getElementById('cartUseWalletToggle')?.checked;
-      const walletUsed = useWallet ? Math.min(appState.walletBalance, grandTotal) : 0;
-      const netPayable = Math.max(0, grandTotal - walletUsed);
-
-      const commRate = appState.admin.commissionRate;
-      const adminComm = Math.round(grandTotal * (commRate / 100));
-      const sellerNet = grandTotal - adminComm;
-
-      summaryBox.innerHTML = `
-        <div class="flex justify-between text-slate-300"><span>Item Subtotal</span><span>₹${subtotal.toLocaleString('en-IN')}</span></div>
-        ${discount > 0 ? `<div class="flex justify-between text-emerald-400 font-bold"><span>Coupon Discount (${appState.appliedCoupon.code})</span><span>−₹${discount}</span></div>` : ''}
-        ${giftFee > 0 ? `<div class="flex justify-between text-amber-300"><span>Luxury Gift Wrap</span><span>+₹${giftFee}</span></div>` : ''}
-        <div class="flex justify-between text-slate-300"><span>Delivery Charges</span><span>${shipFee > 0 ? '+₹' + shipFee : 'FREE'}</span></div>
-        ${walletUsed > 0 ? `<div class="flex justify-between text-amber-300 font-bold"><span>Verified SRP Wallet Applied</span><span>−₹${walletUsed}</span></div>` : ''}
+      const t = calculateCartTotals();
+      document.getElementById('cartBillSummary').innerHTML = `
+        <div class="flex justify-between text-slate-300"><span>Items Subtotal (${appState.cart.reduce((a, b) => a + b.qty, 0)} units)</span><span>₹${t.subtotal.toLocaleString('en-IN')}</span></div>
+        <div class="flex justify-between text-emerald-400"><span>Coupon Discount</span><span>−₹${t.discount.toLocaleString('en-IN')}</span></div>
+        <div class="flex justify-between text-slate-300"><span>Gift Wrap & Delivery</span><span>+₹${t.giftWrap + t.shipping}</span></div>
+        <div class="flex justify-between text-amber-300"><span>Verified SRP Wallet Applied</span><span>−₹${t.walletUsed.toLocaleString('en-IN')}</span></div>
         <div class="border-t border-white/15 pt-1.5 flex justify-between font-display font-extrabold text-sm text-white">
-          <span>Net Payable Now</span>
-          <span class="text-amber-300">₹${netPayable.toLocaleString('en-IN')}</span>
+          <span>Net Payable</span><span>₹${t.payable.toLocaleString('en-IN')}</span>
         </div>
-        <div class="mt-2 pt-1.5 border-t border-white/10 text-[10px] text-indigo-200 flex justify-between">
-          <span>Admin Commission (${commRate}%): <strong>₹${adminComm}</strong></span>
-          <span>Seller Net Payout: <strong>₹${sellerNet}</strong></span>
+        <div class="mt-2 pt-2 border-t border-white/10 text-[10px] text-indigo-200 flex justify-between">
+          <span>Admin Commission (${t.commRate}%): <strong>₹${t.adminCommission}</strong></span>
+          <span>Seller Net Payout: <strong>₹${t.sellerNet}</strong></span>
         </div>
       `;
     }
 
     function checkoutCart() {
-      if (!appState.cart.length) {
-        showToast('Your cart is empty!', 'error');
-        return;
-      }
-      let subtotal = 0;
-      const orderItems = appState.cart.map(c => {
-        const p = appState.products.find(x => x.id === c.productId);
-        if (p) {
-          subtotal += p.price * c.qty;
-          p.stock = Math.max(0, p.stock - c.qty);
-          return { name: p.name, qty: c.qty, price: p.price };
-        }
-        return null;
-      }).filter(Boolean);
+      if (!appState.cart.length) return;
+      const t = calculateCartTotals();
+      const payMode = document.getElementById('cartPaymentMode').value;
 
-      let discount = 0;
-      if (appState.appliedCoupon && subtotal >= appState.appliedCoupon.minOrder) {
-        discount = appState.appliedCoupon.type === 'PERCENT'
-          ? Math.round(subtotal * (appState.appliedCoupon.value / 100))
-          : appState.appliedCoupon.value;
-      }
-      const giftFee = document.getElementById('cartGiftWrapToggle')?.checked ? 49 : 0;
-      const shipFee = document.getElementById('cartDeliverySpeed')?.value === 'express' ? 79 : 0;
-      const grandTotal = Math.max(0, subtotal - discount + giftFee + shipFee);
-      const useWallet = document.getElementById('cartUseWalletToggle')?.checked;
-      const walletUsed = useWallet ? Math.min(appState.walletBalance, grandTotal) : 0;
-      const netPayable = Math.max(0, grandTotal - walletUsed);
-      const payMode = document.getElementById('cartPaymentMode')?.value || 'UPI Direct Pay';
-
-      if (walletUsed > 0) {
-        appState.walletBalance -= walletUsed;
+      if (t.walletUsed > 0) {
+        appState.walletBalance -= t.walletUsed;
         appState.walletLedger.unshift({
           id: 'TXN-' + Math.floor(100 + Math.random() * 900),
           type: 'DEBIT',
-          amount: walletUsed,
-          utr: 'ORD-PAY-' + Math.floor(1000 + Math.random() * 9000),
-          note: 'Verified Wallet Checkout Debit',
+          amount: t.walletUsed,
+          utr: 'WALLET-PAY',
+          status: 'VERIFIED',
+          note: 'Order Checkout Wallet Payment',
           date: 'Just now'
         });
       }
 
-      const commRate = appState.admin.commissionRate;
-      const adminComm = Math.round(grandTotal * (commRate / 100));
-      const sellerNet = grandTotal - adminComm;
-      appState.admin.totalCommissionEarned += adminComm;
+      const orderItems = appState.cart.map(c => {
+        const p = appState.products.find(x => x.id === c.productId);
+        if (p) p.stock = Math.max(0, p.stock - c.qty);
+        return { name: p ? p.name : c.productId, qty: c.qty, price: p ? p.price : 0, photo: p ? p.photos[0] : '' };
+      });
 
-      const newOrder = {
-        id: 'SRP-ORD-' + Math.floor(1000 + Math.random() * 9000),
-        date: 'Today',
-        status: 'Confirmed & Packed',
-        payment: walletUsed > 0 ? `SRP Wallet (₹${walletUsed}) + ${payMode}` : payMode,
+      const orderObj = {
+        id: 'SRP-ORD-' + Math.floor(10000 + Math.random() * 90000),
+        date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        status: 'Confirmed & Packing',
         items: orderItems,
-        total: grandTotal,
-        commissionEarned: adminComm,
-        sellerPayout: sellerNet,
-        address: appState.user.addresses[0]?.line || 'Default Saved Address'
+        total: t.preWalletTotal,
+        walletPaid: t.walletUsed,
+        payable: t.payable,
+        paymentMode: payMode,
+        commissionEarned: t.adminCommission,
+        sellerPayout: t.sellerNet
       };
 
-      appState.orders.unshift(newOrder);
-      appState.user.coins += Math.round(grandTotal * 0.05);
+      appState.orders.unshift(orderObj);
+      appState.admin.totalCommissionEarned += t.adminCommission;
+      appState.user.coins += Math.round(t.preWalletTotal * 0.05);
       appState.cart = [];
       appState.appliedCoupon = null;
       saveState();
       closeCartDrawer();
       renderProductGrid();
       switchTab('orders');
-      showToast(`Order ${newOrder.id} placed! Admin Commission ₹${adminComm} settled.`, 'success');
-
-      if (netPayable > 0 && payMode === 'UPI Direct Pay') {
-        const vpa = appState.activeUpiId || 'subhashrajpurohit406@oksbi';
-        window.location.href = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent('Subhash Rajpurohit')}&am=${netPayable.toFixed(2)}&cu=INR`;
-      }
+      showToast(`Order ${orderObj.id} placed! Admin Commission ₹${t.adminCommission} settled.`, 'success');
     }
 
     // ==================== ORDERS TAB ====================
@@ -1713,60 +1727,109 @@
       document.getElementById('ordersCountBadge').textContent = `${appState.orders.length} Orders`;
       const box = document.getElementById('ordersListContainer');
       if (!appState.orders.length) {
-        box.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-xs text-slate-500">No orders placed yet. Explore the Home store and place your first order!</div>`;
+        box.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+          <i class="fa-solid fa-box-open text-3xl text-slate-300"></i>
+          <p class="font-bold text-sm text-obsidian">No orders placed yet</p>
+          <button onclick="switchTab('home')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Browse 20+ Accessories</button>
+        </div>`;
         return;
       }
+
       box.innerHTML = appState.orders.map((o, idx) => `
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
             <div>
-              <span class="font-display font-extrabold text-sm text-obsidian">${o.id}</span>
-              <span class="text-slate-400 ml-2">${o.date}</span>
+              <span class="font-display font-extrabold text-xs sm:text-sm text-obsidian">${o.id}</span>
+              <span class="text-[11px] text-slate-400 ml-2">${o.date}</span>
             </div>
-            <span class="px-2.5 py-1 rounded-full ${o.status === 'Cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'} font-extrabold">${o.status}</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${o.status === 'Cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
+              ${o.status}
+            </span>
           </div>
-          <div class="space-y-1">
-            ${o.items.map(it => `<div class="flex justify-between text-slate-700"><span>${it.name} × ${it.qty}</span><span class="font-bold">₹${(it.price * it.qty).toLocaleString('en-IN')}</span></div>`).join('')}
+          <div class="space-y-2">
+            ${o.items.map(it => `
+              <div class="flex items-center gap-3">
+                <img src="${it.photo}" class="w-12 h-12 rounded-xl object-cover bg-obsidian" />
+                <div class="flex-1 min-w-0">
+                  <div class="font-bold text-xs text-obsidian truncate">${it.name}</div>
+                  <div class="text-[11px] text-slate-500">Qty: ${it.qty} × ₹${it.price}</div>
+                </div>
+              </div>
+            `).join('')}
           </div>
-          <div class="bg-slate-50 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
             <div>
-              <div class="text-slate-500">Paid via: <strong>${o.payment}</strong></div>
-              <div class="text-[11px] text-slate-400 truncate max-w-xs">${o.address}</div>
+              <span class="text-slate-500">Order Total:</span> <strong class="text-obsidian">₹${o.total}</strong>
+              <span class="text-[10px] text-slate-400 ml-1.5">(${o.paymentMode})</span>
             </div>
-            <div class="text-right">
-              <div class="text-sm font-display font-extrabold text-obsidian">Total: ₹${o.total.toLocaleString('en-IN')}</div>
-              <div class="text-[10px] text-indigo-600 font-semibold">Admin Comm: ₹${o.commissionEarned} • Seller: ₹${o.sellerPayout}</div>
+            <div class="flex gap-2">
+              <button onclick="showToast('GST Tax Invoice downloaded for ${o.id}', 'success')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-obsidian font-bold text-[11px]">
+                <i class="fa-solid fa-file-arrow-down mr-1"></i>Invoice
+              </button>
+              ${o.status !== 'Cancelled' ? `<button onclick="cancelOrder(${idx})" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">Cancel & Refund</button>` : ''}
             </div>
-          </div>
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button onclick="showToast('GST Tax Invoice downloaded for ${o.id}', 'success')" class="px-3 py-1.5 rounded-xl bg-obsidian text-white font-bold"><i class="fa-solid fa-file-pdf text-amber-300 mr-1"></i>GST Invoice</button>
-            ${o.status !== 'Cancelled' && o.status !== 'Delivered'
-              ? `<button onclick="cancelOrderAndRefund(${idx})" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">Cancel & Wallet Refund</button>`
-              : ''}
           </div>
         </div>
       `).join('');
     }
 
-    function cancelOrderAndRefund(idx) {
+    function cancelOrder(idx) {
       const o = appState.orders[idx];
       if (!o || o.status === 'Cancelled') return;
       o.status = 'Cancelled';
-      appState.walletBalance += o.total;
-      appState.walletLedger.unshift({
-        id: 'TXN-' + Math.floor(100 + Math.random() * 900),
-        type: 'CREDIT',
-        amount: o.total,
-        utr: 'REF-' + o.id,
-        note: `Refund for Cancelled Order ${o.id}`,
-        date: 'Just now'
-      });
+      if (o.walletPaid > 0) {
+        appState.walletBalance += o.walletPaid;
+        appState.walletLedger.unshift({
+          id: 'TXN-' + Math.floor(100 + Math.random() * 900),
+          type: 'CREDIT',
+          amount: o.walletPaid,
+          utr: 'REFUND-' + o.id,
+          status: 'VERIFIED',
+          note: `Instant Refund for ${o.id}`,
+          date: 'Just now'
+        });
+      }
       saveState();
       renderOrders();
-      showToast(`Order cancelled & ₹${o.total} refunded to SRP Wallet!`, 'info');
+      showToast(`Order ${o.id} cancelled!`, 'info');
     }
 
-    // ==================== 3-LAYER ZERO-TRUST WALLET & SCREENSHOT OCR ESCROW ENGINE ====================
+    // ==================== 3-LAYER ZERO-TRUST WALLET & MULTI-PASS PREPROCESSED OCR ENGINE ====================
+    const PERMANENT_UTR_STORAGE_KEY = 'SRP_PERMANENT_USED_UTRS_V1';
+    let pendingDraftProof = null;
+
+    function getPermanentUsedUtrs() {
+      let stored = [];
+      try {
+        stored = JSON.parse(localStorage.getItem(PERMANENT_UTR_STORAGE_KEY) || '[]');
+      } catch (e) {}
+      const merged = new Set([...(appState.usedUtrs || []), ...stored]);
+      return Array.from(merged);
+    }
+
+    function lockUtrPermanently(utr) {
+      const clean = String(utr || '').replace(/\D/g, '');
+      if (!/^\d{12}$/.test(clean)) return;
+      if (!appState.usedUtrs.includes(clean)) appState.usedUtrs.push(clean);
+      const all = getPermanentUsedUtrs();
+      if (!all.includes(clean)) all.push(clean);
+      try {
+        localStorage.setItem(PERMANENT_UTR_STORAGE_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function openScreenshotZoom(dataUrl, title = 'Payment Screenshot Proof', subtitle = '') {
+      if (!dataUrl) return;
+      document.getElementById('zoomModalImage').src = dataUrl;
+      document.getElementById('zoomModalTitle').textContent = title;
+      document.getElementById('zoomModalSubtitle').textContent = subtitle;
+      document.getElementById('screenshotZoomModal').classList.remove('hidden');
+    }
+
+    function closeScreenshotZoom() {
+      document.getElementById('screenshotZoomModal').classList.add('hidden');
+    }
+
     function selectUpiAccount(vpa) {
       appState.activeUpiId = vpa;
       saveState();
@@ -1804,7 +1867,7 @@
     }
 
     function copyActiveUpiId() {
-      const vpa = appState.activeUpiId || 'subhashrajpurohit406@oksbi';
+      const vpa = appState.activeUpiId || 'subhashrajpurohit406@okaxis';
       const temp = document.createElement('textarea');
       temp.value = vpa;
       document.body.appendChild(temp);
@@ -1814,7 +1877,7 @@
       showToast(`Copied UPI ID: ${vpa}`, 'success');
     }
 
-    // Strict NPCI Risk-Free Static P2P UPI URI (Omits pre-filled '&am=' & custom params that trigger NPCI personal VPA risk blocks)
+    // Strict NPCI Risk-Free Static P2P UPI URI (No pre-filled '&am=' parameter so UPI apps never block with UPI Risk Policy)
     function buildStaticSafeUpiUri() {
       const activeObj = appState.upiAccounts.find(a => a.vpa === appState.activeUpiId) || appState.upiAccounts[0];
       const pa = encodeURIComponent(activeObj.vpa);
@@ -1897,12 +1960,15 @@
     }
 
     function isInvalidOrFakeUtr(utr) {
-      if (!/^\d{12}$/.test(utr)) return 'Invalid UTR: Must be a real 12-digit NPCI numeric reference.';
-      if (/^(\d)\1{11}$/.test(utr)) return 'Fraud Blocked: Repeated dummy UTR digits rejected.';
-      if ('01234567890123456789'.includes(utr) || '98765432109876543210'.includes(utr)) {
+      const clean = String(utr || '').replace(/\D/g, '');
+      if (!/^\d{12}$/.test(clean)) return 'Invalid UTR: Must be a real 12-digit NPCI numeric reference.';
+      if (/^(\d)\1{11}$/.test(clean)) return 'Fraud Blocked: Repeated dummy UTR digits rejected.';
+      if ('01234567890123456789'.includes(clean) || '98765432109876543210'.includes(clean)) {
         return 'Fraud Blocked: Sequential dummy UTR rejected.';
       }
-      if (appState.usedUtrs.includes(utr)) return 'Fraud Blocked: This 12-digit UTR was already submitted.';
+      if (getPermanentUsedUtrs().includes(clean)) {
+        return `DUPLICATE UTR BLOCKED: UTR ${clean} has already been used to add money to the wallet and cannot be reused!`;
+      }
       return null;
     }
 
@@ -1919,10 +1985,10 @@
           const img = new Image();
           img.onload = () => {
             const canvas = document.createElement('canvas');
-            const maxW = 420;
+            const maxW = 540;
             const scale = Math.min(1, maxW / img.width);
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             resolve(canvas.toDataURL('image/jpeg', 0.72));
@@ -1933,15 +1999,175 @@
       });
     }
 
+    // 2x Upscaled Grayscale + Brightness Normalization + High-Contrast Thresholding Canvas Preprocessor
+    function buildPreprocessedOcrCanvases(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read screenshot file.'));
+        reader.onload = e => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file uploaded.'));
+          img.onload = () => {
+            const scale = img.width < 900 ? 2 : 1.5;
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+
+            // Pass 1 Canvas: Full Upscaled High-Contrast Receipt
+            const fullCanvas = document.createElement('canvas');
+            fullCanvas.width = w;
+            fullCanvas.height = h;
+            const fCtx = fullCanvas.getContext('2d');
+            fCtx.drawImage(img, 0, 0, w, h);
+
+            const imgData = fCtx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            let lumSum = 0;
+            const lums = new Uint8Array(w * h);
+            for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+              const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+              lums[p] = lum;
+              lumSum += lum;
+            }
+            const avgLum = lumSum / lums.length;
+            const isDarkMode = avgLum < 115;
+
+            // Normalize dark-mode GPay/PhonePe screenshots to crisp dark-text-on-white + contrast boost
+            for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+              let v = isDarkMode ? (255 - lums[p]) : lums[p];
+              // Stretch contrast around midpoint
+              v = ((v - 128) * 1.48) + 128;
+              v = v < 0 ? 0 : (v > 255 ? 255 : v);
+              // Soft adaptive threshold to sharpen small grey UTR digits
+              const finalVal = v < 142 ? Math.max(0, v * 0.55) : Math.min(255, v * 1.15);
+              d[i] = d[i + 1] = d[i + 2] = finalVal;
+              d[i + 3] = 255;
+            }
+            fCtx.putImageData(imgData, 0, 0);
+
+            // Pass 2 Canvas: Cropped Central Receipt Card Region (where UTR & Payee details sit)
+            const cropCanvas = document.createElement('canvas');
+            const cx = Math.round(w * 0.04);
+            const cy = Math.round(h * 0.14);
+            const cw = Math.round(w * 0.92);
+            const ch = Math.round(h * 0.72);
+            cropCanvas.width = cw;
+            cropCanvas.height = ch;
+            const cCtx = cropCanvas.getContext('2d');
+            cCtx.drawImage(fullCanvas, cx, cy, cw, ch, 0, 0, cw, ch);
+
+            resolve({ fullCanvas, cropCanvas });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Normalize numeric OCR tokens (O->0, I/l->1, S->5, B->8 only inside numeric strings)
+    function sanitizeNumericToken(str) {
+      return String(str || '')
+        .replace(/[OoQq]/g, '0')
+        .replace(/[Il|!]/g, '1')
+        .replace(/[Ss]/g, '5')
+        .replace(/[B]/g, '8')
+        .replace(/\D/g, '');
+    }
+
+    function extractUtrFromMultiPassText(combinedText) {
+      // 1. Look right after standard UPI labels (handles spaces/hyphens inside 12-digit UTR)
+      const labelPatterns = [
+        /(?:UPI\s*transaction\s*ID|UPI\s*Ref(?:\s*No\.?)?|UTR(?:\s*No\.?)?|Ref(?:\s*No\.?)?|Reference\s*(?:ID|No\.?)?|Transaction\s*ID|Txn\s*ID|IMPS\s*Ref)[^\dA-Za-z]{0,16}([0-9OoIlSsB\s\-]{12,18})/gi
+      ];
+      for (const regex of labelPatterns) {
+        let m;
+        while ((m = regex.exec(combinedText)) !== null) {
+          const digits = sanitizeNumericToken(m[1]);
+          if (digits.length >= 12) {
+            const candidate = digits.slice(0, 12);
+            if (/^\d{12}$/.test(candidate)) return candidate;
+          }
+        }
+      }
+
+      // 2. Fallback: find any 12-digit numeric sequence (including space-grouped 4-4-4 or 6-6 UTRs)
+      const groupedMatch = combinedText.match(/\b(\d{4}[\s\-]?\d{4}[\s\-]?\d{4})\b/);
+      if (groupedMatch) {
+        const clean = groupedMatch[1].replace(/\D/g, '');
+        if (/^\d{12}$/.test(clean)) return clean;
+      }
+
+      const standaloneMatches = combinedText.match(/\b\d{12}\b/g) || [];
+      for (const cand of standaloneMatches) {
+        if (!/^(\d)\1{11}$/.test(cand)) return cand;
+      }
+      return null;
+    }
+
+    function verifyBeneficiaryInText(rawText) {
+      const upper = rawText.toUpperCase().replace(/[^A-Z0-9@.\s]/g, ' ');
+      const compact = upper.replace(/\s+/g, '');
+
+      // Official UPI IDs & handles
+      const vpaSignals = [
+        'SUBHASHRAJPUROHIT406@OKAXIS',
+        'SUBHASHRAJPUROHIT406@OKSBI',
+        '8233615852@SBI',
+        'SUBHASHRAJPUROHIT406',
+        '8233615852',
+        '@OKAXIS',
+        '@OKSBI',
+        '7290'
+      ];
+      for (const sig of vpaSignals) {
+        if (compact.includes(sig)) return { matched: true, label: sig };
+      }
+
+      // Full Banking Name & partial OCR reads across GPay/PhonePe/Paytm/BHIM/SBI
+      const namePatterns = [
+        /SUBHASH\s*CHANDRA\s*RAJPUROHIT/,
+        /SUBHASH\s*C\.?\s*RAJPUROHIT/,
+        /SUBHASH\s*CHANDRA/,
+        /SUBHASH\s*RAJPUROHIT/,
+        /CHANDRA\s*RAJPUROHIT/,
+        /SUBHASH.*RAJPUR/,
+        /RAJPUROHIT/
+      ];
+      for (const pat of namePatterns) {
+        if (pat.test(upper)) {
+          return { matched: true, label: 'SUBHASH CHANDRA RAJPUROHIT' };
+        }
+      }
+
+      return { matched: false, label: '' };
+    }
+
+    function verifyAmountInText(rawText, expectedAmt) {
+      // Normalize commas in numbers (e.g., 1,000 -> 1000, 2,500.00 -> 2500.00)
+      const normalized = rawText.replace(/(\d),(\d{3})/g, '$1$2');
+      const amtStr = String(expectedAmt);
+
+      // Direct currency-prefixed or decimal match (₹500, Rs. 500, INR 500, 500.00)
+      const currencyRegex = new RegExp(`(?:₹|Rs\\.?|INR|Paid|Sent|Amount|Debited|Total)\\s*[:\\-]?\\s*${amtStr}(?:\\.00)?\\b`, 'i');
+      if (currencyRegex.test(normalized)) return true;
+
+      // Standalone exact integer token match (when OCR misses the ₹ glyph in GPay/PhonePe hero header)
+      const standaloneRegex = new RegExp(`(?:^|\\s)${amtStr}(?:\\.00)?(?:\\s|$)`);
+      return standaloneRegex.test(normalized);
+    }
+
     async function processUpiScreenshotOcr(event) {
       const file = event.target.files?.[0];
       if (!file) return;
 
       const expectedAmt = parseInt(document.getElementById('walletTopupInput').value, 10) || 0;
       const statusBox = document.getElementById('ocrVerificationStatus');
+      const confirmCard = document.getElementById('utrConfirmCard');
+      confirmCard.classList.add('hidden');
+      pendingDraftProof = null;
+
       statusBox.classList.remove('hidden');
       statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-indigo-50 border border-indigo-200 text-indigo-950';
-      statusBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Forensic Step 1/3: Computing SHA-256 cryptographic receipt hash...';
+      statusBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Pass 1/3: Computing SHA-256 fingerprint & 2x high-contrast canvas preprocessing...';
 
       try {
         if (expectedAmt < 10) {
@@ -1949,7 +2175,7 @@
         }
 
         const imgHash = await computeImageSha256(file);
-        if (appState.usedImageHashes.includes(imgHash)) {
+        if ((appState.usedImageHashes || []).includes(imgHash)) {
           throw new Error('FRAUD BLOCKED: This exact payment screenshot has already been submitted!');
         }
 
@@ -1957,109 +2183,167 @@
           throw new Error('OCR scanner is still initializing. Please wait 3 seconds and select the screenshot again.');
         }
 
-        statusBox.innerHTML = '<i class="fa-solid fa-microscope mr-1.5"></i> Forensic Step 2/3: Scanning receipt via Tesseract OCR for 12-digit UTR, status, payee & amount...';
-        const result = await Tesseract.recognize(file, 'eng');
-        const rawText = (result?.data?.text || '').replace(/\s+/g, ' ');
-        const ocrConfidence = Math.round(result?.data?.confidence || 0);
+        const { fullCanvas, cropCanvas } = await buildPreprocessedOcrCanvases(file);
 
-        // Extract 12-digit UTR
-        const utrRegex = /(?:UTR|UPI\s*Ref(?:\s*No\.?)?|Ref(?:\s*No\.?)?|Transaction\s*ID|Txn\s*ID)[^\d]{0,14}(\d{12})/i;
-        const utrMatch = rawText.match(utrRegex) || rawText.match(/\b(\d{12})\b/);
-        const extractedUtr = utrMatch ? utrMatch[1] : null;
+        statusBox.innerHTML = '<i class="fa-solid fa-microscope mr-1.5"></i> Pass 2/3: Running Dual-Pass Tesseract OCR (Full Receipt + Central UTR Card)...';
+        const [pass1, pass2] = await Promise.all([
+          Tesseract.recognize(fullCanvas, 'eng'),
+          Tesseract.recognize(cropCanvas, 'eng')
+        ]);
 
-        if (!extractedUtr) {
-          throw new Error('Rejected: No 12-digit UPI UTR / Reference number found in uploaded image.');
-        }
+        const text1 = (pass1?.data?.text || '').replace(/\s+/g, ' ');
+        const text2 = (pass2?.data?.text || '').replace(/\s+/g, ' ');
+        const combinedText = `${text1} \n ${text2}`;
+        const ocrConfidence = Math.max(
+          Math.round(pass1?.data?.confidence || 0),
+          Math.round(pass2?.data?.confidence || 0)
+        );
 
-        const utrErr = isInvalidOrFakeUtr(extractedUtr);
-        if (utrErr) {
-          throw new Error(utrErr);
-        }
+        statusBox.innerHTML = '<i class="fa-solid fa-shield-halved mr-1.5"></i> Pass 3/3: Auditing Beneficiary Name, Payment Status, Exact Amount & Single-Use UTR...';
 
-        // Verify payment completion status
-        const hasSuccessStatus = /(paid|completed|successful|success|sent\s+to|debited)/i.test(rawText);
+        // 1. Verify payment completion status
+        const hasSuccessStatus = /(paid|completed|successful|success|sent\s+to|debited|payment\s+to|money\s+sent)/i.test(combinedText);
         if (!hasSuccessStatus) {
-          throw new Error('Rejected: Receipt does not show a Completed/Paid UPI status.');
+          throw new Error('Rejected: Receipt does not show a Paid / Completed UPI transaction status.');
         }
 
-        // Verify beneficiary matches Subhash Rajpurohit / official UPI IDs
-        const hasValidPayee = /(subhash|rajpurohit|8233615852|okaxis|oksbi|@sbi|7290)/i.test(rawText);
-        if (!hasValidPayee) {
-          throw new Error('Rejected: Payee mismatch. Receipt must show payment to Subhash Rajpurohit (subhashrajpurohit406@oksbi / 8233615852@sbi / okaxis).');
+        // 2. Verify beneficiary (SUBHASH CHANDRA RAJPUROHIT or official UPI IDs)
+        const beneficiaryCheck = verifyBeneficiaryInText(combinedText);
+        if (!beneficiaryCheck.matched) {
+          throw new Error('Rejected: Beneficiary mismatch. Receipt must show payment to SUBHASH CHANDRA RAJPUROHIT (subhashrajpurohit406@okaxis / @oksbi / @sbi).');
         }
 
-        // Verify exact requested amount
-        const amtPattern = new RegExp(`(?:₹|Rs\\.?|INR)?\\s*${expectedAmt}(?:\\.00)?\\b`, 'i');
-        if (!amtPattern.test(rawText)) {
+        // 3. Verify exact requested amount
+        if (!verifyAmountInText(combinedText, expectedAmt)) {
           throw new Error(`Rejected: Amount mismatch. Receipt must show exact ₹${expectedAmt} paid.`);
         }
 
+        // 4. Extract 12-digit UTR (if OCR missed 1 digit, allow user to confirm/edit the 12 digits alongside their valid screenshot)
+        const extractedUtr = extractUtrFromMultiPassText(combinedText) || '';
+        if (extractedUtr) {
+          const dupErr = isInvalidOrFakeUtr(extractedUtr);
+          if (dupErr) throw new Error(dupErr);
+        }
+
         const thumbDataUrl = await fileToCompressedDataUrl(file);
-        appState.usedImageHashes.push(imgHash);
-        appState.usedUtrs.push(extractedUtr);
-
-        // Check if Admin configured live Gateway Auto-Settle key; otherwise place in Zero-Trust Escrow Queue!
-        const hasLiveWebhook = Boolean((appState.admin.gatewayAutoSettleKey || '').trim());
-
-        const escrowEntry = {
-          id: 'ESC-' + Math.floor(1000 + Math.random() * 9000),
-          userName: appState.user.name,
-          userEmail: appState.user.email,
-          utr: extractedUtr,
+        pendingDraftProof = {
           amount: expectedAmt,
           vpa: appState.activeUpiId,
+          matchedBeneficiary: beneficiaryCheck.label,
           hash: imgHash,
           ocrConfidence,
-          ocrSnippet: rawText.slice(0, 180),
+          ocrSnippet: combinedText.slice(0, 220),
           screenshot: thumbDataUrl,
-          status: hasLiveWebhook ? 'APPROVED' : 'PENDING',
-          date: 'Just now'
+          extractedUtr
         };
 
-        appState.escrowQueue.unshift(escrowEntry);
+        // Populate UTR confirmation card so user can verify/fix 1 digit if needed before locking
+        document.getElementById('utrPreviewThumb').src = thumbDataUrl;
+        document.getElementById('utrMatchBadge').textContent = `✓ ${beneficiaryCheck.label}`;
+        document.getElementById('confirmedUtrInput').value = extractedUtr;
+        confirmCard.classList.remove('hidden');
 
-        if (hasLiveWebhook) {
-          appState.walletBalance += expectedAmt;
-          appState.walletLedger.unshift({
-            id: 'TXN-' + Math.floor(100 + Math.random() * 900),
-            type: 'CREDIT',
-            amount: expectedAmt,
-            utr: extractedUtr,
-            status: 'VERIFIED',
-            note: `Bank Webhook + OCR Auto-Settled (₹${expectedAmt})`,
-            date: 'Just now'
-          });
-          saveState();
-          renderWallet();
-          statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-emerald-100 border border-emerald-400 text-emerald-950';
-          statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-700 mr-1"></i> BANK SETTLED & CREDITED: ₹${expectedAmt} added to spendable wallet! (UTR: ${extractedUtr})`;
-          showToast(`₹${expectedAmt} verified & credited!`, 'success');
-        } else {
-          appState.pendingWalletBalance = (appState.pendingWalletBalance || 0) + expectedAmt;
-          appState.walletLedger.unshift({
-            id: escrowEntry.id,
-            type: 'ESCROW',
-            amount: expectedAmt,
-            utr: extractedUtr,
-            status: 'PENDING ESCROW',
-            note: `OCR Passed (${ocrConfidence}% conf) • Locked in Admin Escrow Verification`,
-            date: 'Just now'
-          });
-          saveState();
-          renderWallet();
-          statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-amber-50 border border-amber-400 text-amber-950 space-y-1';
-          statusBox.innerHTML = `
-            <div><i class="fa-solid fa-hourglass-half text-amber-600 mr-1"></i> OCR FORENSIC AUDIT PASSED — LOCKED IN ESCROW (₹${expectedAmt})</div>
-            <div class="text-[11px] font-normal text-amber-900">UTR <strong>${extractedUtr}</strong> & SHA-256 receipt hash logged. Funds remain <strong>₹0 spendable</strong> until verified in Admin Escrow Queue (<code>srpadmin123</code>).</div>
-          `;
-          showToast(`Receipt passed OCR! ₹${expectedAmt} queued in Escrow for Admin approval.`, 'info');
-        }
+        statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-indigo-50 border border-indigo-300 text-indigo-950';
+        statusBox.innerHTML = extractedUtr
+          ? `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Receipt Verified (${ocrConfidence}% OCR)! Detected UTR <strong>${extractedUtr}</strong> for <strong>₹${expectedAmt}</strong>. Click <strong>"Confirm & Lock UTR"</strong> above to submit to Admin Escrow.`
+          : `<i class="fa-solid fa-pen-to-square text-amber-600 mr-1"></i> Receipt Verified for <strong>₹${expectedAmt}</strong> to <strong>${beneficiaryCheck.label}</strong>! Please enter/confirm the 12-digit UTR from your receipt above and click <strong>"Confirm & Lock UTR"</strong>.`;
+
+        showToast('Receipt verified! Confirm 12-digit UTR to lock into Escrow.', 'success');
       } catch (err) {
         statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-rose-100 border border-rose-300 text-rose-900';
         statusBox.innerHTML = `<i class="fa-solid fa-shield-xmark text-rose-600 mr-1"></i> ${err.message || 'Receipt verification rejected.'}`;
         showToast(err.message || 'Verification rejected', 'error');
       } finally {
         event.target.value = '';
+      }
+    }
+
+    function finalizeScreenshotEscrowSubmission() {
+      const statusBox = document.getElementById('ocrVerificationStatus');
+      const confirmCard = document.getElementById('utrConfirmCard');
+      if (!pendingDraftProof) {
+        showToast('Please upload a valid UPI payment screenshot first.', 'error');
+        return;
+      }
+
+      const finalUtr = sanitizeNumericToken(document.getElementById('confirmedUtrInput').value);
+      const utrErr = isInvalidOrFakeUtr(finalUtr);
+      if (utrErr) {
+        statusBox.classList.remove('hidden');
+        statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-rose-100 border border-rose-300 text-rose-900';
+        statusBox.innerHTML = `<i class="fa-solid fa-ban text-rose-600 mr-1"></i> ${utrErr}`;
+        showToast(utrErr, 'error');
+        return;
+      }
+
+      // Permanently lock both image SHA-256 hash & 12-digit UTR so it can NEVER be used again
+      if (!appState.usedImageHashes) appState.usedImageHashes = [];
+      appState.usedImageHashes.push(pendingDraftProof.hash);
+      lockUtrPermanently(finalUtr);
+
+      const hasLiveWebhook = Boolean((appState.admin.gatewayAutoSettleKey || '').trim());
+      const nowStr = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+      const escrowEntry = {
+        id: 'ESC-' + Math.floor(1000 + Math.random() * 9000),
+        userName: appState.user.name,
+        userEmail: appState.user.email,
+        utr: finalUtr,
+        amount: pendingDraftProof.amount,
+        vpa: pendingDraftProof.vpa,
+        matchedBeneficiary: pendingDraftProof.matchedBeneficiary,
+        hash: pendingDraftProof.hash,
+        ocrConfidence: pendingDraftProof.ocrConfidence,
+        ocrSnippet: pendingDraftProof.ocrSnippet,
+        screenshot: pendingDraftProof.screenshot,
+        status: hasLiveWebhook ? 'APPROVED' : 'PENDING',
+        date: nowStr
+      };
+
+      if (!appState.escrowQueue) appState.escrowQueue = [];
+      if (!appState.paymentAuditLogs) appState.paymentAuditLogs = [];
+      appState.escrowQueue.unshift(escrowEntry);
+      appState.paymentAuditLogs.unshift(escrowEntry);
+
+      if (hasLiveWebhook) {
+        appState.walletBalance += escrowEntry.amount;
+        appState.walletLedger.unshift({
+          id: 'TXN-' + Math.floor(100 + Math.random() * 900),
+          type: 'CREDIT',
+          amount: escrowEntry.amount,
+          utr: finalUtr,
+          status: 'VERIFIED',
+          note: `Bank Webhook + OCR Auto-Settled (₹${escrowEntry.amount})`,
+          date: nowStr
+        });
+        pendingDraftProof = null;
+        confirmCard.classList.add('hidden');
+        saveState();
+        renderWallet();
+        statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-emerald-100 border border-emerald-400 text-emerald-950';
+        statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-700 mr-1"></i> BANK SETTLED & CREDITED: ₹${escrowEntry.amount} added to spendable wallet! (UTR ${finalUtr} permanently locked)`;
+        showToast(`₹${escrowEntry.amount} verified & credited!`, 'success');
+      } else {
+        appState.pendingWalletBalance = (appState.pendingWalletBalance || 0) + escrowEntry.amount;
+        appState.walletLedger.unshift({
+          id: escrowEntry.id,
+          type: 'ESCROW',
+          amount: escrowEntry.amount,
+          utr: finalUtr,
+          status: 'PENDING ESCROW',
+          note: `OCR Passed (${escrowEntry.ocrConfidence}% conf) • Awaiting Admin Screenshot Confirmation`,
+          date: nowStr
+        });
+        pendingDraftProof = null;
+        confirmCard.classList.add('hidden');
+        saveState();
+        renderWallet();
+        statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-amber-50 border border-amber-400 text-amber-950 space-y-1';
+        statusBox.innerHTML = `
+          <div><i class="fa-solid fa-hourglass-half text-amber-600 mr-1"></i> SUBMITTED TO ADMIN ESCROW (₹${escrowEntry.amount}) • UTR ${finalUtr} PERMANENTLY LOCKED</div>
+          <div class="text-[11px] font-normal text-amber-900">Your screenshot thumbnail & UTR <strong>${finalUtr}</strong> are now visible in the Admin Panel (<code>srpadmin123</code>). Once Admin clicks <strong>"Confirm & Credit ₹${escrowEntry.amount}"</strong>, your spendable wallet updates immediately.</div>
+        `;
+        showToast(`₹${escrowEntry.amount} queued in Admin Escrow! UTR ${finalUtr} locked.`, 'info');
       }
     }
 
@@ -2579,9 +2863,16 @@
     }
 
     function approveEscrowPayment(escrowId) {
-      const item = appState.escrowQueue.find(e => e.id === escrowId);
+      const queue = appState.paymentAuditLogs || appState.escrowQueue || [];
+      const item = queue.find(e => e.id === escrowId) || (appState.escrowQueue || []).find(e => e.id === escrowId);
       if (!item || item.status !== 'PENDING') return;
       item.status = 'APPROVED';
+      const mirror1 = (appState.escrowQueue || []).find(e => e.id === escrowId);
+      const mirror2 = (appState.paymentAuditLogs || []).find(e => e.id === escrowId);
+      if (mirror1) mirror1.status = 'APPROVED';
+      if (mirror2) mirror2.status = 'APPROVED';
+
+      lockUtrPermanently(item.utr);
       appState.pendingWalletBalance = Math.max(0, (appState.pendingWalletBalance || 0) - item.amount);
       appState.walletBalance += item.amount;
 
@@ -2590,7 +2881,7 @@
       if (tx) {
         tx.type = 'CREDIT';
         tx.status = 'VERIFIED';
-        tx.note = `Admin Approved Payment (₹${item.amount} Credited)`;
+        tx.note = `Admin Confirmed Screenshot (₹${item.amount} Credited)`;
       } else {
         appState.walletLedger.unshift({
           id: 'TXN-' + Math.floor(100 + Math.random() * 900),
@@ -2598,22 +2889,29 @@
           amount: item.amount,
           utr: item.utr,
           status: 'VERIFIED',
-          note: `Admin Approved Payment (₹${item.amount} Credited)`,
+          note: `Admin Confirmed Screenshot (₹${item.amount} Credited)`,
           date: 'Just now'
         });
       }
 
-      appState.admin.auditLogs.unshift(`Approved Escrow ${item.id}: +₹${item.amount} (UTR ${item.utr})`);
+      appState.admin.auditLogs.unshift(`Confirmed Payment ${item.id}: +₹${item.amount} (UTR ${item.utr} permanently locked)`);
       saveState();
       if (activeTab === 'wallet') renderWallet();
       openAdminFeature(0);
-      showToast(`Approved! ₹${item.amount} credited to User Spendable Wallet.`, 'success');
+      showToast(`Confirmed! ₹${item.amount} credited to User Spendable Wallet.`, 'success');
     }
 
     function rejectEscrowPayment(escrowId) {
-      const item = appState.escrowQueue.find(e => e.id === escrowId);
+      const queue = appState.paymentAuditLogs || appState.escrowQueue || [];
+      const item = queue.find(e => e.id === escrowId) || (appState.escrowQueue || []).find(e => e.id === escrowId);
       if (!item || item.status !== 'PENDING') return;
       item.status = 'REJECTED';
+      const mirror1 = (appState.escrowQueue || []).find(e => e.id === escrowId);
+      const mirror2 = (appState.paymentAuditLogs || []).find(e => e.id === escrowId);
+      if (mirror1) mirror1.status = 'REJECTED';
+      if (mirror2) mirror2.status = 'REJECTED';
+
+      lockUtrPermanently(item.utr);
       appState.pendingWalletBalance = Math.max(0, (appState.pendingWalletBalance || 0) - item.amount);
 
       const tx = appState.walletLedger.find(t => t.id === item.id);
@@ -2628,6 +2926,48 @@
       if (activeTab === 'wallet') renderWallet();
       openAdminFeature(0);
       showToast(`Rejected Escrow ${item.id}. ₹0 credited.`, 'error');
+    }
+
+    function renderAdminPinnedEscrowBanner() {
+      const banner = document.getElementById('adminPinnedEscrowBanner');
+      if (!banner) return;
+      const list = (appState.paymentAuditLogs && appState.paymentAuditLogs.length) ? appState.paymentAuditLogs : (appState.escrowQueue || []);
+      const pending = list.filter(e => e.status === 'PENDING');
+      if (!pending.length) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
+            <span>Action Required: ${pending.length} Pending UPI Payment Screenshot(s) Awaiting Confirmation</span>
+          </div>
+          <button onclick="openAdminFeature(0)" class="text-[11px] font-extrabold text-indigo-700 underline">View All</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${pending.slice(0, 4).map(e => `
+            <div class="bg-white rounded-xl p-2.5 border border-amber-300 flex items-center justify-between gap-2.5 shadow-sm">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <button type="button" onclick="openScreenshotZoom('${e.screenshot}', '₹${e.amount} Payment Proof • ${e.userName}', 'UTR: ${e.utr} • ${e.matchedBeneficiary || e.vpa}')" class="relative group shrink-0" title="Tap thumbnail to zoom full screenshot">
+                  <img src="${e.screenshot}" alt="Receipt" class="w-14 h-16 rounded-lg object-cover border border-slate-300" />
+                  <span class="absolute bottom-0.5 right-0.5 bg-obsidian/85 text-amber-300 text-[9px] px-1 rounded"><i class="fa-solid fa-magnifying-glass-plus"></i></span>
+                </button>
+                <div class="min-w-0 text-xs">
+                  <div class="font-extrabold text-obsidian">₹${e.amount} • <span class="font-mono text-indigo-700">${e.utr}</span></div>
+                  <div class="text-[10px] text-emerald-700 font-bold truncate">✓ ${e.matchedBeneficiary || 'SUBHASH CHANDRA RAJPUROHIT'}</div>
+                  <div class="text-[10px] text-slate-500 truncate">${e.userName} • ${e.date}</div>
+                </div>
+              </div>
+              <div class="flex flex-col gap-1 shrink-0">
+                <button onclick="approveEscrowPayment('${e.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">✓ Confirm ₹${e.amount}</button>
+                <button onclick="rejectEscrowPayment('${e.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-bold">✕ Reject</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
     }
 
     function renderAdminFeaturesList(query = '') {
@@ -2661,30 +3001,38 @@
 
       let inner = '';
       if (idx === 0) {
-        const queue = appState.escrowQueue || [];
+        const queue = (appState.paymentAuditLogs && appState.paymentAuditLogs.length) ? appState.paymentAuditLogs : (appState.escrowQueue || []);
         inner = `
           <div class="space-y-3 text-xs">
-            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">
-              Zero-Trust Verification Rule: Funds stay <strong>₹0 spendable</strong> until you inspect the uploaded UPI screenshot & UTR below and click <strong>Approve & Credit</strong>.
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold flex items-center justify-between gap-2">
+              <span>Zero-Trust Verification Rule: Tap any little screenshot photo below to zoom &amp; inspect full receipt before clicking <strong>Confirm &amp; Credit</strong>.</span>
+              <span class="px-2 py-0.5 rounded bg-obsidian text-amber-300 text-[10px] font-mono shrink-0">${getPermanentUsedUtrs().length} Locked UTRs</span>
             </div>
             ${queue.length === 0
               ? `<div class="text-center py-8 text-slate-400 border border-dashed border-slate-200 rounded-2xl">No payment receipt screenshots submitted yet.</div>`
-              : `<div class="space-y-3 max-h-[440px] overflow-y-auto">
+              : `<div class="space-y-3 max-h-[460px] overflow-y-auto">
                   ${queue.map(e => `
                     <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between">
                       <div class="flex gap-3">
-                        <img src="${e.screenshot}" alt="Receipt" class="w-20 h-24 rounded-xl object-cover border border-slate-300 bg-white shrink-0" />
+                        <button type="button" onclick="openScreenshotZoom('${e.screenshot}', '₹${e.amount} Payment Screenshot • ${e.userName}', 'UTR: ${e.utr} • Payee: ${e.matchedBeneficiary || e.vpa}')" class="relative group shrink-0 text-left" title="Click to zoom full screenshot">
+                          <img src="${e.screenshot}" alt="Receipt" class="w-20 h-24 rounded-xl object-cover border-2 border-indigo-300 group-hover:border-indigo-600 bg-white shadow-sm transition" />
+                          <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-obsidian/90 text-amber-300 text-[9px] font-bold"><i class="fa-solid fa-expand mr-0.5"></i>Zoom</span>
+                        </button>
                         <div class="space-y-1">
-                          <div class="font-extrabold text-sm text-obsidian">₹${e.amount} • UTR: <span class="font-mono text-indigo-700">${e.utr}</span></div>
-                          <div class="text-[11px] text-slate-600">Payee: <strong>${e.vpa}</strong> • OCR Conf: <strong>${e.ocrConfidence}%</strong></div>
-                          <div class="text-[10px] font-mono text-slate-400">SHA-256: ${e.hash.slice(0, 18)}...</div>
-                          <div class="text-[10px] text-slate-500 line-clamp-2">OCR Text: "${e.ocrSnippet}"</div>
+                          <div class="flex items-center flex-wrap gap-1.5">
+                            <span class="font-extrabold text-sm text-obsidian">₹${e.amount}</span>
+                            <span class="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">UTR: ${e.utr}</span>
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">UNIQUE UTR</span>
+                          </div>
+                          <div class="text-[11px] text-slate-700">Beneficiary: <strong>${e.matchedBeneficiary || 'SUBHASH CHANDRA RAJPUROHIT'}</strong> (${e.vpa})</div>
+                          <div class="text-[10px] text-slate-500">User: <strong>${e.userName}</strong> • OCR Conf: <strong>${e.ocrConfidence}%</strong> • ${e.date}</div>
+                          <div class="text-[10px] text-slate-400 line-clamp-2">OCR Extract: "${e.ocrSnippet}"</div>
                         </div>
                       </div>
                       <div class="flex sm:flex-col justify-end gap-2 shrink-0">
                         ${e.status === 'PENDING'
-                          ? `<button onclick="approveEscrowPayment('${e.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">✓ Approve & Credit ₹${e.amount}</button>
-                             <button onclick="rejectEscrowPayment('${e.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">✕ Reject Fraud</button>`
+                          ? `<button onclick="approveEscrowPayment('${e.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm">✓ Confirm &amp; Credit ₹${e.amount}</button>
+                             <button onclick="rejectEscrowPayment('${e.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">✕ Reject / Mark Fake</button>`
                           : `<span class="px-3 py-1.5 rounded-xl font-extrabold text-center ${e.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${e.status}</span>`}
                       </div>
                     </div>
@@ -2878,7 +3226,7 @@
         matchedProducts = appState.products.filter(p => ['Speakers', 'Neckbands', 'Handsfree'].includes(p.category)).slice(0, 2);
         reply = `Check out our bestselling <strong>Speakers, Neckbands & Handsfree</strong> gear:`;
       } else if (q.includes('wallet') || q.includes('qr') || q.includes('escrow') || q.includes('upi')) {
-        reply = `<strong>Zero-Trust Wallet & Escrow Guide:</strong><br>• Every account starts at <b>₹0.00</b>.<br>• Pay via official QR (<code>subhashrajpurohit406@oksbi</code> or <code>8233615852@sbi</code>) and upload your receipt screenshot.<br>• Our OCR engine checks SHA-256 duplicate hashes & UTR, placing funds into Escrow until Admin approves them.`;
+        reply = `<strong>Zero-Trust Wallet & Escrow Guide:</strong><br>• Every account starts at <b>₹0.00</b>.<br>• Pay via official QR (<code>subhashrajpurohit406@okaxis</code>, <code>subhashrajpurohit406@oksbi</code> or <code>8233615852@sbi</code>) to <b>SUBHASH CHANDRA RAJPUROHIT</b> and upload your receipt screenshot.<br>• Our 2x High-Contrast Multi-Pass OCR engine verifies the receipt and permanently locks the 12-digit UTR so it can never be reused.`;
       } else if (q.includes('order') || q.includes('track')) {
         const latest = appState.orders[0];
         reply = latest
