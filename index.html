@@ -4400,24 +4400,47 @@ function renderGalleryPublisherForm(isAdminDirect) {
 }
 
 function saveSellerKycAndRequest() {
+  const legalName = document.getElementById('kycLegalN').value.trim();
+  const storeName = document.getElementById('selStoreN').value.trim();
+  const phone = document.getElementById('kycPhone').value.trim();
+  const email = document.getElementById('kycEmail').value.trim();
+  const pan = document.getElementById('kycPan').value.trim().toUpperCase();
+  const gstin = document.getElementById('selGstin').value.trim().toUpperCase();
+  const aadhaarLast4 = document.getElementById('kycAadh').value.trim();
+  const udyam = document.getElementById('kycUdyam').value.trim().toUpperCase();
+  const bankAccount = document.getElementById('kycBankAcc').value.trim();
+  const ifsc = document.getElementById('kycIfsc').value.trim().toUpperCase();
+  const bankUpi = document.getElementById('selBankUpi').value.trim();
+  const address = document.getElementById('kycAddr').value.trim();
+  const pincode = document.getElementById('kycPin').value.trim();
+  const kycState = document.getElementById('kycState').value.trim();
   const chosen = Array.from(document.querySelectorAll('.kycCatCb:checked')).map(el => el.value);
+
+  if (legalName.length < 3 || !storeName) return showToast('Enter valid Legal Name & Store Name.');
+  if (!/^[6-9]\d{9}$/.test(phone)) return showToast('Enter valid 10-digit Business Mobile number.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showToast('Enter valid Business Email.');
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return showToast('Enter valid 10-char PAN (e.g. ABCDE1234F).');
+  if (gstin.length < 10) return showToast('Enter valid GSTIN or Tax Enrolment ID.');
+  if (!/^\d{4}$/.test(aadhaarLast4)) return showToast('Enter valid 4-digit Aadhaar last 4 digits.');
+  if (udyam.length < 5) return showToast('Enter Udyam / Trade License number.');
+  if (bankAccount.length < 8 || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return showToast('Enter valid Bank Account No. & 11-char IFSC.');
+  if (!bankUpi.includes('@')) return showToast('Enter valid Payout UPI ID.');
+  if (address.length < 6 || !/^\d{6}$/.test(pincode) || !kycState) return showToast('Enter full Registered Address, 6-digit Pincode & State.');
   if (!chosen.length) return showToast('Select at least 1 product category!');
-  state.seller.storeName = document.getElementById('selStoreN').value.trim() || state.seller.storeName;
-  state.seller.gstin = document.getElementById('selGstin').value.trim() || state.seller.gstin;
-  state.seller.bankUpi = document.getElementById('selBankUpi').value.trim() || state.seller.bankUpi;
+
+  state.seller.storeName = storeName;
+  state.seller.gstin = gstin;
+  state.seller.bankUpi = bankUpi;
   state.seller.kyc = {
     verified: false,
     submitted: true,
-    legalName: document.getElementById('kycLegalN').value.trim(),
-    pan: document.getElementById('kycPan').value.trim().toUpperCase(),
-    aadhaarLast4: document.getElementById('kycAadh').value.trim(),
-    address: document.getElementById('kycAddr').value.trim(),
+    legalName, phone, email, pan, aadhaarLast4, udyam, bankAccount, ifsc, address, pincode, state: kycState,
     allowedCategories: state.seller.kyc.allowedCategories || [],
     pendingCategoryRequest: chosen
   };
   saveState();
   renderSubsection('seller', 17);
-  showToast('Seller Govt KYC & Category list sent to Admin for approval!');
+  showToast('All Govt KYC details & categories sent to Admin for approval!');
 }
 
 function renderSellerSub(panel, idx) {
@@ -4476,17 +4499,30 @@ function renderSellerSub(panel, idx) {
     body = `<div class="info-card">
       <div class="row-between" style="margin-bottom:8px;"><strong>🏛️ Seller Govt KYC &amp; Approved Categories</strong><span class="tag-pill ${kyc.verified?'':'tag-warn'}">${kyc.verified?'Verified Seller':'Pending Admin KYC'}</span></div>
       ${hiddenCount ? `<div class="info-card" style="background:rgba(244,63,94,0.12);border-color:rgba(244,63,94,0.4);margin-bottom:8px;"><strong>⚠️ ${hiddenCount} product(s) hidden due to unapproved category!</strong><div class="muted">Select new categories below and click "Request Admin Category Update".</div></div>` : ''}
-      <label class="muted">Legal Full Name (as per PAN/Aadhaar)</label><input id="kycLegalN" value="${kyc.legalName || ''}" />
-      <label class="muted" style="display:block;margin-top:6px;">Store Name</label><input id="selStoreN" value="${state.seller.storeName}" />
+      <label class="muted">Legal Full Name (as per PAN/Aadhaar) *</label><input id="kycLegalN" placeholder="Full Legal Name" value="${kyc.legalName || ''}" />
+      <label class="muted" style="display:block;margin-top:6px;">Store / Business Name *</label><input id="selStoreN" placeholder="Registered Store Name" value="${state.seller.storeName || ''}" />
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-        <div><label class="muted">PAN Number</label><input id="kycPan" value="${kyc.pan || ''}" /></div>
-        <div><label class="muted">GSTIN</label><input id="selGstin" value="${state.seller.gstin}" /></div>
+        <div><label class="muted">Business Mobile (10-digit) *</label><input id="kycPhone" maxlength="10" placeholder="10-digit mobile" value="${kyc.phone || ''}" /></div>
+        <div><label class="muted">Business Email *</label><input id="kycEmail" placeholder="seller@gmail.com" value="${kyc.email || state.activeAccountKey || ''}" /></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-        <div><label class="muted">Aadhaar Last 4 Digits</label><input id="kycAadh" maxlength="4" value="${kyc.aadhaarLast4 || ''}" /></div>
-        <div><label class="muted">Payout UPI</label><input id="selBankUpi" value="${state.seller.bankUpi}" /></div>
+        <div><label class="muted">PAN Number (10-char) *</label><input id="kycPan" maxlength="10" placeholder="ABCDE1234F" value="${kyc.pan || ''}" /></div>
+        <div><label class="muted">GSTIN / Enrolment ID *</label><input id="selGstin" maxlength="15" placeholder="15-char GSTIN or Enrol ID" value="${state.seller.gstin || ''}" /></div>
       </div>
-      <label class="muted" style="display:block;margin-top:6px;">Registered Govt Address</label><input id="kycAddr" value="${kyc.address || ''}" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <div><label class="muted">Aadhaar Last 4 Digits *</label><input id="kycAadh" maxlength="4" placeholder="4 digits" value="${kyc.aadhaarLast4 || ''}" /></div>
+        <div><label class="muted">Udyam / Trade License No. *</label><input id="kycUdyam" placeholder="UDYAM-XX-00-0000000" value="${kyc.udyam || ''}" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <div><label class="muted">Bank Account No. *</label><input id="kycBankAcc" placeholder="Account Number" value="${kyc.bankAccount || ''}" /></div>
+        <div><label class="muted">IFSC Code (11-char) *</label><input id="kycIfsc" maxlength="11" placeholder="SBIN0001234" value="${kyc.ifsc || ''}" /></div>
+      </div>
+      <label class="muted" style="display:block;margin-top:6px;">Payout UPI ID *</label><input id="selBankUpi" placeholder="name@bank" value="${state.seller.bankUpi || ''}" />
+      <label class="muted" style="display:block;margin-top:6px;">Registered Govt Business Address *</label><input id="kycAddr" placeholder="Shop/Building, Street, City" value="${kyc.address || ''}" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <div><label class="muted">Pincode (6-digit) *</label><input id="kycPin" maxlength="6" placeholder="302021" value="${kyc.pincode || ''}" /></div>
+        <div><label class="muted">State *</label><input id="kycState" placeholder="Rajasthan" value="${kyc.state || ''}" /></div>
+      </div>
       <label class="muted" style="display:block;margin-top:8px;">Select Product Categories You Will Sell (Multi-Select)</label>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
         ${allCats.map(c => `<label style="display:flex;align-items:center;gap:4px;font-size:12px;background:var(--surface-2);padding:4px 8px;border-radius:8px;"><input type="checkbox" class="kycCatCb" value="${c}" style="width:auto;" ${(kyc.allowedCategories||[]).includes(c)?'checked':''} />${c}</label>`).join('')}
@@ -4710,7 +4746,7 @@ function renderAdminSub(panel, idx) {
     body = `
       <div class="info-card">
         <div class="row-between"><strong>Store: ${state.seller.storeName}</strong><span class="tag-pill ${kyc.verified?'':'tag-warn'}">${kyc.verified?'KYC Verified':'Needs Review'}</span></div>
-        <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${state.seller.gstin}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b></p>
+        <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • Mobile: <b>${kyc.phone || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${state.seller.gstin || 'N/A'}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b> • Udyam: <b>${kyc.udyam || 'N/A'}</b> • Bank/IFSC: <b>${kyc.bankAccount || 'N/A'} / ${kyc.ifsc || 'N/A'}</b> • Pin: <b>${kyc.pincode || 'N/A'}</b></p>
         <p class="muted" style="margin-top:4px;">Address: ${kyc.address || 'N/A'}</p>
         <p class="muted" style="margin-top:4px;">Currently Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
         ${kyc.pendingCategoryRequest ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${kyc.pendingCategoryRequest.join(', ')}</b></p>` : ''}
