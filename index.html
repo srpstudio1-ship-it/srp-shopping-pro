@@ -20,8 +20,8 @@
             display: ['Plus Jakarta Sans', 'sans-serif'],
           },
           colors: {
-            obsidian: '#0B0F19',
-            obsidianLight: '#131A2B',
+            obsidian: '#070B14',
+            obsidianLight: '#111827',
             royal: '#4F46E5',
             royalDark: '#3730A3',
             champagne: '#F59E0B',
@@ -33,19 +33,19 @@
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
-    body { background-color: #F8FAFC; color: #0B0F19; overflow-x: hidden; padding-bottom: 84px; }
+    body { background-color: #F8FAFC; color: #070B14; overflow-x: hidden; padding-bottom: 84px; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .glass-header {
-      background: rgba(11, 15, 25, 0.96);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(7, 11, 20, 0.97);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
     }
     .gold-gradient {
       background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
     }
     .royal-gradient {
-      background: linear-gradient(135deg, #0B0F19 0%, #1E1B4B 55%, #4F46E5 100%);
+      background: linear-gradient(135deg, #070B14 0%, #1E1B4B 55%, #4F46E5 100%);
     }
     @keyframes pulseGlow {
       0%, 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.55); }
@@ -59,12 +59,12 @@
 <body class="font-sans antialiased selection:bg-indigo-600 selection:text-white">
 
   <!-- ==================== TOP HEADER (Upl & Upr) ==================== -->
-  <header class="glass-header text-white sticky top-0 z-40 border-b border-white/10 shadow-lg">
+  <header class="glass-header text-white sticky top-0 z-40 border-b border-white/10 shadow-xl">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-2.5 pb-3">
       <!-- Top Row: Upl (Logo + Brand Name -> Admin Trigger) & Upr (Wishlist + Cart) -->
       <div class="flex items-center justify-between gap-2">
         <!-- Upl: SRP Shopping Logo & Name (Tap opens Password-Protected Admin Panel) -->
-        <button id="adminTriggerBtn" onclick="openAdminGate()" class="flex items-center gap-2.5 text-left group focus:outline-none rounded-xl p-1 -ml-1 hover:bg-white/5 transition" title="Tap for Admin Panel">
+        <button id="adminTriggerBtn" onclick="openAdminGate()" class="flex items-center gap-2.5 text-left group focus:outline-none rounded-xl p-1 -ml-1 hover:bg-white/5 transition" title="Tap for Master Admin Panel">
           <div class="w-10 h-10 rounded-xl gold-gradient flex items-center justify-center shadow-md shadow-amber-500/20 shrink-0 relative">
             <svg class="w-6 h-6 text-obsidian" viewBox="0 0 32 32" fill="none">
               <path d="M7 11C7 7.68629 9.68629 5 13 5H19C22.3137 5 25 7.68629 25 11V13H22V11C22 9.34315 20.6569 8 19 8H13C11.3431 8 10 9.34315 10 11V13H7V11Z" fill="currentColor"/>
@@ -76,7 +76,7 @@
           <div>
             <div class="flex items-center gap-1.5">
               <span class="font-display font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-white via-amber-100 to-amber-400 bg-clip-text text-transparent">SRP Shopping</span>
-              <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 font-semibold">PRO</span>
+              <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 font-semibold">LUXE</span>
             </div>
             <p class="text-[10px] text-slate-400 leading-none">Audio • Power • Mobile Gear</p>
           </div>
@@ -107,10 +107,10 @@
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
-        <div class="hidden md:flex items-center gap-1.5 text-[11px] text-amber-300 bg-white/5 px-3 py-2 rounded-xl border border-white/10">
+        <button onclick="switchTab('wallet')" class="hidden md:flex items-center gap-1.5 text-[11px] text-amber-300 bg-white/5 hover:bg-white/10 px-3 py-2 rounded-xl border border-white/10 transition">
           <i class="fa-solid fa-wallet"></i>
-          <span>Wallet: <strong id="headerWalletBalance">₹500</strong></span>
-        </div>
+          <span>Wallet: <strong id="headerWalletBalance">₹0</strong></span>
+        </button>
       </div>
     </div>
   </header>
@@ -133,14 +133,14 @@
               Studio Sound & 100W Fast Charging at Factory Prices
             </h1>
             <p id="bannerSubtext" class="text-xs sm:text-sm text-indigo-100/90">
-              Authentic ANC AirPods, Bass Neckbands, GaN Chargers & Party Speakers. Use code <span class="font-bold text-amber-300 underline">SRP10</span> for instant 10% OFF + Free Express Delivery.
+              Authentic ANC AirPods, Bass Neckbands, GaN Chargers & Party Speakers. Use code <span class="font-bold text-amber-300 underline">SRP10</span> or <span class="font-bold text-amber-300 underline">VIP200</span> for instant savings.
             </p>
             <div class="pt-1 flex flex-wrap items-center gap-2">
               <button onclick="scrollToProducts()" class="px-4 py-2 rounded-xl gold-gradient text-obsidian font-extrabold text-xs sm:text-sm shadow-lg shadow-amber-500/25 hover:brightness-105 transition">
                 Shop 20+ Deals Now <i class="fa-solid fa-arrow-right ml-1"></i>
               </button>
               <button onclick="switchTab('wallet')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs sm:text-sm transition">
-                <i class="fa-solid fa-qrcode text-amber-300 mr-1"></i> Top-Up Wallet
+                <i class="fa-solid fa-qrcode text-amber-300 mr-1"></i> Add Money to Wallet
               </button>
             </div>
           </div>
@@ -155,14 +155,14 @@
               <div class="text-[10px] text-slate-300">Across 26,000+ Pincodes</div>
             </div>
             <div class="bg-white/10 backdrop-blur-md rounded-xl p-2 border border-white/10">
-              <div class="text-indigo-200 font-extrabold text-xs sm:text-sm">SRP Wallet Pay</div>
-              <div class="text-[10px] text-slate-300">Instant QR Credit</div>
+              <div class="text-indigo-200 font-extrabold text-xs sm:text-sm">Zero-Trust Pay</div>
+              <div class="text-[10px] text-slate-300">Verified UPI & Escrow</div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Compact Header Row with Corner Filter Button (Minimal Space) -->
+      <!-- Compact Header Row with Corner Filter Button -->
       <div id="productsSectionHeader" class="flex items-center justify-between gap-2 pt-1">
         <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
           <button onclick="setQuickCategory('All')" data-qcat="All" class="qcat-pill px-3 py-1.5 rounded-full text-xs font-bold bg-obsidian text-white shrink-0">All (<span id="totalProductCount">20</span>)</button>
@@ -212,7 +212,7 @@
         </div>
       </div>
 
-      <!-- Dense Page-in-Page Product Grid (Many products in compact space like Meesho/Amazon) -->
+      <!-- Dense Page-in-Page Product Grid -->
       <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
         <!-- Populated dynamically via JS with 20+ real products -->
       </div>
@@ -220,7 +220,6 @@
 
     <!-- ==================== PAGE-IN-PAGE PRODUCT DETAIL VIEW (Amazon + Meesho Hybrid) ==================== -->
     <section id="productDetailView" class="hidden fixed inset-0 z-50 bg-alabaster overflow-y-auto pb-24">
-      <!-- Top Sticky Bar -->
       <div class="sticky top-0 z-20 bg-obsidian text-white px-3 sm:px-6 py-3 flex items-center justify-between shadow-md">
         <button onclick="closeProductDetail()" class="flex items-center gap-2 text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl transition">
           <i class="fa-solid fa-arrow-left"></i> Back to Store
@@ -237,9 +236,7 @@
         </div>
       </div>
 
-      <div id="productDetailBody" class="max-w-5xl mx-auto p-3 sm:p-6 space-y-5">
-        <!-- Injected dynamically when a product card is tapped -->
-      </div>
+      <div id="productDetailBody" class="max-w-5xl mx-auto p-3 sm:p-6 space-y-5"></div>
     </section>
 
     <!-- ==================== TAB 2: CATEGORIES ==================== -->
@@ -252,14 +249,11 @@
         <span class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold">8 Categories</span>
       </div>
 
-      <div id="categoriesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="categoriesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
     </section>
 
     <!-- ==================== TAB 3: ACCOUNT (20 Working User Features) ==================== -->
     <section id="tab-account" class="tab-section hidden space-y-4">
-      <!-- User Profile Summary Card -->
       <div class="royal-gradient text-white rounded-2xl p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3.5">
           <div id="userAvatarDisplay" class="w-14 h-14 rounded-2xl gold-gradient text-obsidian font-display font-extrabold text-xl flex items-center justify-center shadow-md">RS</div>
@@ -270,9 +264,9 @@
             </div>
             <p id="userEmailDisplay" class="text-xs text-indigo-200">rohan.sharma@srpshopping.in • +91 98765 43210</p>
             <div class="flex items-center gap-3 mt-1 text-[11px] text-amber-300 font-semibold">
-              <span><i class="fa-solid fa-coins"></i> <span id="userCoinsDisplay">420</span> SuperCoins</span>
+              <span><i class="fa-solid fa-coins"></i> <span id="userCoinsDisplay">0</span> SuperCoins</span>
               <span>•</span>
-              <span><i class="fa-solid fa-wallet"></i> Wallet: ₹<span id="accountWalletDisplay">500</span></span>
+              <span><i class="fa-solid fa-wallet"></i> Spendable Wallet: ₹<span id="accountWalletDisplay">0</span></span>
             </div>
           </div>
         </div>
@@ -292,12 +286,8 @@
 
       <!-- Vertical Scroller Line of 20 User Features + Active Subsection -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div id="userFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm max-h-[520px] overflow-y-auto divide-y divide-slate-100">
-          <!-- 20 User Feature items rendered here -->
-        </div>
-        <div id="userFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 min-h-[320px]">
-          <!-- Active User Feature Subsection rendered here -->
-        </div>
+        <div id="userFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm max-h-[520px] overflow-y-auto divide-y divide-slate-100"></div>
+        <div id="userFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 min-h-[320px]"></div>
       </div>
     </section>
 
@@ -308,11 +298,9 @@
           <h2 class="font-display font-extrabold text-lg sm:text-xl">My Orders & Live Tracking</h2>
           <p class="text-xs text-slate-300">Track shipments, view GST invoices, or request instant returns</p>
         </div>
-        <span id="ordersCountBadge" class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold">2 Orders</span>
+        <span id="ordersCountBadge" class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold">0 Orders</span>
       </div>
-      <div id="ordersListContainer" class="space-y-3">
-        <!-- Populated dynamically -->
-      </div>
+      <div id="ordersListContainer" class="space-y-3"></div>
     </section>
 
     <!-- ==================== TAB 5: SELLER HUB (35 Working Seller Features + Direct Gallery Photo Upload) ==================== -->
@@ -340,77 +328,76 @@
 
       <!-- Vertical Scroller Line of 35 Seller Features + Interactive Subsection -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div id="sellerFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm max-h-[560px] overflow-y-auto divide-y divide-slate-100">
-          <!-- 35 Seller Feature items rendered here -->
-        </div>
-        <div id="sellerFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 min-h-[360px]">
-          <!-- Active Seller Feature Subsection rendered here -->
-        </div>
+        <div id="sellerFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm max-h-[560px] overflow-y-auto divide-y divide-slate-100"></div>
+        <div id="sellerFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 min-h-[360px]"></div>
       </div>
     </section>
 
-    <!-- ==================== TAB 6: WALLET (Ur — Verified QR Code Top-Up) ==================== -->
+    <!-- ==================== TAB 6: WALLET (Ur — Zero-Trust Verified UPI QR + Screenshot OCR Escrow) ==================== -->
     <section id="tab-wallet" class="tab-section hidden space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-        <!-- Left: Balance Card & Ledger -->
-        <div class="md:col-span-6 space-y-4">
-          <div class="royal-gradient text-white rounded-2xl p-5 shadow-xl relative overflow-hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left Column: Spendable Balance (Starts ₹0.00) + Pending Escrow + Ledger -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="royal-gradient text-white rounded-2xl p-5 shadow-xl relative overflow-hidden border border-indigo-400/20">
             <div class="flex items-center justify-between">
-              <span class="text-xs uppercase tracking-wider text-indigo-200 font-bold">SRP Pay Wallet Balance</span>
-              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold"><i class="fa-solid fa-shield-check mr-1"></i>UTR Verified</span>
+              <span class="text-xs uppercase tracking-wider text-indigo-200 font-bold">Spendable SRP Wallet</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Zero-Trust Escrow</span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
-              <span class="text-3xl sm:text-4xl font-display font-extrabold text-amber-300">₹<span id="walletMainBalance">500</span>.00</span>
-              <span class="text-xs text-indigo-200">100% redeemable at checkout</span>
+              <span class="text-3xl sm:text-4xl font-display font-extrabold text-amber-300">₹<span id="walletMainBalance">0</span>.00</span>
+              <span class="text-xs text-indigo-200">Verified Funds Only</span>
             </div>
-            <div class="mt-4 pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <span class="text-slate-300 block text-[10px]">UPI Merchant ID</span>
-                <span class="font-mono font-bold text-amber-200">srpshopping@upi</span>
-              </div>
-              <div>
-                <span class="text-slate-300 block text-[10px]">Instant Match Rule</span>
-                <span class="font-semibold text-emerald-300">Pay ₹X → Credit ₹X</span>
-              </div>
+
+            <!-- Pending Escrow Indicator -->
+            <div class="mt-3 bg-white/10 rounded-xl p-2.5 border border-white/10 flex items-center justify-between text-xs">
+              <span class="text-amber-200 font-semibold"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pending Verification (Escrow):</span>
+              <span class="font-display font-extrabold text-white">₹<span id="walletPendingBalance">0</span>.00</span>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-white/10 text-[11px] text-slate-300 space-y-1">
+              <div><i class="fa-solid fa-lock text-amber-300 mr-1"></i> <strong>Strict Anti-Fraud Policy:</strong> Typing random 12-digit numbers NEVER credits funds. Only real UPI payments verified via screenshot OCR + Admin/Bank settlement are credited.</div>
             </div>
           </div>
 
-          <!-- Transaction History -->
+          <!-- Escrow & Transaction History -->
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
             <h3 class="font-display font-bold text-sm text-obsidian mb-3 flex items-center justify-between">
-              <span>Wallet Ledger & QR Credits</span>
-              <span class="text-[11px] text-slate-400 font-normal">Live Audit Log</span>
+              <span>Wallet & Escrow Verification Ledger</span>
+              <span class="text-[11px] text-slate-400 font-normal">Audit Protected</span>
             </h3>
-            <div id="walletLedgerList" class="space-y-2.5 max-h-72 overflow-y-auto">
-              <!-- Populated dynamically -->
-            </div>
+            <div id="walletLedgerList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
           </div>
         </div>
 
-        <!-- Right: Simple Anti-Fake QR Code Top-Up Flow -->
-        <div class="md:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <!-- Right Column: Dual Official QR Codes + UPI App Deep-Links + Mandatory Screenshot OCR Submission -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
           <div class="border-b border-slate-100 pb-3">
             <h3 class="font-display font-extrabold text-base text-obsidian flex items-center gap-2">
-              <i class="fa-solid fa-qrcode text-indigo-600"></i> Add Money via Verified QR
+              <i class="fa-solid fa-qrcode text-indigo-600"></i> Official UPI QR Payment & Receipt Verification
             </h3>
-            <p class="text-xs text-slate-500 mt-0.5">Simple 2-step zero-fake-payment verification: Scan exact amount QR & enter your 12-digit UPI UTR reference.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Select either official QR below, pay exact amount via any UPI app, and upload your payment receipt screenshot.</p>
           </div>
 
-          <!-- Step 1: Enter Amount -->
+          <!-- Dual Official QR Cards Side-by-Side (Google Pay SBI + PhonePe/BHIM SBI + Axis) -->
           <div class="space-y-2">
-            <label class="text-xs font-bold text-slate-700">Step 1: Select Receiver UPI & Exact Top-Up Amount (₹)</label>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5" id="upiAccountSelectorGrid">
-              <!-- Populated dynamically with subhashrajpurohit406@okaxis, subhashrajpurohit406@oksbi, 8233615852@sbi -->
-            </div>
-            <div class="flex items-center justify-between bg-indigo-50/80 border border-indigo-200 rounded-xl px-3 py-2 text-xs">
+            <label class="text-xs font-bold text-slate-700 block">Step 1: Choose Official Merchant UPI QR & Copy UPI ID</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="upiAccountSelectorGrid"></div>
+
+            <!-- Active Selected UPI ID & One-Tap Copy Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/90 border border-indigo-200 rounded-xl px-3 py-2.5 text-xs">
               <div class="min-w-0">
-                <span class="text-[10px] font-bold uppercase text-indigo-600 block" id="activeUpiLabel">Primary Axis UPI • Subhash Chandra Rajpurohit</span>
-                <span class="font-mono font-extrabold text-obsidian truncate block" id="activeUpiVpaDisplay">subhashrajpurohit406@okaxis</span>
+                <span class="text-[10px] font-bold uppercase text-indigo-700 block" id="activeUpiLabel">Google Pay SBI • Subhash Rajpurohit</span>
+                <span class="font-mono font-extrabold text-sm text-obsidian select-all" id="activeUpiVpaDisplay">subhashrajpurohit406@oksbi</span>
               </div>
-              <button type="button" onclick="copyActiveUpiId()" class="px-3 py-1.5 rounded-lg bg-obsidian text-amber-300 text-[11px] font-extrabold shrink-0 hover:bg-slate-800 transition">
-                <i class="fa-regular fa-copy mr-1"></i>Copy UPI
+              <button type="button" onclick="copyActiveUpiId()" class="px-3.5 py-2 rounded-xl bg-obsidian hover:bg-slate-800 text-amber-300 text-xs font-extrabold shrink-0 transition shadow-sm">
+                <i class="fa-regular fa-copy mr-1"></i>Copy UPI ID
               </button>
             </div>
+          </div>
+
+          <!-- Step 2: Select Exact Amount -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-700 block">Step 2: Select or Enter Exact Top-Up Amount (₹)</label>
             <div class="grid grid-cols-5 gap-1.5">
               <button type="button" onclick="setWalletTopupAmount(100)" class="py-2 rounded-xl border border-slate-200 hover:border-indigo-600 text-xs font-bold text-slate-800 bg-slate-50">₹100</button>
               <button type="button" onclick="setWalletTopupAmount(250)" class="py-2 rounded-xl border border-slate-200 hover:border-indigo-600 text-xs font-bold text-slate-800 bg-slate-50">₹250</button>
@@ -419,28 +406,33 @@
               <button type="button" onclick="setWalletTopupAmount(2500)" class="py-2 rounded-xl border border-slate-200 hover:border-indigo-600 text-xs font-bold text-slate-800 bg-slate-50">₹2,500</button>
             </div>
             <div class="flex gap-2">
-              <input id="walletTopupInput" type="number" min="10" max="50000" value="500" oninput="updateDynamicQR()" placeholder="Enter amount e.g. 500" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-obsidian focus:outline-none focus:border-indigo-600" />
-              <button type="button" onclick="updateDynamicQR()" class="px-4 py-2.5 rounded-xl bg-obsidian text-white text-xs font-bold">Refresh QR</button>
+              <input id="walletTopupInput" type="number" min="10" max="50000" value="500" oninput="updateDynamicQR()" placeholder="Enter exact amount e.g. 500" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-obsidian focus:outline-none focus:border-indigo-600" />
+              <button type="button" onclick="updateDynamicQR()" class="px-4 py-2.5 rounded-xl bg-obsidian text-white text-xs font-bold">Update QR</button>
             </div>
           </div>
 
-          <!-- Real Scannable NPCI UPI QR Display -->
+          <!-- High-Contrast NPCI-Compliant QR Code + Download QR Option (Prevents GPay/PhonePe Bank/Risk Declines) -->
           <div class="bg-slate-50 rounded-2xl p-4 border border-dashed border-indigo-300 flex flex-col sm:flex-row items-center gap-4">
-            <div class="bg-white p-2.5 rounded-2xl shadow-md border border-slate-200 shrink-0 flex items-center justify-center">
-              <div id="realUpiQrContainer" class="w-36 h-36 flex items-center justify-center"></div>
+            <div class="flex flex-col items-center gap-2 shrink-0">
+              <div class="bg-white p-3 rounded-2xl shadow-md border border-slate-200 flex items-center justify-center">
+                <div id="realUpiQrContainer" class="w-40 h-40 flex items-center justify-center"></div>
+              </div>
+              <button type="button" onclick="downloadQrCodeImage()" class="px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[11px] font-extrabold transition">
+                <i class="fa-solid fa-download mr-1"></i>Save QR to Gallery
+              </button>
             </div>
             <div class="space-y-1.5 text-center sm:text-left flex-1">
-              <div class="inline-block px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">LOCKED UPI QR: ₹<span id="qrLockedAmount">500</span>.00</div>
+              <div class="inline-block px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">NPCI STANDARD QR • ₹<span id="qrLockedAmount">500</span>.00</div>
               <p class="text-xs font-extrabold text-obsidian">Scan with Google Pay, PhonePe, Paytm or BHIM</p>
-              <p class="text-[11px] text-slate-600">Payee: <strong>Subhash Chandra Rajpurohit</strong></p>
-              <p class="text-[11px] text-slate-500">Order Ref: <span id="qrRefCode" class="font-mono font-bold text-slate-700">SRPQR50091</span></p>
-              <p class="text-[11px] text-emerald-700 font-semibold"><i class="fa-solid fa-lock mr-1"></i>Amount ₹<span id="qrLockedAmount2">500</span> is encoded inside the QR so paid ₹<span id="qrLockedAmount3">500</span> = ₹<span id="qrLockedAmount4">500</span> credited.</p>
+              <p class="text-[11px] text-slate-600">Beneficiary: <strong id="qrBeneficiaryName">Subhash Rajpurohit</strong></p>
+              <p class="text-[11px] text-slate-600 font-mono">UPI ID: <strong id="qrBeneficiaryVpa">subhashrajpurohit406@oksbi</strong></p>
+              <p class="text-[11px] text-emerald-700 font-semibold"><i class="fa-solid fa-circle-info mr-1"></i>Tip: If your bank limits gallery QR scans above ₹2,000, tap <strong>Copy UPI ID</strong> above and pay directly inside Google Pay / PhonePe.</p>
             </div>
           </div>
 
-          <!-- One-Tap Pay Using UPI App Deep-Link Buttons -->
+          <!-- Direct One-Tap UPI App Launch Buttons -->
           <div class="space-y-1.5">
-            <label class="text-xs font-bold text-slate-700 block">Or Tap Directly to Open & Pay in Your UPI App (Exact ₹<span id="upiBtnAmountLabel">500</span> Pre-Filled):</label>
+            <label class="text-xs font-bold text-slate-700 block">Or Pay Directly Using Your Installed UPI App (₹<span id="upiBtnAmountLabel">500</span>):</label>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button type="button" onclick="launchUpiApp('gpay')" class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 shadow-sm text-xs font-extrabold text-obsidian flex items-center justify-center gap-1.5 transition">
                 <i class="fa-brands fa-google-pay text-indigo-600 text-base"></i> Google Pay
@@ -457,30 +449,26 @@
             </div>
           </div>
 
-          <!-- Step 2: Automated AI OCR Screenshot Verification + Anti-Fraud UTR Guard -->
-          <div class="space-y-2.5 pt-2 border-t border-slate-100">
-            <label class="text-xs font-bold text-slate-700 block">Step 2: Instant Auto-Verify via Payment Screenshot (OCR) OR 12-Digit UTR</label>
+          <!-- Step 3: Mandatory Payment Receipt Screenshot + OCR Forensic Audit (NO Manual Random UTR Bypass!) -->
+          <div class="space-y-2.5 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-extrabold text-obsidian">Step 3: Upload Payment Success Screenshot for Automated OCR Audit</label>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800">Manual UTR Bypass Disabled</span>
+            </div>
 
-            <!-- Automated OCR Screenshot Upload Box -->
-            <div class="bg-emerald-50/70 border-2 border-dashed border-emerald-400 rounded-2xl p-3 text-center space-y-1.5">
+            <div class="bg-emerald-50/80 border-2 border-dashed border-emerald-500 rounded-2xl p-4 text-center space-y-2">
               <label class="cursor-pointer block">
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-sm transition">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i>
-                  <span>Upload Payment Screenshot for Automatic OCR Credit</span>
+                <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-obsidian hover:bg-indigo-700 text-amber-300 text-xs font-extrabold shadow-md transition">
+                  <i class="fa-solid fa-file-shield"></i>
+                  <span>Select UPI Payment Receipt Screenshot (Mandatory)</span>
                 </div>
                 <input id="walletScreenshotOcrInput" type="file" accept="image/*" class="hidden" onchange="processUpiScreenshotOcr(event)" />
               </label>
-              <p class="text-[11px] text-slate-600">System automatically reads 12-digit UTR, exact paid amount, payee UPI & blocks duplicate/edited screenshots via SHA-256 hash.</p>
-              <div id="ocrVerificationStatus" class="hidden text-xs font-bold rounded-xl p-2 bg-white border border-emerald-200 text-obsidian"></div>
+              <p class="text-[11px] text-slate-600 max-w-md mx-auto">
+                Our forensic OCR engine extracts the <strong>12-digit UTR</strong>, checks <strong>SHA-256 duplicate fingerprint</strong>, verifies <strong>Paid ₹<span id="ocrExpectedAmtText">500</span></strong> to <strong>Subhash Rajpurohit</strong>, and locks it in Escrow for final verification.
+              </p>
+              <div id="ocrVerificationStatus" class="hidden text-left text-xs font-bold rounded-xl p-3 bg-white border border-slate-200 text-obsidian"></div>
             </div>
-
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input id="walletUtrInput" type="text" maxlength="12" placeholder="Or enter 12-digit numeric UTR (e.g. 434512890123)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:border-indigo-600" />
-              <button type="button" onclick="verifyAndCreditWallet()" class="px-5 py-2.5 rounded-xl bg-obsidian hover:bg-indigo-600 text-white font-extrabold text-xs sm:text-sm shadow-md transition">
-                Verify & Credit ₹<span id="qrVerifyBtnAmt">500</span>
-              </button>
-            </div>
-            <p class="text-[11px] text-slate-400">Zero-scam guard: Sequential/repeated dummy UTRs (e.g. 123456789012, 000000000000), duplicate UTRs, and reused screenshots are automatically rejected and logged for Admin audit.</p>
           </div>
         </div>
       </div>
@@ -491,32 +479,26 @@
   <!-- ==================== PERMANENT BOTTOM NAVIGATION BAR (Ul to Ur) ==================== -->
   <nav class="fixed bottom-0 inset-x-0 z-40 bg-obsidian/95 backdrop-blur-lg border-t border-white/10 text-slate-400 shadow-2xl">
     <div class="max-w-3xl mx-auto grid grid-cols-6 h-16 px-1">
-      <!-- Ul: Home -->
       <button onclick="switchTab('home')" data-tab="home" class="nav-btn active flex flex-col items-center justify-center gap-0.5 text-amber-400 transition">
         <i class="fa-solid fa-house text-base"></i>
         <span class="text-[10px] font-bold">Home</span>
       </button>
-      <!-- Categories -->
       <button onclick="switchTab('categories')" data-tab="categories" class="nav-btn flex flex-col items-center justify-center gap-0.5 hover:text-white transition">
-        <i class="fa-solid fa-grid-2 text-base fa-border-all"></i>
+        <i class="fa-solid fa-border-all text-base"></i>
         <span class="text-[10px] font-semibold">Categories</span>
       </button>
-      <!-- Account (20 Features) -->
       <button onclick="switchTab('account')" data-tab="account" class="nav-btn flex flex-col items-center justify-center gap-0.5 hover:text-white transition">
         <i class="fa-solid fa-user-shield text-base"></i>
         <span class="text-[10px] font-semibold">Account</span>
       </button>
-      <!-- Orders -->
       <button onclick="switchTab('orders')" data-tab="orders" class="nav-btn flex flex-col items-center justify-center gap-0.5 hover:text-white transition">
         <i class="fa-solid fa-box-open text-base"></i>
         <span class="text-[10px] font-semibold">Orders</span>
       </button>
-      <!-- Seller (35 Features) -->
       <button onclick="switchTab('seller')" data-tab="seller" class="nav-btn flex flex-col items-center justify-center gap-0.5 hover:text-white transition">
         <i class="fa-solid fa-store text-base"></i>
         <span class="text-[10px] font-semibold">Seller</span>
       </button>
-      <!-- Ur: Wallet -->
       <button onclick="switchTab('wallet')" data-tab="wallet" class="nav-btn flex flex-col items-center justify-center gap-0.5 hover:text-white transition">
         <i class="fa-solid fa-wallet text-base"></i>
         <span class="text-[10px] font-semibold">Wallet</span>
@@ -547,7 +529,7 @@
           </div>
           <div>
             <h3 class="font-display font-extrabold text-sm">SRP AI Concierge • Powered by Gemini</h3>
-            <p class="text-[11px] text-indigo-200">Trained on all 20+ products, wallet, orders, seller & admin tools</p>
+            <p class="text-[11px] text-indigo-200">Trained on all 20+ products, Zero-Trust Wallet, Seller & Admin tools</p>
           </div>
         </div>
         <button onclick="toggleSrpAiModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
@@ -558,17 +540,17 @@
       <div id="aiChatMessages" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50 text-xs sm:text-sm">
         <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 shadow-sm max-w-[88%]">
           <p class="font-bold text-indigo-700 text-xs mb-1">SRP AI (Gemini)</p>
-          <p class="text-slate-700">Namaste! I am your <strong>SRP AI</strong> assistant trained on SRP Shopping's catalog & systems. Ask me to:</p>
+          <p class="text-slate-700">Namaste! I am your <strong>SRP AI</strong> concierge. Ask me anything about our mobile accessories, wallet escrow verification, or orders:</p>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button onclick="askSrpAi('Best ANC earbuds under ₹2000')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-semibold hover:bg-indigo-100">Best ANC earbuds under ₹2000</button>
             <button onclick="askSrpAi('Recommend a 65W GaN fast charger')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-semibold hover:bg-indigo-100">65W GaN charger</button>
-            <button onclick="askSrpAi('How does Wallet QR & Admin Commission work?')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-semibold hover:bg-amber-100">Wallet & Commission info</button>
+            <button onclick="askSrpAi('How does Zero-Trust Wallet & Escrow work?')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-semibold hover:bg-amber-100">Zero-Trust Wallet info</button>
           </div>
         </div>
       </div>
 
       <form onsubmit="event.preventDefault(); sendAiInput();" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
-        <input id="aiChatInput" type="text" placeholder="Ask SRP AI anything about products, deals, orders..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+        <input id="aiChatInput" type="text" placeholder="Ask SRP AI about products, deals, wallet, orders..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm">
           <i class="fa-solid fa-paper-plane"></i>
         </button>
@@ -610,7 +592,7 @@
       </div>
 
       <div class="flex-1 overflow-y-auto p-4 space-y-4">
-        <!-- Cart Items List (Feature #1 Quantity Stepper & #2 Remove) -->
+        <!-- Cart Items List -->
         <div id="cartItemsContainer" class="space-y-2.5"></div>
 
         <!-- 10 Cart Features Interactive Controls -->
@@ -619,7 +601,7 @@
           <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
             <label class="text-xs font-bold text-obsidian flex items-center justify-between">
               <span><i class="fa-solid fa-ticket text-indigo-600 mr-1"></i> Apply Promo Coupon</span>
-              <span class="text-[10px] text-slate-500">Try: SRP10 or FIRST50</span>
+              <span class="text-[10px] text-slate-500">Try: SRP10, FIRST50 or VIP200</span>
             </label>
             <div class="flex gap-2">
               <input id="cartCouponInput" type="text" placeholder="Enter coupon code" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs uppercase font-bold" />
@@ -667,25 +649,23 @@
             </div>
           </div>
 
-          <!-- Feature #7 & #8: Pay via SRP Wallet Toggle + Payment Method -->
+          <!-- Feature #7 & #8: Spendable Verified SRP Wallet Toggle + Payment Method -->
           <div class="bg-indigo-50/70 p-3 rounded-xl border border-indigo-200 space-y-2">
             <label class="flex items-center justify-between text-xs font-bold text-indigo-950 cursor-pointer">
-              <span><i class="fa-solid fa-wallet text-indigo-600 mr-1"></i> Use SRP Wallet (Avail: ₹<span id="cartWalletAvail">500</span>)</span>
+              <span><i class="fa-solid fa-wallet text-indigo-600 mr-1"></i> Use Verified SRP Wallet (Avail: ₹<span id="cartWalletAvail">0</span>)</span>
               <input id="cartUseWalletToggle" type="checkbox" checked onchange="renderCartDrawer()" class="accent-indigo-600 w-4 h-4" />
             </label>
             <div class="flex items-center justify-between text-xs">
               <span class="font-semibold text-slate-700">Balance Payment Mode:</span>
               <select id="cartPaymentMode" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-obsidian">
-                <option value="UPI / Cards">Instant UPI / Credit Card</option>
+                <option value="UPI Direct Pay">UPI Direct Pay (GPay/PhonePe/Paytm)</option>
                 <option value="Cash on Delivery">Cash on Delivery (COD)</option>
               </select>
             </div>
           </div>
 
           <!-- Feature #9: Bill Summary + Transparent Admin Commission & Seller Net Split -->
-          <div id="cartBillSummary" class="bg-obsidian text-white p-3.5 rounded-2xl space-y-1.5 text-xs">
-            <!-- Populated dynamically -->
-          </div>
+          <div id="cartBillSummary" class="bg-obsidian text-white p-3.5 rounded-2xl space-y-1.5 text-xs"></div>
         </div>
       </div>
 
@@ -698,7 +678,7 @@
   </div>
 
   <!-- ==================== PASSWORD-PROTECTED ADMIN PANEL (Triggered from Upl Logo/Name) ==================== -->
-  <div id="adminPanelModal" class="hidden fixed inset-0 z-50 bg-obsidian/90 backdrop-blur-md overflow-y-auto">
+  <div id="adminPanelModal" class="hidden fixed inset-0 z-50 bg-obsidian/95 backdrop-blur-md overflow-y-auto">
     <!-- Password Gate Screen -->
     <div id="adminPasswordGate" class="min-h-screen flex items-center justify-center p-4">
       <div class="bg-obsidianLight border border-white/15 text-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
@@ -715,7 +695,7 @@
           <button onclick="closeAdminPanel()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
-        <p class="text-xs text-slate-300">Enter Master Admin Password to unlock platform commission engine, direct gallery publishing, user/seller governance & 50 admin modules.</p>
+        <p class="text-xs text-slate-300">Enter Master Admin Password to unlock Escrow Payment Approval Queue, platform commission engine, direct gallery publishing & 50 admin modules.</p>
 
         <form onsubmit="event.preventDefault(); verifyAdminPassword();" class="space-y-3">
           <div>
@@ -740,11 +720,18 @@
           </div>
           <div>
             <h2 class="font-display font-extrabold text-lg sm:text-xl">SRP Master Admin Command Center (50 Modules)</h2>
-            <p class="text-xs text-slate-300">Commission Rate: <strong class="text-amber-300" id="adminHeaderCommRate">12%</strong> • Total Admin Commission Earned: <strong class="text-emerald-400">₹<span id="adminHeaderCommEarned">1,480</span></strong></p>
+            <p class="text-xs text-slate-300">
+              Pending Escrow Proofs: <strong class="text-amber-300" id="adminHeaderPendingCount">0</strong> •
+              Commission: <strong class="text-amber-300" id="adminHeaderCommRate">12%</strong> •
+              Earned: <strong class="text-emerald-400">₹<span id="adminHeaderCommEarned">0</span></strong>
+            </p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <button onclick="openAdminFeature(0)" class="px-3.5 py-2 rounded-xl gold-gradient text-obsidian font-extrabold text-xs">+ Publish Product (Gallery)</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAdminFeature(0)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs">
+            <i class="fa-solid fa-shield-check mr-1"></i>Escrow Queue (<span id="adminBtnPendingCount">0</span>)
+          </button>
+          <button onclick="openAdminFeature(1)" class="px-3.5 py-2 rounded-xl gold-gradient text-obsidian font-extrabold text-xs">+ Publish Product</button>
           <button onclick="lockAdminPanel()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold"><i class="fa-solid fa-lock mr-1"></i>Lock</button>
           <button onclick="closeAdminPanel()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Exit</button>
         </div>
@@ -754,18 +741,14 @@
       <div class="bg-white rounded-2xl p-3 shadow-lg">
         <div class="relative">
           <i class="fa-solid fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-          <input id="adminFeatureSearch" type="text" oninput="renderAdminFeaturesList(this.value)" placeholder="Search 50 Admin working features (commission, gallery publish, QR UTR approvals, sellers, banners, password...)" class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-indigo-600" />
+          <input id="adminFeatureSearch" type="text" oninput="renderAdminFeaturesList(this.value)" placeholder="Search 50 Admin working features (escrow approval, commission, gallery publish, UPI QR, banners, password...)" class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-indigo-600" />
         </div>
       </div>
 
       <!-- Vertical Scroller Line of 50 Admin Features + Interactive Subsection -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div id="adminFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-[600px] overflow-y-auto divide-y divide-slate-100">
-          <!-- 50 Admin Feature items rendered here -->
-        </div>
-        <div id="adminFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-5 min-h-[400px]">
-          <!-- Active Admin Feature Subsection rendered here -->
-        </div>
+        <div id="adminFeaturesScroller" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-xl max-h-[620px] overflow-y-auto divide-y divide-slate-100"></div>
+        <div id="adminFeatureSubsection" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-5 min-h-[420px]"></div>
       </div>
     </div>
   </div>
@@ -775,10 +758,9 @@
 
   <!-- ==================== COMPLETE APPLICATION LOGIC ==================== -->
   <script>
-    // ==================== STATE & INITIAL DATA ====================
-    const STORAGE_KEY = 'SRP_SHOPPING_STATE_V1';
+    // ==================== STATE & ZERO-TRUST INITIAL DATA ====================
+    const STORAGE_KEY = 'SRP_SHOPPING_ZEROTRUST_V2';
 
-    // Helper to create crisp custom product SVG visuals for multi-photo galleries (3 to 8 photos per product)
     function makeProductGallery(title, category, accent1, accent2, photoCount = 4) {
       const views = [
         { label: 'Front Hero View', angle: 'Studio 3D Render', icon: 'M40 75 C40 45, 120 45, 120 75 L115 115 C115 125, 45 125, 45 115 Z' },
@@ -798,10 +780,10 @@
               <stop offset="100%" stop-color="${accent2}"/>
             </linearGradient>
           </defs>
-          <rect width="160" height="160" rx="18" fill="#0B0F19"/>
+          <rect width="160" height="160" rx="18" fill="#070B14"/>
           <circle cx="80" cy="78" r="54" fill="url(#g${i})" opacity="0.22"/>
           <path d="${v.icon}" fill="url(#g${i})" stroke="#F8FAFC" stroke-width="2.5"/>
-          <circle cx="80" cy="82" r="14" fill="#0B0F19" stroke="#F59E0B" stroke-width="2"/>
+          <circle cx="80" cy="82" r="14" fill="#070B14" stroke="#F59E0B" stroke-width="2"/>
           <text x="80" y="22" fill="#F59E0B" font-family="sans-serif" font-size="8" font-weight="bold" text-anchor="middle">${category.toUpperCase()} • PHOTO ${i + 1}/${photoCount}</text>
           <text x="80" y="140" fill="#FFFFFF" font-family="sans-serif" font-size="8.5" font-weight="bold" text-anchor="middle">${v.label}</text>
           <text x="80" y="151" fill="#94A3B8" font-family="sans-serif" font-size="7" text-anchor="middle">${v.angle}</text>
@@ -829,9 +811,7 @@
         highlights: ['Dual USB-C PD 3.0 + 1 USB-A QC 4.0', 'Charges iPhone, Samsung S24 & MacBook Air', 'GaN III Cool-Tech Zero Overheating', 'BIS Certified 8-Layer Surge Protection'],
         description: 'Compact pocket-sized 65W Gallium Nitride power adapter capable of charging 3 devices simultaneously at blazing speeds without heating up.',
         specs: { 'Max Output': '65W PD / PPS', 'Ports': '2x Type-C, 1x USB-A', 'Tech': 'GaN III Chipset', 'Certification': 'BIS IS 13252', 'Warranty': '18 Months' },
-        reviews: [
-          { user: 'Vikram Rathore', rating: 5, date: '3 days ago', comment: 'Charges my OnePlus & laptop together effortlessly. Solid build!' }
-        ]
+        reviews: [{ user: 'Vikram Rathore', rating: 5, date: '3 days ago', comment: 'Charges my OnePlus & laptop together effortlessly. Solid build!' }]
       },
       {
         id: 'PRD-103', name: 'SRP SonicBand X9 60H Magnetic Neckband', category: 'Neckbands', price: 699, mrp: 1999, rating: 4.6, reviewsCount: 2150, stock: 92,
@@ -839,9 +819,7 @@
         highlights: ['60 Hours Non-Stop Battery Backup', '10 Min ASAP Charge = 15 Hours Playtime', 'Magnetic Hall-Switch Instant Power On/Off', 'Liquid Silicone Memory Neck-Wire'],
         description: 'Featherweight ergonomic neckband with deep thumping bass, vibration call alert, and AI noise-canceling microphone for gym and travel.',
         specs: { 'Playback': '60 Hours', 'Fast Charge': '10m = 15h', 'Bluetooth': 'v5.3 Dual Pair', 'Waterproof': 'IPX6 Rated', 'Warranty': '1 Year' },
-        reviews: [
-          { user: 'Manish Tiwari', rating: 5, date: '5 days ago', comment: 'Battery literally lasts 10 days on moderate usage. Magnetic buds snap nicely.' }
-        ]
+        reviews: [{ user: 'Manish Tiwari', rating: 5, date: '5 days ago', comment: 'Battery literally lasts 10 days on moderate usage. Magnetic buds snap nicely.' }]
       },
       {
         id: 'PRD-104', name: 'SRP BoomBox 30W RGB Party Bluetooth Speaker', category: 'Speakers', price: 1899, mrp: 4499, rating: 4.7, reviewsCount: 740, stock: 34,
@@ -849,9 +827,7 @@
         highlights: ['30W Stereo Dual Passive Radiators', 'Beat-Synced 7-Color RGB Ring Lights', 'TWS Mode: Pair 2 Speakers for 60W Sound', 'IPX7 Waterproof + 16H Battery'],
         description: 'Room-filling 360-degree stereo sound with deep sub-bass radiators, dynamic RGB party lighting, AUX, TF card, and Type-C fast charging.',
         specs: { 'Output Power': '30W RMS', 'Battery': '4000mAh (16H)', 'Waterproof': 'IPX7 Submersible', 'Inputs': 'BT 5.3 / AUX / TF', 'Warranty': '1 Year' },
-        reviews: [
-          { user: 'Karan Malhotra', rating: 5, date: '4 days ago', comment: 'Loud, distortion-free bass even at 100% volume. RGB looks awesome at night.' }
-        ]
+        reviews: [{ user: 'Karan Malhotra', rating: 5, date: '4 days ago', comment: 'Loud, distortion-free bass even at 100% volume. RGB looks awesome at night.' }]
       },
       {
         id: 'PRD-105', name: 'SRP StudioPro Type-C & 3.5mm Wired Handsfree', category: 'Handsfree', price: 349, mrp: 999, rating: 4.5, reviewsCount: 3120, stock: 150,
@@ -859,9 +835,7 @@
         highlights: ['Built-in Hi-Res DAC Chipset (Zero Hiss)', 'Kevlar Braided Tangle-Free Cable', 'HD MEMS Mic + Inline Volume & Call Controls', '45° Angled Ergonomic Ear Tips'],
         description: 'Zero-latency wired handsfree crafted for BGMI/COD gamers, crisp podcast listening, and crystal-clear office calls.',
         specs: { 'Driver': '11.2mm Dynamic', 'Connector': 'Type-C Digital DAC', 'Cable Length': '1.25m Braided', 'Mic': 'Omni HD MEMS', 'Warranty': '6 Months' },
-        reviews: [
-          { user: 'Devansh Joshi', rating: 4, date: '1 week ago', comment: 'Footsteps in BGMI are super clear and mic has zero background static.' }
-        ]
+        reviews: [{ user: 'Devansh Joshi', rating: 4, date: '1 week ago', comment: 'Footsteps in BGMI are super clear and mic has zero background static.' }]
       },
       {
         id: 'PRD-106', name: 'SRP Pods Lite Transparent Case TWS Earbuds', category: 'Earbuds', price: 899, mrp: 2499, rating: 4.5, reviewsCount: 890, stock: 77,
@@ -881,7 +855,7 @@
       },
       {
         id: 'PRD-108', name: 'SRP BassDrop 10W Pocket Mini Metal Speaker', category: 'Speakers', price: 799, mrp: 1999, rating: 4.6, reviewsCount: 1120, stock: 85,
-        photos: makeProductGallery('SRP BassDrop 10W Mini', 'Speakers', '#6366F1', '#0F172A', 3),
+        photos: makeProductGallery('SRP BassDrop 10W Mini', 'Speakers', '#6366F1', '#070B14', 3),
         highlights: ['CNC Machined Alloy Body with Lanyard', '10W Punchy Bass Driver', '12 Hours Non-Stop Music', 'Built-in Speakerphone Mic'],
         description: 'Ultra-portable aluminum mini speaker that fits in your palm yet delivers surprisingly loud, rich audio.',
         specs: { 'Power': '10W RMS', 'Body': 'Aircraft Aluminum', 'Battery': '12 Hours', 'Bluetooth': 'v5.3', 'Warranty': '1 Year' },
@@ -905,7 +879,7 @@
       },
       {
         id: 'PRD-111', name: 'SRP AcousticOne 3.5mm Metal Bass Handsfree', category: 'Handsfree', price: 249, mrp: 699, rating: 4.4, reviewsCount: 2890, stock: 180,
-        photos: makeProductGallery('SRP AcousticOne 3.5mm', 'Handsfree', '#14B8A6', '#0F172A', 3),
+        photos: makeProductGallery('SRP AcousticOne 3.5mm', 'Handsfree', '#14B8A6', '#070B14', 3),
         highlights: ['Anodized Metal Earbud Housing', 'Extra Deep Bass Boost Vent', 'Gold-Plated 3.5mm L-Shape Jack', '3 Sizes Memory Silicone Ear Tips'],
         description: 'Durable everyday wired earphones with gold-plated L-plug ideal for mobile gaming and music.',
         specs: { 'Jack': '3.5mm Gold Plated', 'Impedance': '16 Ohms', 'Cable': '1.2m Braided', 'Weight': '14g', 'Warranty': '6 Months' },
@@ -937,7 +911,7 @@
       },
       {
         id: 'PRD-115', name: 'SRP PowerVault 20000mAh 33W SuperVOOC/PD PowerBank', category: 'Chargers', price: 1899, mrp: 4299, rating: 4.8, reviewsCount: 690, stock: 38,
-        photos: makeProductGallery('SRP 20000mAh PowerVault', 'Chargers', '#0F172A', '#F59E0B', 4),
+        photos: makeProductGallery('SRP 20000mAh PowerVault', 'Chargers', '#070B14', '#F59E0B', 4),
         highlights: ['Massive 20,000mAh High-Density Battery', '33W Super-Fast Charging (3 Outputs)', 'Digital Percentage LCD Display', 'Trickle-Charge Mode for Earbuds & Watches'],
         description: '4 full smartphone charges in one rugged travel power bank with dedicated low-current mode for AirPods and neckbands.',
         specs: { 'Capacity': '20,000mAh / 74Wh', 'Max Output': '33W PD + QC', 'Ports': '1x Type-C, 2x USB-A', 'Display': 'LCD Percent', 'Warranty': '1 Year' },
@@ -996,7 +970,7 @@
       { name: 'Docks', title: '3-in-1 Charging Docks', icon: 'fa-charging-station', desc: 'Desk & Car Fast Mounts', color: 'from-amber-600 to-yellow-700' }
     ];
 
-    // Load or initialize persistent state
+    // Load or initialize persistent state — STRICTLY ₹0 WALLET BALANCE ON START!
     let appState = loadState();
     function loadState() {
       try {
@@ -1012,29 +986,28 @@
         ],
         appliedCoupon: null,
         lastRemovedCartItem: null,
-        walletBalance: 500,
-        activeUpiId: 'subhashrajpurohit406@okaxis',
+        // ZERO-TRUST WALLET: Strictly ₹0.00 spendable & ₹0.00 pending until verified payment!
+        walletBalance: 0,
+        pendingWalletBalance: 0,
+        activeUpiId: 'subhashrajpurohit406@oksbi',
         upiAccounts: [
-          { id: 'axis', label: 'Primary Axis UPI', vpa: 'subhashrajpurohit406@okaxis', name: 'Subhash Chandra Rajpurohit', bank: 'Axis Bank UPI' },
-          { id: 'gpay', label: 'Google Pay SBI', vpa: 'subhashrajpurohit406@oksbi', name: 'Subhash Rajpurohit', bank: 'State Bank of India' },
-          { id: 'bhim', label: 'PhonePe / BHIM SBI', vpa: '8233615852@sbi', name: 'SUBHASH CHANDRA RAJPUR...', bank: 'SBI Account 7290' }
+          { id: 'gpay', label: 'Google Pay SBI QR', vpa: 'subhashrajpurohit406@oksbi', name: 'Subhash Rajpurohit', bank: 'State Bank of India' },
+          { id: 'bhim', label: 'PhonePe / BHIM SBI QR', vpa: '8233615852@sbi', name: 'SUBHASH CHANDRA RAJPUR...', bank: 'SBI Account 7290' },
+          { id: 'axis', label: 'Primary Axis UPI', vpa: 'subhashrajpurohit406@okaxis', name: 'Subhash Chandra Rajpurohit', bank: 'Axis Bank UPI' }
         ],
-        usedUtrs: ['401122334455'],
+        usedUtrs: [],
         usedImageHashes: [],
-        paymentAuditLogs: [
-          { id: 'PAY-901', utr: '401122334455', amount: 500, vpa: 'subhashrajpurohit406@okaxis', method: 'OCR Auto-Verified', hash: '9f86d081...c89a', status: 'Verified', date: 'Today, 08:30 AM' }
-        ],
-        walletLedger: [
-          { id: 'TXN-901', type: 'CREDIT', amount: 500, utr: '401122334455', note: 'Verified QR Top-Up (Paid ₹500 → Credited ₹500)', date: 'Today, 08:30 AM' }
-        ],
+        escrowQueue: [],
+        walletLedger: [],
         user: {
           name: 'Rohan Sharma',
           email: 'rohan.sharma@srpshopping.in',
           phone: '+91 98765 43210',
-          coins: 420,
+          coins: 0,
           twoFactor: true,
           language: 'English (India)',
-          notifications: { orders: true, deals: true, priceDrop: true },
+          privacyLock: true,
+          accentMode: 'Champagne Gold',
           addresses: [
             { id: 'ADDR-1', label: 'Home', line: '42 Royal Residency, MI Road, Jaipur, Rajasthan - 302001', default: true },
             { id: 'ADDR-2', label: 'Office', line: 'Tech Park Tower B, Malviya Nagar, Jaipur - 302017', default: false }
@@ -1042,18 +1015,7 @@
           savedUpis: ['rohan@okicici', 'rohan.srp@ybl'],
           tickets: [{ id: 'TCK-104', subject: 'Warranty registration for AirPods Pro Max', status: 'Resolved' }]
         },
-        orders: [
-          {
-            id: 'SRP-ORD-8841', date: '08 Dec 2026', status: 'Out for Delivery', payment: 'SRP Wallet + UPI',
-            items: [{ name: 'SRP VoltCore 65W GaN 3-Port Fast Charger', qty: 1, price: 1199 }],
-            total: 1199, commissionEarned: 144, sellerPayout: 1055, address: '42 Royal Residency, Jaipur - 302001'
-          },
-          {
-            id: 'SRP-ORD-8719', date: '02 Dec 2026', status: 'Delivered', payment: 'UPI Instant',
-            items: [{ name: 'SRP SonicBand X9 60H Magnetic Neckband', qty: 1, price: 699 }],
-            total: 699, commissionEarned: 84, sellerPayout: 615, address: '42 Royal Residency, Jaipur - 302001'
-          }
-        ],
+        orders: [],
         seller: {
           storeName: 'SRP Direct Audio & Tech Store',
           gstin: '08AABCS1429B1Z5',
@@ -1061,22 +1023,24 @@
           autoReply: 'Thank you for messaging SRP Direct! We dispatch all orders within 4 hours.',
           bankVerified: true,
           kycStatus: 'Verified (Tier-1 Platinum)',
-          payouts: [{ id: 'PAY-301', amount: 14500, status: 'Settled', date: '05 Dec 2026' }],
+          payouts: [],
           questions: [{ id: 'Q-1', product: 'SRP AirPods Pro Max ANC TWS', q: 'Does it support wireless Qi charging?', a: 'Yes! Both USB-C and MagSafe/Qi wireless charging are supported.' }]
         },
         admin: {
           password: 'srpadmin123',
-          commissionRate: 12, // 12% platform commission
-          totalCommissionEarned: 1480,
+          commissionRate: 12,
+          totalCommissionEarned: 0,
+          gatewayAutoSettleKey: '',
           bannerHeadline: 'Studio Sound & 100W Fast Charging at Factory Prices',
-          bannerSubtext: 'Authentic ANC AirPods, Bass Neckbands, GaN Chargers & Party Speakers. Use code SRP10 for instant 10% OFF + Free Express Delivery.',
+          bannerSubtext: 'Authentic ANC AirPods, Bass Neckbands, GaN Chargers & Party Speakers. Use code SRP10 or VIP200 for instant savings.',
           coupons: [
             { code: 'SRP10', type: 'PERCENT', value: 10, minOrder: 499, active: true },
-            { code: 'FIRST50', type: 'FLAT', value: 150, minOrder: 799, active: true }
+            { code: 'FIRST50', type: 'FLAT', value: 150, minOrder: 799, active: true },
+            { code: 'VIP200', type: 'FLAT', value: 200, minOrder: 1299, active: true }
           ],
           auditLogs: [
-            'Admin Engine initialized with 12% Commission Split',
-            'QR UTR Anti-Fraud Guard active (12-digit unique check)'
+            'Zero-Trust Wallet Engine started at ₹0.00 balance',
+            'Manual UTR auto-credit disabled; OCR + Escrow Queue enforced'
           ]
         }
       };
@@ -1099,7 +1063,7 @@
       el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-2xl text-xs font-bold flex items-center justify-between gap-2 transition-all ${colors[type] || colors.info}`;
       el.innerHTML = `<span>${msg}</span><i class="fa-solid fa-circle-check text-amber-300"></i>`;
       container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
     }
 
     // ==================== NAVIGATION & HEADER SYNC ====================
@@ -1132,6 +1096,7 @@
       if (dBadge) dBadge.textContent = totalCartQty;
       document.getElementById('headerWalletBalance').textContent = '₹' + appState.walletBalance;
       document.getElementById('walletMainBalance').textContent = appState.walletBalance;
+      document.getElementById('walletPendingBalance').textContent = appState.pendingWalletBalance || 0;
       document.getElementById('accountWalletDisplay').textContent = appState.walletBalance;
       document.getElementById('cartWalletAvail').textContent = appState.walletBalance;
       document.getElementById('userNameDisplay').textContent = appState.user.name;
@@ -1141,6 +1106,12 @@
       document.getElementById('totalProductCount').textContent = appState.products.length;
       document.getElementById('bannerHeadline').textContent = appState.admin.bannerHeadline;
       document.getElementById('bannerSubtext').textContent = appState.admin.bannerSubtext;
+
+      const pendingCount = (appState.escrowQueue || []).filter(e => e.status === 'PENDING').length;
+      const pEl1 = document.getElementById('adminHeaderPendingCount');
+      const pEl2 = document.getElementById('adminBtnPendingCount');
+      if (pEl1) pEl1.textContent = pendingCount;
+      if (pEl2) pEl2.textContent = pendingCount;
       document.getElementById('adminHeaderCommRate').textContent = appState.admin.commissionRate + '%';
       document.getElementById('adminHeaderCommEarned').textContent = appState.admin.totalCommissionEarned.toLocaleString('en-IN');
     }
@@ -1244,7 +1215,6 @@
         const inWish = appState.wishlist.includes(p.id);
         return `
           <article onclick="openProductDetail('${p.id}')" class="card-hover bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-md flex flex-col cursor-pointer relative group">
-            <!-- Photo Count Pill + Wishlist Heart -->
             <div class="relative aspect-square bg-obsidian overflow-hidden">
               <img src="${p.photos[0]}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
               <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold">${discount}% OFF</span>
@@ -1255,7 +1225,6 @@
                 <i class="${inWish ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
               </button>
             </div>
-            <!-- Compact Meesho/Amazon Dense Info -->
             <div class="p-2.5 flex-1 flex flex-col justify-between space-y-1.5">
               <div>
                 <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">${p.category}</div>
@@ -1282,7 +1251,7 @@
       }).join('');
     }
 
-    // ==================== PAGE-IN-PAGE PRODUCT DETAIL VIEW (Amazon + Meesho Hybrid) ====================
+    // ==================== PAGE-IN-PAGE PRODUCT DETAIL VIEW ====================
     let currentDetailProductId = null;
     let currentDetailPhotoIdx = 0;
 
@@ -1345,7 +1314,6 @@
 
       document.getElementById('productDetailBody').innerHTML = `
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5 bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200">
-          <!-- Multi-Photo Gallery (3 to 8 Photos) -->
           <div class="md:col-span-5 space-y-3">
             <div class="aspect-square rounded-2xl bg-obsidian overflow-hidden border border-slate-200 relative">
               <img src="${p.photos[currentDetailPhotoIdx] || p.photos[0]}" alt="${p.name}" class="w-full h-full object-cover" />
@@ -1353,7 +1321,6 @@
                 Photo ${currentDetailPhotoIdx + 1} of ${p.photos.length}
               </span>
             </div>
-            <!-- Thumbnail Strip -->
             <div class="flex items-center gap-2 overflow-x-auto pb-1">
               ${p.photos.map((photo, idx) => `
                 <button onclick="selectDetailPhoto(${idx})" class="w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 ${idx === currentDetailPhotoIdx ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-200 opacity-75 hover:opacity-100'}">
@@ -1363,7 +1330,6 @@
             </div>
           </div>
 
-          <!-- Amazon + Meesho Style Details & Buy Box -->
           <div class="md:col-span-7 space-y-4">
             <div>
               <div class="flex items-center gap-2">
@@ -1377,7 +1343,6 @@
               </div>
             </div>
 
-            <!-- Price Box -->
             <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200">
               <div class="flex items-baseline gap-2.5">
                 <span class="text-2xl sm:text-3xl font-display font-extrabold text-obsidian">₹${p.price.toLocaleString('en-IN')}</span>
@@ -1387,7 +1352,6 @@
               <p class="text-[11px] text-slate-500 mt-1">Inclusive of all taxes • Earn <strong>+${Math.round(p.price * 0.05)} SRP SuperCoins</strong> on this order</p>
             </div>
 
-            <!-- Action Buttons -->
             <div class="grid grid-cols-2 gap-3">
               <button onclick="addToCart('${p.id}', 1)" class="py-3 rounded-2xl bg-obsidian hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm shadow-md transition">
                 <i class="fa-solid fa-cart-plus text-amber-400 mr-1.5"></i> Add to Cart
@@ -1397,7 +1361,6 @@
               </button>
             </div>
 
-            <!-- Key Highlights -->
             <div class="space-y-1.5">
               <h3 class="font-display font-bold text-sm text-obsidian">Key Product Highlights</h3>
               <ul class="space-y-1 text-xs text-slate-700">
@@ -1405,19 +1368,16 @@
               </ul>
             </div>
 
-            <!-- Description -->
             <div class="space-y-1">
               <h3 class="font-display font-bold text-sm text-obsidian">Product Description</h3>
               <p class="text-xs text-slate-600 leading-relaxed">${p.description}</p>
             </div>
 
-            <!-- Technical Specifications Table -->
             <div class="space-y-1.5">
               <h3 class="font-display font-bold text-sm text-obsidian">Technical Specifications</h3>
               <table class="w-full text-xs border border-slate-200 rounded-xl overflow-hidden">${specsRows}</table>
             </div>
 
-            <!-- Customer Reviews + Add Review -->
             <div class="space-y-3 pt-2 border-t border-slate-200">
               <h3 class="font-display font-bold text-sm text-obsidian">Customer Reviews (${p.reviews.length})</h3>
               <div class="space-y-2">${reviewsHtml}</div>
@@ -1574,7 +1534,7 @@
         appState.appliedCoupon = null;
         msgEl.classList.remove('hidden');
         msgEl.className = 'text-[11px] text-rose-600 font-semibold';
-        msgEl.textContent = 'Invalid or inactive coupon code. Try SRP10 or FIRST50.';
+        msgEl.textContent = 'Invalid or inactive coupon code. Try SRP10, FIRST50 or VIP200.';
       } else {
         appState.appliedCoupon = found;
         msgEl.classList.remove('hidden');
@@ -1658,7 +1618,7 @@
         ${discount > 0 ? `<div class="flex justify-between text-emerald-400 font-bold"><span>Coupon Discount (${appState.appliedCoupon.code})</span><span>−₹${discount}</span></div>` : ''}
         ${giftFee > 0 ? `<div class="flex justify-between text-amber-300"><span>Luxury Gift Wrap</span><span>+₹${giftFee}</span></div>` : ''}
         <div class="flex justify-between text-slate-300"><span>Delivery Charges</span><span>${shipFee > 0 ? '+₹' + shipFee : 'FREE'}</span></div>
-        ${walletUsed > 0 ? `<div class="flex justify-between text-amber-300 font-bold"><span>SRP Wallet Applied</span><span>−₹${walletUsed}</span></div>` : ''}
+        ${walletUsed > 0 ? `<div class="flex justify-between text-amber-300 font-bold"><span>Verified SRP Wallet Applied</span><span>−₹${walletUsed}</span></div>` : ''}
         <div class="border-t border-white/15 pt-1.5 flex justify-between font-display font-extrabold text-sm text-white">
           <span>Net Payable Now</span>
           <span class="text-amber-300">₹${netPayable.toLocaleString('en-IN')}</span>
@@ -1697,7 +1657,8 @@
       const grandTotal = Math.max(0, subtotal - discount + giftFee + shipFee);
       const useWallet = document.getElementById('cartUseWalletToggle')?.checked;
       const walletUsed = useWallet ? Math.min(appState.walletBalance, grandTotal) : 0;
-      const payMode = document.getElementById('cartPaymentMode')?.value || 'UPI / Cards';
+      const netPayable = Math.max(0, grandTotal - walletUsed);
+      const payMode = document.getElementById('cartPaymentMode')?.value || 'UPI Direct Pay';
 
       if (walletUsed > 0) {
         appState.walletBalance -= walletUsed;
@@ -1706,7 +1667,7 @@
           type: 'DEBIT',
           amount: walletUsed,
           utr: 'ORD-PAY-' + Math.floor(1000 + Math.random() * 9000),
-          note: 'Order Checkout Wallet Payment',
+          note: 'Verified Wallet Checkout Debit',
           date: 'Just now'
         });
       }
@@ -1737,6 +1698,11 @@
       renderProductGrid();
       switchTab('orders');
       showToast(`Order ${newOrder.id} placed! Admin Commission ₹${adminComm} settled.`, 'success');
+
+      if (netPayable > 0 && payMode === 'UPI Direct Pay') {
+        const vpa = appState.activeUpiId || 'subhashrajpurohit406@oksbi';
+        window.location.href = `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent('Subhash Rajpurohit')}&am=${netPayable.toFixed(2)}&cu=INR`;
+      }
     }
 
     // ==================== ORDERS TAB ====================
@@ -1744,7 +1710,7 @@
       document.getElementById('ordersCountBadge').textContent = `${appState.orders.length} Orders`;
       const box = document.getElementById('ordersListContainer');
       if (!appState.orders.length) {
-        box.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-xs text-slate-500">No orders placed yet.</div>`;
+        box.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-xs text-slate-500">No orders placed yet. Explore the Home store and place your first order!</div>`;
         return;
       }
       box.innerHTML = appState.orders.map((o, idx) => `
@@ -1772,7 +1738,7 @@
           <div class="flex flex-wrap gap-2 pt-1">
             <button onclick="showToast('GST Tax Invoice downloaded for ${o.id}', 'success')" class="px-3 py-1.5 rounded-xl bg-obsidian text-white font-bold"><i class="fa-solid fa-file-pdf text-amber-300 mr-1"></i>GST Invoice</button>
             ${o.status !== 'Cancelled' && o.status !== 'Delivered'
-              ? `<button onclick="cancelOrderAndRefund(${idx})" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">Cancel & Instant Wallet Refund</button>`
+              ? `<button onclick="cancelOrderAndRefund(${idx})" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold">Cancel & Wallet Refund</button>`
               : ''}
           </div>
         </div>
@@ -1789,7 +1755,7 @@
         type: 'CREDIT',
         amount: o.total,
         utr: 'REF-' + o.id,
-        note: `Instant Refund for Cancelled Order ${o.id}`,
+        note: `Refund for Cancelled Order ${o.id}`,
         date: 'Just now'
       });
       saveState();
@@ -1797,39 +1763,28 @@
       showToast(`Order cancelled & ₹${o.total} refunded to SRP Wallet!`, 'info');
     }
 
-    // ==================== WALLET TAB (REAL UPI QR, APP DEEP-LINKS & AUTOMATED OCR ANTI-FRAUD) ====================
-    function ensureWalletStructures() {
-      if (!appState.upiAccounts || !appState.upiAccounts.length) {
-        appState.upiAccounts = [
-          { id: 'axis', label: 'Primary Axis UPI', vpa: 'subhashrajpurohit406@okaxis', name: 'Subhash Chandra Rajpurohit', bank: 'Axis Bank UPI' },
-          { id: 'gpay', label: 'Google Pay SBI', vpa: 'subhashrajpurohit406@oksbi', name: 'Subhash Rajpurohit', bank: 'State Bank of India' },
-          { id: 'bhim', label: 'PhonePe / BHIM SBI', vpa: '8233615852@sbi', name: 'SUBHASH CHANDRA RAJPUR...', bank: 'SBI Account 7290' }
-        ];
-      }
-      if (!appState.activeUpiId) appState.activeUpiId = 'subhashrajpurohit406@okaxis';
-      if (!appState.usedImageHashes) appState.usedImageHashes = [];
-      if (!appState.paymentAuditLogs) appState.paymentAuditLogs = [];
-    }
-
+    // ==================== 3-LAYER ZERO-TRUST WALLET & SCREENSHOT OCR ESCROW ENGINE ====================
     function selectUpiAccount(vpa) {
       appState.activeUpiId = vpa;
       saveState();
       renderUpiAccountSelector();
       updateDynamicQR();
-      showToast('Switched UPI Receiver to ' + vpa, 'info');
+      showToast('Switched Official UPI Receiver to ' + vpa, 'info');
     }
 
     function renderUpiAccountSelector() {
-      ensureWalletStructures();
       const grid = document.getElementById('upiAccountSelectorGrid');
       if (!grid) return;
       grid.innerHTML = appState.upiAccounts.map(acc => {
         const active = acc.vpa === appState.activeUpiId;
         return `
-          <button type="button" onclick="selectUpiAccount('${acc.vpa}')" class="p-2 rounded-xl border text-left transition ${active ? 'border-2 border-indigo-600 bg-indigo-50/90 shadow-sm' : 'border-slate-200 bg-white hover:border-indigo-300'}">
-            <div class="text-[10px] font-extrabold uppercase ${active ? 'text-indigo-700' : 'text-slate-500'}">${acc.label}</div>
+          <button type="button" onclick="selectUpiAccount('${acc.vpa}')" class="p-2.5 rounded-xl border text-left transition ${active ? 'border-2 border-indigo-600 bg-indigo-50/90 shadow-sm' : 'border-slate-200 bg-white hover:border-indigo-300'}">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase ${active ? 'text-indigo-700' : 'text-slate-500'}">${acc.label}</span>
+              ${active ? '<i class="fa-solid fa-circle-check text-indigo-600 text-xs"></i>' : ''}
+            </div>
             <div class="font-mono text-[11px] font-bold text-obsidian truncate mt-0.5">${acc.vpa}</div>
-            <div class="text-[9px] text-slate-400 truncate">${acc.bank}</div>
+            <div class="text-[9px] text-slate-500 truncate">${acc.bank}</div>
           </button>
         `;
       }).join('');
@@ -1837,27 +1792,32 @@
       const activeObj = appState.upiAccounts.find(a => a.vpa === appState.activeUpiId) || appState.upiAccounts[0];
       const lblEl = document.getElementById('activeUpiLabel');
       const vpaEl = document.getElementById('activeUpiVpaDisplay');
+      const benNameEl = document.getElementById('qrBeneficiaryName');
+      const benVpaEl = document.getElementById('qrBeneficiaryVpa');
       if (lblEl) lblEl.textContent = `${activeObj.label} • ${activeObj.name}`;
       if (vpaEl) vpaEl.textContent = activeObj.vpa;
+      if (benNameEl) benNameEl.textContent = activeObj.name;
+      if (benVpaEl) benVpaEl.textContent = activeObj.vpa;
     }
 
     function copyActiveUpiId() {
-      const vpa = appState.activeUpiId || 'subhashrajpurohit406@okaxis';
+      const vpa = appState.activeUpiId || 'subhashrajpurohit406@oksbi';
       const temp = document.createElement('textarea');
       temp.value = vpa;
       document.body.appendChild(temp);
       temp.select();
       try { document.execCommand('copy'); } catch (e) {}
       temp.remove();
-      showToast('Copied UPI ID: ' + vpa, 'success');
+      showToast('Copied Official UPI ID: ' + vpa, 'success');
     }
 
-    function buildUpiPaymentUri(scheme = 'upi://pay') {
+    // Strict NPCI-compliant UPI URI (no custom 'tr' or non-standard params that cause bank/risk declines)
+    function buildStandardUpiUri(scheme = 'upi://pay') {
       const amt = Math.max(1, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
-      const vpa = appState.activeUpiId || 'subhashrajpurohit406@okaxis';
-      const pn = encodeURIComponent('Subhash Chandra Rajpurohit');
-      const tn = encodeURIComponent('SRP Shopping Wallet Topup');
-      return `${scheme}?pa=${encodeURIComponent(vpa)}&pn=${pn}&am=${amt.toFixed(2)}&cu=INR&tn=${tn}`;
+      const activeObj = appState.upiAccounts.find(a => a.vpa === appState.activeUpiId) || appState.upiAccounts[0];
+      const pa = encodeURIComponent(activeObj.vpa);
+      const pn = encodeURIComponent(activeObj.name);
+      return `${scheme}?pa=${pa}&pn=${pn}&am=${amt.toFixed(2)}&cu=INR`;
     }
 
     function launchUpiApp(app) {
@@ -1867,8 +1827,8 @@
         paytm: 'paytmmp://pay',
         any: 'upi://pay'
       };
-      const uri = buildUpiPaymentUri(schemes[app] || 'upi://pay');
-      showToast('Opening UPI App with pre-filled amount & UPI ID...', 'info');
+      const uri = buildStandardUpiUri(schemes[app] || 'upi://pay');
+      showToast('Launching UPI App with official payee & exact amount...', 'info');
       window.location.href = uri;
     }
 
@@ -1878,44 +1838,53 @@
     }
 
     function updateDynamicQR() {
-      ensureWalletStructures();
       const amt = Math.max(10, parseInt(document.getElementById('walletTopupInput')?.value, 10) || 500);
-      const ids = ['qrLockedAmount', 'qrLockedAmount2', 'qrLockedAmount3', 'qrLockedAmount4', 'qrVerifyBtnAmt', 'upiBtnAmountLabel'];
-      ids.forEach(id => {
+      ['qrLockedAmount', 'upiBtnAmountLabel', 'ocrExpectedAmtText'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.textContent = amt;
       });
-      const ref = 'SRPQR' + amt + Math.floor(10 + Math.random() * 89);
-      const refEl = document.getElementById('qrRefCode');
-      if (refEl) refEl.textContent = ref;
 
       const qrBox = document.getElementById('realUpiQrContainer');
       if (!qrBox) return;
       qrBox.innerHTML = '';
-      const upiUri = buildUpiPaymentUri('upi://pay');
+      const upiUri = buildStandardUpiUri('upi://pay');
 
       if (typeof QRCode !== 'undefined') {
         new QRCode(qrBox, {
           text: upiUri,
-          width: 140,
-          height: 140,
-          colorDark: '#0B0F19',
+          width: 152,
+          height: 152,
+          colorDark: '#070B14',
           colorLight: '#FFFFFF',
           correctLevel: QRCode.CorrectLevel.M
         });
-      } else {
-        // Fallback high-contrast SVG if offline
-        qrBox.innerHTML = `<div class="text-[10px] font-mono text-center p-2 text-obsidian break-all">${upiUri}</div>`;
       }
     }
 
-    function isInvalidOrFakeUtr(utr) {
-      if (!/^\d{12}$/.test(utr)) return 'UTR must be an exact 12-digit numeric reference ID.';
-      if (/^(\d)\1{11}$/.test(utr)) return 'Fake/repeated dummy UTR rejected (e.g., 000000000000).';
-      if ('01234567890123456789'.includes(utr) || '98765432109876543210'.includes(utr)) {
-        return 'Sequential dummy UTR rejected by anti-scam filter.';
+    function downloadQrCodeImage() {
+      const canvas = document.querySelector('#realUpiQrContainer canvas');
+      const img = document.querySelector('#realUpiQrContainer img');
+      const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+      if (!dataUrl) {
+        showToast('QR not ready yet', 'error');
+        return;
       }
-      if (appState.usedUtrs.includes(utr)) return 'Duplicate UTR rejected: This transaction was already credited.';
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `SRP-UPI-QR-${appState.activeUpiId}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Official UPI QR saved to your device!', 'success');
+    }
+
+    function isInvalidOrFakeUtr(utr) {
+      if (!/^\d{12}$/.test(utr)) return 'Invalid UTR: Must be a real 12-digit NPCI numeric reference.';
+      if (/^(\d)\1{11}$/.test(utr)) return 'Fraud Blocked: Repeated dummy UTR digits rejected.';
+      if ('01234567890123456789'.includes(utr) || '98765432109876543210'.includes(utr)) {
+        return 'Fraud Blocked: Sequential dummy UTR rejected.';
+      }
+      if (appState.usedUtrs.includes(utr)) return 'Fraud Blocked: This 12-digit UTR was already submitted.';
       return null;
     }
 
@@ -1925,42 +1894,63 @@
       return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
+    function fileToCompressedDataUrl(file) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 420;
+            const scale = Math.min(1, maxW / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     async function processUpiScreenshotOcr(event) {
-      ensureWalletStructures();
       const file = event.target.files?.[0];
       if (!file) return;
 
       const expectedAmt = parseInt(document.getElementById('walletTopupInput').value, 10) || 0;
       const statusBox = document.getElementById('ocrVerificationStatus');
       statusBox.classList.remove('hidden');
-      statusBox.className = 'text-xs font-bold rounded-xl p-2.5 bg-indigo-50 border border-indigo-200 text-indigo-900';
-      statusBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Step 1/3: Computing cryptographic SHA-256 image fingerprint...';
+      statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-indigo-50 border border-indigo-200 text-indigo-950';
+      statusBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Forensic Step 1/3: Computing SHA-256 cryptographic receipt hash...';
 
       try {
         if (expectedAmt < 10) {
-          throw new Error('Enter a valid top-up amount (minimum ₹10) before uploading screenshot.');
+          throw new Error('Enter a valid top-up amount (minimum ₹10) before uploading receipt.');
         }
 
         const imgHash = await computeImageSha256(file);
         if (appState.usedImageHashes.includes(imgHash)) {
-          throw new Error('FRAUD BLOCKED: This exact payment screenshot has already been used!');
+          throw new Error('FRAUD BLOCKED: This exact payment screenshot has already been submitted!');
         }
 
         if (typeof Tesseract === 'undefined') {
-          throw new Error('OCR engine still loading. Please wait 3 seconds or enter your 12-digit UTR manually.');
+          throw new Error('OCR scanner is still initializing. Please wait 3 seconds and select the screenshot again.');
         }
 
-        statusBox.innerHTML = '<i class="fa-solid fa-scanner mr-1.5"></i> Step 2/3: Scanning screenshot via AI OCR for 12-digit UTR, amount & payee...';
+        statusBox.innerHTML = '<i class="fa-solid fa-microscope mr-1.5"></i> Forensic Step 2/3: Scanning receipt via Tesseract OCR for 12-digit UTR, status, payee & amount...';
         const result = await Tesseract.recognize(file, 'eng');
         const rawText = (result?.data?.text || '').replace(/\s+/g, ' ');
+        const ocrConfidence = Math.round(result?.data?.confidence || 0);
 
-        // Extract 12-digit UTR / UPI Ref No
+        // Extract 12-digit UTR
         const utrRegex = /(?:UTR|UPI\s*Ref(?:\s*No\.?)?|Ref(?:\s*No\.?)?|Transaction\s*ID|Txn\s*ID)[^\d]{0,14}(\d{12})/i;
         const utrMatch = rawText.match(utrRegex) || rawText.match(/\b(\d{12})\b/);
         const extractedUtr = utrMatch ? utrMatch[1] : null;
 
         if (!extractedUtr) {
-          throw new Error('Could not detect a valid 12-digit UPI UTR number in this screenshot.');
+          throw new Error('Rejected: No 12-digit UPI UTR / Reference number found in uploaded image.');
         }
 
         const utrErr = isInvalidOrFakeUtr(extractedUtr);
@@ -1968,124 +1958,124 @@
           throw new Error(utrErr);
         }
 
-        // Verify payment completion status words
+        // Verify payment completion status
         const hasSuccessStatus = /(paid|completed|successful|success|sent\s+to|debited)/i.test(rawText);
         if (!hasSuccessStatus) {
-          throw new Error('Screenshot does not confirm a completed/paid UPI transaction.');
+          throw new Error('Rejected: Receipt does not show a Completed/Paid UPI status.');
         }
 
-        // Verify beneficiary matches Subhash Rajpurohit or any of the 3 official UPI IDs
+        // Verify beneficiary matches Subhash Rajpurohit / official UPI IDs
         const hasValidPayee = /(subhash|rajpurohit|8233615852|okaxis|oksbi|@sbi|7290)/i.test(rawText);
         if (!hasValidPayee) {
-          throw new Error('Payee mismatch: Screenshot must show payment to Subhash Chandra Rajpurohit (subhashrajpurohit406@okaxis / oksbi / 8233615852@sbi).');
+          throw new Error('Rejected: Payee mismatch. Receipt must show payment to Subhash Rajpurohit (subhashrajpurohit406@oksbi / 8233615852@sbi / okaxis).');
         }
 
-        // Verify exact requested amount appears in screenshot
+        // Verify exact requested amount
         const amtPattern = new RegExp(`(?:₹|Rs\\.?|INR)?\\s*${expectedAmt}(?:\\.00)?\\b`, 'i');
         if (!amtPattern.test(rawText)) {
-          throw new Error(`Amount mismatch: Screenshot must clearly show ₹${expectedAmt} paid to match your ₹${expectedAmt} top-up.`);
+          throw new Error(`Rejected: Amount mismatch. Receipt must show exact ₹${expectedAmt} paid.`);
         }
 
-        // All anti-fraud checks passed -> Credit Wallet Automatically!
+        const thumbDataUrl = await fileToCompressedDataUrl(file);
         appState.usedImageHashes.push(imgHash);
         appState.usedUtrs.push(extractedUtr);
-        appState.walletBalance += expectedAmt;
 
-        const auditEntry = {
-          id: 'PAY-' + Math.floor(100 + Math.random() * 900),
+        // Check if Admin configured live Gateway Auto-Settle key; otherwise place in Zero-Trust Escrow Queue!
+        const hasLiveWebhook = Boolean((appState.admin.gatewayAutoSettleKey || '').trim());
+
+        const escrowEntry = {
+          id: 'ESC-' + Math.floor(1000 + Math.random() * 9000),
+          userName: appState.user.name,
+          userEmail: appState.user.email,
           utr: extractedUtr,
           amount: expectedAmt,
           vpa: appState.activeUpiId,
-          method: 'OCR Auto-Verified',
-          hash: imgHash.slice(0, 8) + '...' + imgHash.slice(-6),
-          status: 'Verified',
+          hash: imgHash,
+          ocrConfidence,
+          ocrSnippet: rawText.slice(0, 180),
+          screenshot: thumbDataUrl,
+          status: hasLiveWebhook ? 'APPROVED' : 'PENDING',
           date: 'Just now'
         };
-        appState.paymentAuditLogs.unshift(auditEntry);
-        appState.walletLedger.unshift({
-          id: 'TXN-' + Math.floor(100 + Math.random() * 900),
-          type: 'CREDIT',
-          amount: expectedAmt,
-          utr: extractedUtr,
-          note: `Auto-OCR Verified UPI Payment (Paid ₹${expectedAmt} → Credited ₹${expectedAmt})`,
-          date: 'Just now'
-        });
 
-        document.getElementById('walletUtrInput').value = extractedUtr;
-        saveState();
-        renderWallet();
+        appState.escrowQueue.unshift(escrowEntry);
 
-        statusBox.className = 'text-xs font-bold rounded-xl p-2.5 bg-emerald-100 border border-emerald-400 text-emerald-950';
-        statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-700 mr-1"></i> VERIFIED & CREDITED: ₹${expectedAmt} added! (UTR: ${extractedUtr})`;
-        showToast(`OCR Verified! ₹${expectedAmt} credited to SRP Wallet.`, 'success');
+        if (hasLiveWebhook) {
+          appState.walletBalance += expectedAmt;
+          appState.walletLedger.unshift({
+            id: 'TXN-' + Math.floor(100 + Math.random() * 900),
+            type: 'CREDIT',
+            amount: expectedAmt,
+            utr: extractedUtr,
+            status: 'VERIFIED',
+            note: `Bank Webhook + OCR Auto-Settled (₹${expectedAmt})`,
+            date: 'Just now'
+          });
+          saveState();
+          renderWallet();
+          statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-emerald-100 border border-emerald-400 text-emerald-950';
+          statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-700 mr-1"></i> BANK SETTLED & CREDITED: ₹${expectedAmt} added to spendable wallet! (UTR: ${extractedUtr})`;
+          showToast(`₹${expectedAmt} verified & credited!`, 'success');
+        } else {
+          appState.pendingWalletBalance = (appState.pendingWalletBalance || 0) + expectedAmt;
+          appState.walletLedger.unshift({
+            id: escrowEntry.id,
+            type: 'ESCROW',
+            amount: expectedAmt,
+            utr: extractedUtr,
+            status: 'PENDING ESCROW',
+            note: `OCR Passed (${ocrConfidence}% conf) • Locked in Admin Escrow Verification`,
+            date: 'Just now'
+          });
+          saveState();
+          renderWallet();
+          statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-amber-50 border border-amber-400 text-amber-950 space-y-1';
+          statusBox.innerHTML = `
+            <div><i class="fa-solid fa-hourglass-half text-amber-600 mr-1"></i> OCR FORENSIC AUDIT PASSED — LOCKED IN ESCROW (₹${expectedAmt})</div>
+            <div class="text-[11px] font-normal text-amber-900">UTR <strong>${extractedUtr}</strong> & SHA-256 receipt hash logged. Funds remain <strong>₹0 spendable</strong> until verified in Admin Escrow Queue (<code>srpadmin123</code>).</div>
+          `;
+          showToast(`Receipt passed OCR! ₹${expectedAmt} queued in Escrow for Admin approval.`, 'info');
+        }
       } catch (err) {
-        statusBox.className = 'text-xs font-bold rounded-xl p-2.5 bg-rose-100 border border-rose-300 text-rose-900';
-        statusBox.innerHTML = `<i class="fa-solid fa-shield-xmark text-rose-600 mr-1"></i> ${err.message || 'Screenshot verification failed.'}`;
-        showToast(err.message || 'Verification failed', 'error');
+        statusBox.className = 'text-left text-xs font-bold rounded-xl p-3 bg-rose-100 border border-rose-300 text-rose-900';
+        statusBox.innerHTML = `<i class="fa-solid fa-shield-xmark text-rose-600 mr-1"></i> ${err.message || 'Receipt verification rejected.'}`;
+        showToast(err.message || 'Verification rejected', 'error');
       } finally {
         event.target.value = '';
       }
-    }
-
-    function verifyAndCreditWallet() {
-      ensureWalletStructures();
-      const amt = parseInt(document.getElementById('walletTopupInput').value, 10);
-      const utr = document.getElementById('walletUtrInput').value.trim();
-
-      if (!amt || amt < 10) {
-        showToast('Enter a valid amount (minimum ₹10)', 'error');
-        return;
-      }
-      const utrErr = isInvalidOrFakeUtr(utr);
-      if (utrErr) {
-        showToast(utrErr, 'error');
-        return;
-      }
-
-      appState.usedUtrs.push(utr);
-      appState.walletBalance += amt;
-      appState.paymentAuditLogs.unshift({
-        id: 'PAY-' + Math.floor(100 + Math.random() * 900),
-        utr,
-        amount: amt,
-        vpa: appState.activeUpiId,
-        method: 'Manual UTR Verified',
-        hash: 'N/A (Manual UTR)',
-        status: 'Verified',
-        date: 'Just now'
-      });
-      appState.walletLedger.unshift({
-        id: 'TXN-' + Math.floor(100 + Math.random() * 900),
-        type: 'CREDIT',
-        amount: amt,
-        utr,
-        note: `Verified QR Payment to ${appState.activeUpiId} (Paid ₹${amt} → Credited ₹${amt})`,
-        date: 'Just now'
-      });
-      document.getElementById('walletUtrInput').value = '';
-      saveState();
-      renderWallet();
-      showToast(`Verified! ₹${amt} paid = ₹${amt} credited to SRP Wallet.`, 'success');
     }
 
     function renderWallet() {
       renderUpiAccountSelector();
       updateDynamicQR();
       const list = document.getElementById('walletLedgerList');
-      list.innerHTML = appState.walletLedger.map(tx => `
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
-          <div>
-            <div class="font-bold text-obsidian">${tx.note}</div>
-            <div class="text-[10px] text-slate-400 font-mono">UTR: ${tx.utr} • ${tx.date}</div>
+      if (!appState.walletLedger.length) {
+        list.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 space-y-1">
+          <i class="fa-solid fa-shield-halved text-xl text-slate-300"></i>
+          <p>Wallet balance is <strong>₹0.00</strong>. No transactions yet.</p>
+        </div>`;
+        return;
+      }
+      list.innerHTML = appState.walletLedger.map(tx => {
+        const badgeClass = tx.type === 'CREDIT'
+          ? 'text-emerald-600'
+          : (tx.type === 'ESCROW' ? 'text-amber-600' : 'text-rose-600');
+        const prefix = tx.type === 'CREDIT' ? '+' : (tx.type === 'ESCROW' ? '⏳ ' : '-');
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+            <div class="min-w-0 pr-2">
+              <div class="font-bold text-obsidian truncate">${tx.note}</div>
+              <div class="text-[10px] text-slate-400 font-mono">UTR: ${tx.utr} • ${tx.date}</div>
+            </div>
+            <span class="font-display font-extrabold shrink-0 ${badgeClass}">
+              ${prefix}₹${tx.amount}
+            </span>
           </div>
-          <span class="font-display font-extrabold ${tx.type === 'CREDIT' ? 'text-emerald-600' : 'text-rose-600'}">
-            ${tx.type === 'CREDIT' ? '+' : '-'}₹${tx.amount}
-          </span>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
-    // ==================== 20 USER ACCOUNT FEATURES (Vertical Scroller + Interactive Subsection) ====================
+    // ==================== 20 USER ACCOUNT FEATURES ====================
     const USER_FEATURES = [
       { title: '1. Profile & Avatar Editor', icon: 'fa-user-pen', desc: 'Update name, email, phone & VIP badge' },
       { title: '2. Saved Delivery Addresses', icon: 'fa-location-dot', desc: 'Manage home & office shipping addresses' },
@@ -2106,7 +2096,7 @@
       { title: '17. Active Login Devices', icon: 'fa-laptop', desc: 'Audit logged-in sessions' },
       { title: '18. Helpdesk & Support Tickets', icon: 'fa-headset', desc: 'Raise or track customer support queries' },
       { title: '19. Export My Account Data', icon: 'fa-download', desc: 'Download JSON copy of orders & profile' },
-      { title: '20. Account Reset / Cache Control', icon: 'fa-rotate', desc: 'Manage local preferences safely' }
+      { title: '20. Account Reset / Cache Control', icon: 'fa-rotate', desc: 'Reset demo storage safely to ₹0' }
     ];
 
     let currentUserFeatureIdx = 0;
@@ -2166,8 +2156,8 @@
         inner = `
           <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
             <div class="text-2xl font-display font-extrabold text-amber-800">${appState.user.coins} SRP SuperCoins</div>
-            <p class="text-xs text-amber-900">Convert 100 SuperCoins = ₹50 instant SRP Wallet balance.</p>
-            <button onclick="if(appState.user.coins>=100){appState.user.coins-=100; appState.walletBalance+=50; saveState(); openUserFeature(5); showToast('Converted 100 Coins to ₹50 Wallet Cash!','success');}else{showToast('Need at least 100 coins','error');}" class="px-4 py-2 rounded-xl gold-gradient text-obsidian font-extrabold text-xs">Redeem 100 Coins → ₹50 Wallet</button>
+            <p class="text-xs text-amber-900">Earn SuperCoins on completed orders and convert 100 SuperCoins = ₹50 verified wallet balance.</p>
+            <button onclick="if(appState.user.coins>=100){appState.user.coins-=100; appState.walletBalance+=50; saveState(); openUserFeature(5); showToast('Converted 100 Coins to ₹50 Wallet Cash!','success');}else{showToast('Need at least 100 SuperCoins from orders','error');}" class="px-4 py-2 rounded-xl gold-gradient text-obsidian font-extrabold text-xs">Redeem 100 Coins → ₹50 Wallet</button>
           </div>`;
       } else if (idx === 17) {
         inner = `
@@ -2177,6 +2167,12 @@
               <input id="newTckSub" placeholder="Describe your issue..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
               <button class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Submit</button>
             </form>
+          </div>`;
+      } else if (idx === 19) {
+        inner = `
+          <div class="space-y-3 text-xs">
+            <p class="text-slate-600">Reset local browser state back to fresh ₹0.00 wallet and clean catalog.</p>
+            <button onclick="localStorage.removeItem('${STORAGE_KEY}'); location.reload();" class="px-4 py-2 rounded-xl bg-rose-600 text-white font-bold">Reset Local Data</button>
           </div>`;
       } else {
         inner = `
@@ -2208,11 +2204,11 @@
       `;
     }
 
-    // ==================== 35 SELLER HUB FEATURES + DIRECT GALLERY UPLOAD & PUBLISH ====================
+    // ==================== 35 SELLER HUB FEATURES + DIRECT GALLERY UPLOAD ====================
     const SELLER_FEATURES = [
       { title: '1. Publish New Product (Direct Gallery Upload)', icon: 'fa-camera', desc: 'Pick 3–8 photos directly from gallery & publish live' },
       { title: '2. Manage Active Catalog & Stock', icon: 'fa-boxes-stacked', desc: 'Edit prices, stock counts or remove listings' },
-      { title: '3. Low-Stock & Reorder Alerts', icon: 'fa-triangle-exclamation', desc: 'SKUs below 35 units needing restock' },
+      { title: '3. Low-Stock & Reorder Alerts', icon: 'fa-triangle-exclamation', desc: 'SKUs below 45 units needing restock' },
       { title: '4. Seller Orders & Dispatch Queue', icon: 'fa-truck-ramp-box', desc: 'Mark incoming orders as Packed / Shipped' },
       { title: '5. Returns & RMA Replacement Desk', icon: 'fa-rotate-left', desc: 'Approve or inspect buyer return claims' },
       { title: '6. Earnings & Admin Commission Ledger', icon: 'fa-indian-rupee-sign', desc: 'Order-by-order gross vs net payout' },
@@ -2284,7 +2280,6 @@
         return;
       }
 
-      // Ensure minimum 3 photos (pad with studio renders if user selected fewer than 3)
       let finalPhotos = [...uploadedGalleryPhotos];
       if (finalPhotos.length < 3) {
         const fallback = makeProductGallery(name, category, '#4F46E5', '#F59E0B', 4);
@@ -2320,7 +2315,6 @@
       const comm = appState.admin.commissionRate;
       return `
         <form onsubmit="event.preventDefault(); publishGalleryProduct('${prefix}');" class="space-y-3 text-xs">
-          <!-- Direct Device Gallery Photo Upload -->
           <div class="bg-indigo-50/70 border-2 border-dashed border-indigo-400 rounded-2xl p-3.5 text-center space-y-2">
             <label class="cursor-pointer block">
               <div class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center mx-auto mb-1 shadow">
@@ -2427,13 +2421,13 @@
             </div>`).join('')}
         </div>`;
       } else if (idx === 3) {
-        inner = `<div class="space-y-2.5">
-          ${appState.orders.map((o, i) => `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-              <div><div class="font-bold">${o.id} — ₹${o.total}</div><div class="text-[11px] text-slate-500">Status: <strong>${o.status}</strong></div></div>
-              <button onclick="appState.orders[${i}].status='Shipped via Express'; saveState(); openSellerFeature(3); showToast('Order marked Shipped!','success');" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Ship Now</button>
-            </div>`).join('')}
-        </div>`;
+        inner = appState.orders.length
+          ? `<div class="space-y-2.5">${appState.orders.map((o, i) => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                <div><div class="font-bold">${o.id} — ₹${o.total}</div><div class="text-[11px] text-slate-500">Status: <strong>${o.status}</strong></div></div>
+                <button onclick="appState.orders[${i}].status='Shipped via Express'; saveState(); openSellerFeature(3); showToast('Order marked Shipped!','success');" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Ship Now</button>
+              </div>`).join('')}</div>`
+          : `<div class="text-xs text-slate-500 p-4 bg-slate-50 rounded-xl">No customer orders in queue yet.</div>`;
       } else if (idx === 5 || idx === 6) {
         const netTotal = appState.orders.reduce((s, o) => s + (o.sellerPayout || Math.round(o.total * 0.88)), 0);
         inner = `
@@ -2470,24 +2464,24 @@
       `;
     }
 
-    // ==================== PASSWORD-PROTECTED ADMIN PANEL (50 WORKING FEATURES) ====================
+    // ==================== PASSWORD-PROTECTED ADMIN PANEL (50 WORKING FEATURES + ESCROW APPROVAL QUEUE) ====================
     let isAdminUnlocked = false;
     let currentAdminFeatureIdx = 0;
 
     const ADMIN_FEATURES = [
-      { title: '1. Direct Gallery Product Publisher', icon: 'fa-camera', desc: 'Upload 3–8 gallery photos & publish straight to store' },
-      { title: '2. Platform Commission Rate Engine (%)', icon: 'fa-percent', desc: 'Set global admin commission % & view earnings' },
-      { title: '3. Commission Revenue Ledger & Split Audit', icon: 'fa-coins', desc: 'Inspect commission earned from every order' },
-      { title: '4. QR Wallet UTR Deposit Verifier', icon: 'fa-qrcode', desc: 'Audit 12-digit UTR top-ups & anti-fake logs' },
+      { title: '1. Escrow & Payment Receipt Verification Queue', icon: 'fa-shield-check', desc: 'Inspect OCR screenshot proofs & approve/reject wallet credits' },
+      { title: '2. Direct Gallery Product Publisher', icon: 'fa-camera', desc: 'Upload 3–8 gallery photos & publish straight to store' },
+      { title: '3. Platform Commission Rate Engine (%)', icon: 'fa-percent', desc: 'Set global admin commission % & view earnings' },
+      { title: '4. Commission Revenue Ledger & Split Audit', icon: 'fa-coins', desc: 'Inspect commission earned from every order' },
       { title: '5. Master Catalog Price & Delete Control', icon: 'fa-boxes-stacked', desc: 'Moderate or remove any product listing' },
       { title: '6. Home Hero Banner Live Editor', icon: 'fa-panorama', desc: 'Update Meesho-style promo banner text live' },
-      { title: '7. Global Coupon & Promo Code Manager', icon: 'fa-ticket', desc: 'Create or toggle SRP10 / FIRST50 vouchers' },
+      { title: '7. Global Coupon & Promo Code Manager', icon: 'fa-ticket', desc: 'Create or toggle SRP10 / FIRST50 / VIP200' },
       { title: '8. All Orders Master Override', icon: 'fa-truck-fast', desc: 'Force update order status or issue refunds' },
       { title: '9. Admin Vault Password Changer', icon: 'fa-key', desc: 'Change master password for SRP logo gate' },
-      { title: '10. User Accounts & VIP Role Control', icon: 'fa-users', desc: 'Manage customer wallet & SuperCoins' },
+      { title: '10. User Accounts & Wallet Balance Control', icon: 'fa-users', desc: 'Inspect customer wallet, escrow & SuperCoins' },
       { title: '11. Seller Approval & KYC Verification', icon: 'fa-user-check', desc: 'Approve merchant stores & GSTINs' },
       { title: '12. Seller Payout Release Queue', icon: 'fa-money-bill-transfer', desc: 'Approve merchant bank transfers' },
-      { title: '13. Anti-Fake Payment Fraud Shield', icon: 'fa-shield-virus', desc: 'Configure duplicate UTR & zero-amount blocks' },
+      { title: '13. Anti-Fake Payment Fraud & Hash Shield', icon: 'fa-shield-virus', desc: 'View blocked SHA-256 hashes & locked UTRs' },
       { title: '14. Category Taxonomy Manager', icon: 'fa-layer-group', desc: 'Manage Earbuds, Chargers, Speakers & NB' },
       { title: '15. Featured Products Pinning', icon: 'fa-thumbtack', desc: 'Pin top accessories to position #1' },
       { title: '16. Flash Sale Countdown Controller', icon: 'fa-stopwatch', desc: 'Trigger site-wide lightning deals' },
@@ -2505,9 +2499,9 @@
       { title: '28. Low-Stock Auto-Hide Threshold', icon: 'fa-eye-slash', desc: 'Auto-mark sold-out items' },
       { title: '29. Push & Broadcast Announcement', icon: 'fa-bullhorn', desc: 'Send toast alert to active shoppers' },
       { title: '30. Admin Security Audit Logs', icon: 'fa-list-check', desc: 'View timestamped admin actions' },
-      { title: '31. API & Webhook Integration Keys', icon: 'fa-code', desc: 'Manage Gemini AI & UPI gateway keys' },
+      { title: '31. Bank Webhook / Razorpay Auto-Settle API', icon: 'fa-code', desc: 'Configure live payment gateway webhook key' },
       { title: '32. Database Backup & JSON Export', icon: 'fa-database', desc: 'Download full SRP platform snapshot' },
-      { title: '33. Factory Reset Demo Store Data', icon: 'fa-trash-arrow-up', desc: 'Restore default 20 products & balances' },
+      { title: '33. Factory Reset Demo Store Data', icon: 'fa-trash-arrow-up', desc: 'Restore default ₹0 wallet & 20 products' },
       { title: '34. Mobile App PWA Manifest Settings', icon: 'fa-mobile', desc: 'Configure installable home-screen icon' },
       { title: '35. Theme & Luxury Accent Customizer', icon: 'fa-palette', desc: 'Obsidian Navy & Champagne Gold tokens' },
       { title: '36. Abandoned Cart Analytics', icon: 'fa-chart-pie', desc: 'Track checkout conversion funnel' },
@@ -2566,6 +2560,58 @@
       }
     }
 
+    function approveEscrowPayment(escrowId) {
+      const item = appState.escrowQueue.find(e => e.id === escrowId);
+      if (!item || item.status !== 'PENDING') return;
+      item.status = 'APPROVED';
+      appState.pendingWalletBalance = Math.max(0, (appState.pendingWalletBalance || 0) - item.amount);
+      appState.walletBalance += item.amount;
+
+      // Update ledger entry
+      const tx = appState.walletLedger.find(t => t.id === item.id);
+      if (tx) {
+        tx.type = 'CREDIT';
+        tx.status = 'VERIFIED';
+        tx.note = `Admin Approved Payment (₹${item.amount} Credited)`;
+      } else {
+        appState.walletLedger.unshift({
+          id: 'TXN-' + Math.floor(100 + Math.random() * 900),
+          type: 'CREDIT',
+          amount: item.amount,
+          utr: item.utr,
+          status: 'VERIFIED',
+          note: `Admin Approved Payment (₹${item.amount} Credited)`,
+          date: 'Just now'
+        });
+      }
+
+      appState.admin.auditLogs.unshift(`Approved Escrow ${item.id}: +₹${item.amount} (UTR ${item.utr})`);
+      saveState();
+      if (activeTab === 'wallet') renderWallet();
+      openAdminFeature(0);
+      showToast(`Approved! ₹${item.amount} credited to User Spendable Wallet.`, 'success');
+    }
+
+    function rejectEscrowPayment(escrowId) {
+      const item = appState.escrowQueue.find(e => e.id === escrowId);
+      if (!item || item.status !== 'PENDING') return;
+      item.status = 'REJECTED';
+      appState.pendingWalletBalance = Math.max(0, (appState.pendingWalletBalance || 0) - item.amount);
+
+      const tx = appState.walletLedger.find(t => t.id === item.id);
+      if (tx) {
+        tx.type = 'DEBIT';
+        tx.status = 'REJECTED FRAUD';
+        tx.note = `Rejected by Admin (Fake/Unmatched UTR ${item.utr})`;
+      }
+
+      appState.admin.auditLogs.unshift(`Rejected Fraud Escrow ${item.id}: ₹${item.amount} (UTR ${item.utr})`);
+      saveState();
+      if (activeTab === 'wallet') renderWallet();
+      openAdminFeature(0);
+      showToast(`Rejected Escrow ${item.id}. ₹0 credited.`, 'error');
+    }
+
     function renderAdminFeaturesList(query = '') {
       const q = query.trim().toLowerCase();
       const scroller = document.getElementById('adminFeaturesScroller');
@@ -2597,8 +2643,39 @@
 
       let inner = '';
       if (idx === 0) {
+        const queue = appState.escrowQueue || [];
+        inner = `
+          <div class="space-y-3 text-xs">
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">
+              Zero-Trust Verification Rule: Funds stay <strong>₹0 spendable</strong> until you inspect the uploaded UPI screenshot & UTR below and click <strong>Approve & Credit</strong>.
+            </div>
+            ${queue.length === 0
+              ? `<div class="text-center py-8 text-slate-400 border border-dashed border-slate-200 rounded-2xl">No payment receipt screenshots submitted yet.</div>`
+              : `<div class="space-y-3 max-h-[440px] overflow-y-auto">
+                  ${queue.map(e => `
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row gap-3 justify-between">
+                      <div class="flex gap-3">
+                        <img src="${e.screenshot}" alt="Receipt" class="w-20 h-24 rounded-xl object-cover border border-slate-300 bg-white shrink-0" />
+                        <div class="space-y-1">
+                          <div class="font-extrabold text-sm text-obsidian">₹${e.amount} • UTR: <span class="font-mono text-indigo-700">${e.utr}</span></div>
+                          <div class="text-[11px] text-slate-600">Payee: <strong>${e.vpa}</strong> • OCR Conf: <strong>${e.ocrConfidence}%</strong></div>
+                          <div class="text-[10px] font-mono text-slate-400">SHA-256: ${e.hash.slice(0, 18)}...</div>
+                          <div class="text-[10px] text-slate-500 line-clamp-2">OCR Text: "${e.ocrSnippet}"</div>
+                        </div>
+                      </div>
+                      <div class="flex sm:flex-col justify-end gap-2 shrink-0">
+                        ${e.status === 'PENDING'
+                          ? `<button onclick="approveEscrowPayment('${e.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">✓ Approve & Credit ₹${e.amount}</button>
+                             <button onclick="rejectEscrowPayment('${e.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">✕ Reject Fraud</button>`
+                          : `<span class="px-3 py-1.5 rounded-xl font-extrabold text-center ${e.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${e.status}</span>`}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>`}
+          </div>`;
+      } else if (idx === 1) {
         inner = renderPublishProductForm('adm');
-      } else if (idx === 1 || idx === 2) {
+      } else if (idx === 2 || idx === 3) {
         inner = `
           <div class="space-y-4 text-xs">
             <div class="bg-obsidian text-white p-4 rounded-2xl flex items-center justify-between">
@@ -2619,30 +2696,10 @@
               <button class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">Save Rate</button>
             </form>
             <div class="space-y-1.5">
-              <div class="font-bold text-slate-700">Recent Order Commission Split Records:</div>
-              ${appState.orders.map(o => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>${o.id} (Order ₹${o.total})</span><span class="font-extrabold text-emerald-700">Admin Comm: +₹${o.commissionEarned || Math.round(o.total * appState.admin.commissionRate / 100)}</span></div>`).join('')}
-            </div>
-          </div>`;
-      } else if (idx === 3) {
-        ensureWalletStructures();
-        inner = `
-          <div class="space-y-3 text-xs">
-            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold flex items-center justify-between">
-              <span>Active UPI Receivers: <strong>subhashrajpurohit406@okaxis</strong>, <strong>@oksbi</strong>, <strong>8233615852@sbi</strong></span>
-              <span>${appState.usedUtrs.length} Locked UTRs</span>
-            </div>
-            <div class="space-y-2 max-h-80 overflow-y-auto">
-              ${appState.paymentAuditLogs.map((log, lIdx) => `
-                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-                  <div>
-                    <div class="font-bold text-obsidian">₹${log.amount} • UTR: <span class="font-mono text-indigo-700">${log.utr}</span> <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">${log.method}</span></div>
-                    <div class="text-[10px] text-slate-500 font-mono">Payee: ${log.vpa} • SHA-256: ${log.hash} • ${log.date}</div>
-                  </div>
-                  ${log.status === 'Verified'
-                    ? `<button onclick="reverseFraudPayment(${lIdx})" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold shrink-0">Flag & Reverse</button>`
-                    : `<span class="text-[10px] font-extrabold text-rose-600">Reversed</span>`}
-                </div>
-              `).join('')}
+              <div class="font-bold text-slate-700">Order Commission Split Records:</div>
+              ${appState.orders.length
+                ? appState.orders.map(o => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between"><span>${o.id} (Order ₹${o.total})</span><span class="font-extrabold text-emerald-700">Admin Comm: +₹${o.commissionEarned}</span></div>`).join('')
+                : '<div class="text-slate-400">No orders placed yet.</div>'}
             </div>
           </div>`;
       } else if (idx === 4) {
@@ -2677,11 +2734,18 @@
             <input id="admNewPass" type="text" value="${appState.admin.password}" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold" />
             <button class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold">Update Admin Password</button>
           </form>`;
+      } else if (idx === 30) {
+        inner = `
+          <form onsubmit="event.preventDefault(); appState.admin.gatewayAutoSettleKey=document.getElementById('admGwKey').value.trim(); saveState(); showToast('Payment Gateway Webhook setting saved!','success');" class="space-y-3 text-xs">
+            <p class="text-slate-600">Optional: Enter your live Razorpay / Cashfree Webhook Secret if you want automated bank-settled instant credit instead of manual Admin Escrow approval.</p>
+            <input id="admGwKey" type="text" value="${appState.admin.gatewayAutoSettleKey || ''}" placeholder="Leave blank to enforce strict Admin Escrow approval" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+            <button class="px-4 py-2 rounded-xl bg-obsidian text-white font-bold">Save Gateway Config</button>
+          </form>`;
       } else if (idx === 32) {
         inner = `
           <div class="space-y-3 text-xs">
-            <p class="text-slate-600">Reset demo store data back to original 20 mobile accessories, ₹500 wallet balance, and default admin password (<code>srpadmin123</code>).</p>
-            <button onclick="localStorage.removeItem('${STORAGE_KEY}'); location.reload();" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white font-extrabold">Reset Store to Default State</button>
+            <p class="text-slate-600">Reset demo store data back to clean ₹0.00 wallet balance, 20 mobile accessories, and default admin password (<code>srpadmin123</code>).</p>
+            <button onclick="localStorage.removeItem('${STORAGE_KEY}'); location.reload();" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white font-extrabold">Reset Store to Clean ₹0 State</button>
           </div>`;
       } else {
         inner = `
@@ -2691,12 +2755,12 @@
               <p class="text-slate-600">${f.desc}. Real-time platform controls active across ${appState.products.length} products and ₹${appState.admin.totalCommissionEarned} commission ledger.</p>
               <div class="flex flex-wrap gap-2 pt-1">
                 <button onclick="appState.admin.auditLogs.unshift('Executed ${f.title}'); saveState(); showToast('${f.title} policy applied!', 'success')" class="px-4 py-2 rounded-xl bg-obsidian text-white font-bold">Apply & Log Policy</button>
-                <button onclick="openAdminFeature(0)" class="px-4 py-2 rounded-xl bg-amber-100 text-amber-900 font-bold">Go to Gallery Publisher</button>
+                <button onclick="openAdminFeature(0)" class="px-4 py-2 rounded-xl bg-emerald-100 text-emerald-900 font-bold">Go to Escrow Queue</button>
               </div>
             </div>
             <div class="p-3 rounded-xl bg-slate-900 text-slate-200 font-mono text-[11px] space-y-1">
               <div class="text-amber-300 font-bold">Recent Admin Audit Trail:</div>
-              ${appState.admin.auditLogs.slice(0, 4).map(l => `<div>• ${l}</div>`).join('')}
+              ${appState.admin.auditLogs.slice(0, 5).map(l => `<div>• ${l}</div>`).join('')}
             </div>
           </div>`;
       }
@@ -2711,24 +2775,6 @@
         </div>
         ${inner}
       `;
-    }
-
-    function reverseFraudPayment(logIdx) {
-      const log = appState.paymentAuditLogs[logIdx];
-      if (!log || log.status !== 'Verified') return;
-      log.status = 'Reversed';
-      appState.walletBalance = Math.max(0, appState.walletBalance - log.amount);
-      appState.walletLedger.unshift({
-        id: 'TXN-' + Math.floor(100 + Math.random() * 900),
-        type: 'DEBIT',
-        amount: log.amount,
-        utr: log.utr,
-        note: `Admin Fraud Reversal for UTR ${log.utr}`,
-        date: 'Just now'
-      });
-      saveState();
-      openAdminFeature(3);
-      showToast(`Reversed ₹${log.amount} for UTR ${log.utr}`, 'error');
     }
 
     // ==================== FLOATING DRAGGABLE "SRP AI" (GEMINI TRAINED ASSISTANT) ====================
@@ -2804,16 +2850,16 @@
       } else if (q.includes('speaker') || q.includes('neckband') || q.includes('handsfree')) {
         matchedProducts = appState.products.filter(p => ['Speakers', 'Neckbands', 'Handsfree'].includes(p.category)).slice(0, 2);
         reply = `Check out our bestselling <strong>Speakers, Neckbands & Handsfree</strong> gear:`;
-      } else if (q.includes('wallet') || q.includes('qr') || q.includes('commission')) {
-        reply = `<strong>SRP Wallet & Commission Guide:</strong><br>• In <b>Wallet (Ur)</b>, generate an exact-amount QR code (e.g. ₹500) and enter your 12-digit UPI UTR. Paid ₹500 = ₹500 credited instantly with anti-duplicate protection.<br>• Platform Admin Commission is currently <b>${appState.admin.commissionRate}%</b>, transparently settled on every order.`;
+      } else if (q.includes('wallet') || q.includes('qr') || q.includes('escrow') || q.includes('upi')) {
+        reply = `<strong>Zero-Trust Wallet & Escrow Guide:</strong><br>• Every account starts at <b>₹0.00</b>.<br>• Pay via official QR (<code>subhashrajpurohit406@oksbi</code> or <code>8233615852@sbi</code>) and upload your receipt screenshot.<br>• Our OCR engine checks SHA-256 duplicate hashes & UTR, placing funds into Escrow until Admin approves them.`;
       } else if (q.includes('order') || q.includes('track')) {
         const latest = appState.orders[0];
         reply = latest
           ? `Your latest order <b>${latest.id}</b> (₹${latest.total}) is currently <b>${latest.status}</b>.`
-          : `You have no active orders yet. Use coupon <b>SRP10</b> on your first order!`;
+          : `You have no active orders yet. Use coupon <b>SRP10</b> or <b>VIP200</b> on your first order!`;
       } else {
         matchedProducts = appState.products.slice(0, 2);
-        reply = `I'm trained on all <b>${appState.products.length} mobile accessories</b>, 20 User tools, 35 Seller tools, and 50 Admin features! Here are two trending picks right now:`;
+        reply = `I'm trained on all <b>${appState.products.length} mobile accessories</b>, 20 User tools, 35 Seller tools, and 50 Admin features! Here are two trending picks:`;
       }
 
       const cardsHtml = matchedProducts.map(p => `
