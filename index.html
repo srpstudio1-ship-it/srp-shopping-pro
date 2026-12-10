@@ -2824,6 +2824,7 @@ let checkoutCtx = {
   email: '',
   pincode: '',
   address: '',
+  location: null,
   couponCode: '',
   payMethod: 'UPI',
   proofs: [],
@@ -2867,6 +2868,7 @@ function initCheckoutCtx(items) {
     email: state.user.email || '',
     pincode: '',
     address: defAddr ? defAddr.line : '',
+    location: defAddr && defAddr.location ? { ...defAddr.location } : null,
     couponCode: state.cartPrefs.couponCode || '',
     payMethod: state.cartPrefs.payMethod || 'UPI',
     proofs: [],
@@ -2898,40 +2900,149 @@ function calcCheckoutTotals() {
   return { subtotal, bulkDiscount, couponDiscount, shipping, grandTotal, adminCommission };
 }
 
-async function autoFetchCheckoutLocation() {
-  const statusEl = document.getElementById('coLocStatus');
-  if (statusEl) statusEl.textContent = '📡 Detecting GPS location...';
-  if (!navigator.geolocation) {
-    if (statusEl) statusEl.textContent = 'GPS unavailable — please enter Pincode & Address manually.';
-    return;
-  }
-  navigator.geolocation.getCurrentPosition(async pos => {
-    try {
-      const { latitude, longitude } = pos.coords;
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
-      const data = await res.json();
-      const addr = data.address || {};
-      const pin = addr.postcode || '';
-      const formatted = [addr.house_number, addr.road, addr.suburb || addr.neighbourhood, addr.city || addr.town || addr.village, addr.state].filter(Boolean).join(', ');
-      if (pin) {
-        checkoutCtx.pincode = pin.replace(/\D/g, '').slice(0, 6);
-        const pinEl = document.getElementById('coPincode');
-        if (pinEl) pinEl.value = checkoutCtx.pincode;
-      }
-      if (formatted) {
-        checkoutCtx.address = formatted + (checkoutCtx.pincode ? ' - ' + checkoutCtx.pincode : '');
-        const addrEl = document.getElementById('coAddress');
-        if (addrEl) addrEl.value = checkoutCtx.address;
-      }
-      if (statusEl) statusEl.textContent = '✅ Location & Pincode auto-filled! You can edit if needed.';
-    } catch (e) {
-      if (statusEl) statusEl.textContent = 'Could not fetch address automatically — type Pincode to auto-fill city/state.';
+// Requests the device's best available GPS fix only after the user taps a location button.
+let locationCaptureBusy = false;
+let pendingSavedAddressLocation = null;
+
+function captureCurrentAddressFromDevice() {
+  return new Promise((resolve, reject) => {
+    if (!window.isSecureContext) {
+      reject(new Error('Location capture requires the secure HTTPS website.'));
+      return;
     }
-  }, () => {
-    if (statusEl) statusEl.textContent = 'Location permission denied — type 6-digit Pincode or address manually.';
-  }, { timeout: 8000 });
+    if (!navigator.geolocation) {
+      reject(new Error('This browser does not support GPS location. Enter your address manually.'));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+        const accuracyMeters = Math.max(1, Math.round(position.coords.accuracy || 0));
+        const reverseUrl = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
+          + encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude)
+          + '&zoom=18&addressdetails=1';
+        const response = await fetch(reverseUrl, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('GPS was detected, but the address service did not respond. Please try again or type your address.');
+        const result = await response.json();
+        if (result.error) throw new Error('Could not convert this GPS position into an address. Please type your address manually.');
+
+        const a = result.address || {};
+        const city = a.city || a.town || a.village || a.municipality || '';
+        const road = [a.house_number, a.building, a.road || a.pedestrian || a.residential || a.path]
+          .filter(Boolean).join(' ');
+        const locality = a.suburb || a.neighbourhood || a.quarter || a.residential || '';
+        const parts = [road, locality, a.city_district, city, a.district, a.state, a.postcode, a.country]
+          .filter(Boolean)
+          .filter((part, index, all) => all.indexOf(part) === index);
+        const address = parts.join(', ') || result.display_name || '';
+        if (!address) throw new Error('GPS was detected, but no readable address was returned. Please type your address manually.');
+
+        resolve({
+          address,
+          pincode: String(a.postcode || '').replace(/\D/g, '').slice(0, 6),
+          location: {
+            latitude,
+            longitude,
+            accuracyMeters,
+            capturedAt: new Date().toISOString()
+          }
+        });
+      } catch (error) {
+        reject(error);
+      }
+    }, error => {
+      if (error && error.code === 1) {
+        reject(new Error('Location permission was denied. Allow Location for this website in browser settings, or enter your address manually.'));
+      } else if (error && error.code === 2) {
+        reject(new Error('Your device could not determine its location. Turn on GPS/location services and try again.'));
+      } else if (error && error.code === 3) {
+        reject(new Error('GPS took too long. Try again outdoors with location services turned on.'));
+      } else {
+        reject(new Error('Could not detect your location. Enter your address manually.'));
+      }
+    }, {
+      enableHighAccuracy: true,
+      timeout: 25000,
+      maximumAge: 0
+    });
+  });
 }
 
+async function autoFetchCheckoutLocation() {
+  const statusEl = document.getElementById('coLocStatus');
+  const button = document.getElementById('checkoutUseLocationBtn');
+  if (locationCaptureBusy) return;
+  locationCaptureBusy = true;
+  if (button) { button.disabled = true; button.textContent = 'Detecting GPS…'; }
+  if (statusEl) statusEl.textContent = 'Requesting precise device location… Please allow the browser permission prompt.';
+  try {
+    const detected = await captureCurrentAddressFromDevice();
+    checkoutCtx.address = detected.address;
+    checkoutCtx.location = detected.location;
+    if (detected.pincode) checkoutCtx.pincode = detected.pincode;
+
+    const pinEl = document.getElementById('coPincode');
+    const addrEl = document.getElementById('coAddress');
+    if (pinEl) pinEl.value = checkoutCtx.pincode;
+    if (addrEl) addrEl.value = checkoutCtx.address;
+
+    if (statusEl) {
+      const pinNote = detected.pincode ? ' Pincode filled.' : ' Add your 6-digit pincode if missing.';
+      const accuracyNote = detected.location.accuracyMeters > 100
+        ? ' GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m); try again outdoors for a better fix.'
+        : ' GPS accuracy reported by device: ±' + detected.location.accuracyMeters + ' m.';
+      statusEl.textContent = '✅ Address detected.' + pinNote + accuracyNote + ' Check flat/house number and edit before continuing.';
+    }
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error && error.message ? error.message : 'Location could not be detected. Enter your address manually.';
+  } finally {
+    locationCaptureBusy = false;
+    if (button) { button.disabled = false; button.textContent = '📍 Use Current Location'; }
+  }
+}
+
+async function captureSavedDeliveryAddress() {
+  const statusEl = document.getElementById('savedAddrLocStatus');
+  const button = document.getElementById('savedUseLocationBtn');
+  const input = document.getElementById('newAddrInput');
+  if (locationCaptureBusy) return;
+  locationCaptureBusy = true;
+  if (button) { button.disabled = true; button.textContent = 'Detecting GPS…'; }
+  if (statusEl) statusEl.textContent = 'Requesting precise device location…';
+  try {
+    const detected = await captureCurrentAddressFromDevice();
+    pendingSavedAddressLocation = detected.location;
+    input.value = detected.address + (detected.pincode ? ', PIN: ' + detected.pincode : '');
+    const accuracyNote = detected.location.accuracyMeters > 100
+      ? 'GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m). Try again outdoors for a better fix.'
+      : 'Device GPS accuracy: ±' + detected.location.accuracyMeters + ' m.';
+    if (statusEl) statusEl.textContent = '✅ Address filled. ' + accuracyNote + ' Confirm house/flat details, then tap Add Address.';
+  } catch (error) {
+    if (statusEl) statusEl.textContent = error && error.message ? error.message : 'Location could not be detected. Type your address manually.';
+  } finally {
+    locationCaptureBusy = false;
+    if (button) { button.disabled = false; button.textContent = '📍 Use Current Location'; }
+  }
+}
+
+function saveNewDeliveryAddress() {
+  const input = document.getElementById('newAddrInput');
+  const value = input ? input.value.trim() : '';
+  if (!value) return showToast('Enter an address or use your current location first.');
+  state.user.addresses.push({
+    id: 'a' + Date.now(),
+    label: 'Saved',
+    line: value,
+    isDefault: false,
+    location: pendingSavedAddressLocation ? { ...pendingSavedAddressLocation } : null
+  });
+  pendingSavedAddressLocation = null;
+  saveState();
+  renderSubsection('account', 1);
+  showToast('Address added');
+}
 async function lookupIndiaPincode(pinVal) {
   const pin = String(pinVal || '').replace(/\D/g, '').slice(0, 6);
   checkoutCtx.pincode = pin;
@@ -2977,9 +3088,9 @@ function renderCheckoutModal() {
       <div class="info-card">
         <div class="row-between" style="margin-bottom:8px;">
           <strong>📍 Step 1: Delivery &amp; Contact Details</strong>
-          <button class="btn-sm-primary" onclick="autoFetchCheckoutLocation()">📍 Auto-Fetch Location</button>
+          <button class="btn-sm-primary" id="checkoutUseLocationBtn" onclick="autoFetchCheckoutLocation()">📍 Use Current Location</button>
         </div>
-        <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">Type 6-digit Pincode to auto-fill city/state, or tap Auto-Fetch.</div>
+        <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">Optional: tap Use Current Location and allow browser permission. GPS coordinates are sent to OpenStreetMap to find the address and saved with this order. You can edit the address before continuing.</div>
         <label class="muted">Full Name *</label>
         <input id="coName" value="${checkoutCtx.name}" placeholder="Enter your full name" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
@@ -3306,6 +3417,7 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
     confirmedAt: Date.now(),
     otp: String(Math.floor(1000 + Math.random() * 9000)),
     address: `${checkoutCtx.name} (${checkoutCtx.phone}, ${checkoutCtx.email}) — ${checkoutCtx.address}, PIN: ${checkoutCtx.pincode}`,
+    deliveryLocation: checkoutCtx.location ? { ...checkoutCtx.location } : null,
     linkedDepId
   };
   state.orders.unshift(order);
@@ -4397,8 +4509,12 @@ function renderAccountSub(panel, idx) {
         <span class="tag-pill">${a.isDefault ? 'Default' : 'Saved'}</span>
       </div>
     `).join('') + `
-      <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('newAddrInput').value.trim();if(v){state.user.addresses.push({id:'a'+Date.now(),label:'Saved',line:v,isDefault:false});saveState();renderSubsection('account',1);showToast('Address added');}">Add Address</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn-sm-primary" id="savedUseLocationBtn" onclick="captureSavedDeliveryAddress()">📍 Use Current Location</button>
+      </div>
+      <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">Location is optional. Browser permission is requested only when you tap the button; detected GPS coordinates are saved with this address.</div>
+      <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" oninput="pendingSavedAddressLocation=null" />
+      <button class="btn-primary" style="margin-top:8px;" onclick="saveNewDeliveryAddress()">Add Address</button>
     `;
   } else if (idx === 4) {
     const rec = state.products.filter(p => state.recentlyViewed.includes(p.id));
