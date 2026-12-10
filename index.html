@@ -2262,11 +2262,8 @@ function adminApproveSellerRequest() {
   kyc.allowedCategories = categories;
   kyc.pendingCategoryRequest = null;
   state.seller.needsReapproval = false;
-  state.seller.suspended = false;
-  state.seller.tempRemoved = false;
   state.products.forEach(product => {
     if (product.sellerId && categories.includes(product.category)) product.categoryBlocked = false;
-    if (product.sellerId) product.sellerRemoved = false;
   });
 
   pushAppNotification('Seller KYC Approved', 'Your Seller KYC request has been approved by Admin.');
