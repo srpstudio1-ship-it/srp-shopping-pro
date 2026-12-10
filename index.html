@@ -1245,6 +1245,11 @@
     .register{text-align:center;font-size:12.5px;color:var(--muted);margin-top:10px;}
     .register a{color:#A5B4FC;font-weight:700;text-decoration:none;}
     .header-auth-btn{padding:6px 11px;border-radius:10px;border:1px solid var(--border);background:rgba(99,102,241,0.16);color:#E0E7FF;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+    .input-eye-btn{position:absolute;right:10px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px;}
+    .hub-kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px;}
+    .hub-kpi-card{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
+    .hub-kpi-card .k-lbl{font-size:11px;color:var(--muted);}
+    .hub-kpi-card .k-val{font-size:15px;font-weight:800;margin-top:2px;}
   </style>
 </head>
 <body>
@@ -1412,6 +1417,7 @@
         <h2>My Account Hub</h2>
         <span class="hub-badge">20 Features</span>
       </div>
+      <div id="accountOverviewStrip"></div>
       <input type="text" id="accountFeatureSearch" placeholder="Search 20 user features (addresses, rewards, warranty, Hindi...)" oninput="renderFeatureScroller('account')" />
     </div>
     <div class="scroller-layout">
@@ -1442,6 +1448,7 @@
         <h2>Seller Hub &amp; Gallery Publisher</h2>
         <span class="hub-badge">35 Features</span>
       </div>
+      <div id="sellerOverviewStrip"></div>
       <input type="text" id="sellerFeatureSearch" placeholder="Search 35 seller features (publish photo, payout, stock, analytics...)" oninput="renderFeatureScroller('seller')" />
     </div>
     <div class="scroller-layout">
@@ -1911,7 +1918,7 @@ function switchUserAccount(key) {
   state.notifications = acc.notifications || [];
   state.seller = acc.seller || JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
   saveState();
-  updateCartBadge(); updateWishBadge(); updateNotifBadge();
+  updateBadges(); updateNotifBadge();
 updateAuthHeaderBtn();
   renderSubsection('account', 0);
   showToast('Switched to account: ' + key);
@@ -1935,7 +1942,7 @@ async function pullCloudSync(manual) {
     if (remote && Array.isArray(remote.products)) {
       state = Object.assign({}, DEFAULT_STATE, remote);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      renderHomeProducts(); updateCartBadge(); updateWishBadge(); updateNotifBadge(); updateAuthHeaderBtn();
+      renderHomeProducts(); updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
       if (manual) showToast('Synced latest store data from Cloud!');
     }
   } catch (e) {}
@@ -1995,8 +2002,14 @@ function renderAuthModal() {
       </div>
       <div class="input-box">
         <i class="fa-solid fa-lock"></i>
-        <input id="authPassInput" type="password" placeholder="Password" required>
+        <input id="authPassInput" type="password" placeholder="Password (min 6 chars)" required>
+        <button type="button" class="input-eye-btn" onclick="const el=document.getElementById('authPassInput');el.type=el.type==='password'?'text':'password';this.innerHTML=el.type==='password'?'<i class=\'fa-solid fa-eye\'></i>':'<i class=\'fa-solid fa-eye-slash\'></i>';" title="Show/Hide Password"><i class="fa-solid fa-eye"></i></button>
       </div>
+      ${authMode === 'register' ? `
+      <div class="input-box">
+        <i class="fa-solid fa-shield-halved"></i>
+        <input id="authPassConfirm" type="password" placeholder="Confirm Password" required>
+      </div>` : ''}
       <div class="remember-forgot-box">
         <label for="remember">
           <input type="checkbox" id="remember" checked>
@@ -2029,6 +2042,10 @@ function renderAuthModal() {
 async function submitAuthForm() {
   const userKey = (document.getElementById('authUserInput').value || '').trim().toLowerCase();
   const pass = (document.getElementById('authPassInput').value || '').trim();
+  if (authMode === 'register') {
+    const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value.trim()) || '';
+    if (pass !== conf) return showToast('❌ Passwords do not match!');
+  }
   if (!userKey || userKey.length < 3) return showToast('Enter a valid Username or Email (min 3 chars).');
   if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
 
@@ -2112,7 +2129,7 @@ function signOutUser() {
   state.cart = [];
   state.wishlist = [];
   saveState();
-  updateCartBadge(); updateWishBadge(); updateNotifBadge(); updateAuthHeaderBtn();
+  updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
   if (currentView === 'account') renderSubsection('account', 0);
   closeModal('authModal');
   showToast('Signed out successfully!');
@@ -4172,7 +4189,44 @@ const ADMIN_FEATURES = [
   'User Account Control (Suspend / Remove / Logout)'
 ];
 
+function renderHubOverviewStrips() {
+  const accEl = document.getElementById('accountOverviewStrip');
+  if (accEl) {
+    const signedIn = !!state.activeAccountKey;
+    accEl.innerHTML = `
+      <div class="info-card" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <strong>${signedIn ? '👤 ' + (state.user.name || state.activeAccountKey) : '👋 Guest Shopper (Not Signed In)'}</strong>
+          <div class="muted" style="font-size:11.5px;">${signedIn ? state.activeAccountKey + ' • Role: ' + (state.user.role || 'user').toUpperCase() : 'Sign in to buy products, track orders &amp; save wallet balance.'}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-sm-primary" onclick="openAuthModal(false,'user')">${signedIn ? '🔄 Switch / Auth' : '🔐 Login / Register'}</button>
+          ${signedIn ? `<button class="btn-rose" onclick="signOutUser()">🚪 Sign Out</button>` : ''}
+        </div>
+      </div>
+      <div class="hub-kpi-strip">
+        <div class="hub-kpi-card"><div class="k-lbl">SRP Wallet</div><div class="k-val">₹${(state.walletBalance || 0).toLocaleString('en-IN')}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">SRP Coins</div><div class="k-val">${state.user.coins || 0} 🪙</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Orders</div><div class="k-val">${(state.orders || []).length}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Wishlist</div><div class="k-val">${(state.wishlist || []).length}</div></div>
+      </div>`;
+  }
+  const selEl = document.getElementById('sellerOverviewStrip');
+  if (selEl) {
+    const kyc = state.seller.kyc || {};
+    const myLive = state.products.filter(p => !p.pendingApproval && !p.categoryBlocked && !p.sellerRemoved).length;
+    selEl.innerHTML = `
+      <div class="hub-kpi-strip">
+        <div class="hub-kpi-card"><div class="k-lbl">Govt KYC Status</div><div class="k-val" style="color:${kyc.verified ? '#34D399' : '#FBBF24'};">${kyc.verified ? '✅ Verified' : (kyc.submitted ? '⏳ Pending' : '🔒 Required')}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Payout Balance</div><div class="k-val">₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Live Catalog</div><div class="k-val">${myLive} SKUs</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Seller Tier</div><div class="k-val">${state.admin.sellerTier || 'Gold'}</div></div>
+      </div>`;
+  }
+}
+
 function renderFeatureScroller(hub) {
+  if (hub === 'account' || hub === 'seller') renderHubOverviewStrips();
   const list = hub === 'account' ? ACCOUNT_FEATURES : hub === 'seller' ? SELLER_FEATURES : ADMIN_FEATURES;
   const searchEl = document.getElementById(hub + 'FeatureSearch');
   const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
@@ -4292,11 +4346,23 @@ function renderAccountSub(panel, idx) {
     body = `<div class="info-card"><label class="muted">Enter Gift Code (try <b>SRP100</b>)</label><input id="accGiftCode" placeholder="SRP100" /><button class="btn-emerald" style="margin-top:8px;" onclick="const c=(document.getElementById('accGiftCode').value||'').trim().toUpperCase();if(c==='SRP100'&&!state.user.giftRedeemed){state.user.giftRedeemed=true;state.walletBalance+=100;state.walletTransactions.unshift({id:'GC-'+Date.now(),type:'CREDIT',amount:100,note:'Gift Card SRP100',date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('₹100 credited to Wallet!');}else{showToast('Invalid or already redeemed code');}">Redeem Gift Card</button></div>`;
   } else if (idx === 17) {
     const cmp = state.products.slice(0, 4);
-    body = `<div class="info-card">${cmp.map(p => `<div class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border);"><span>${p.name}</span><strong>₹${p.price} • ${p.rating}★</strong></div>`).join('')}</div>`;
+    body = `<div class="info-card">${cmp.map(p => `<div class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border);"><span>${p.name}</span><strong>₹${p.price} • ${p.rating}★</strong><button class="btn-sm-ghost" onclick="openPdp('${p.id}')">View</button></div>`).join('')}</div>`;
+  } else if (idx === 18) {
+    body = `<div class="info-card"><strong>Download Personal Account Data (JSON)</strong><p class="muted" style="margin:6px 0 10px;">Export your profile, addresses, wallet ledger, orders &amp; wishlist as a portable JSON file.</p><button class="btn-sm-primary" onclick="exportUserDataJson()">⬇ Export My Data (.json)</button></div>`;
   } else {
-    body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history or reset account preferences.</p><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();showToast('History & wishlist cleared');">Clear Browsing History</button></div>`;
+    body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history or sign out of this device.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}</div></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
+}
+
+function exportUserDataJson() {
+  const payload = { user: state.user, walletBalance: state.walletBalance, walletTransactions: state.walletTransactions, orders: state.orders, wishlist: state.wishlist };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `srp-account-${(state.user.email || 'user').replace(/[^a-z0-9]/gi, '_')}.json`;
+  a.click();
+  showToast('Account data exported as JSON!');
 }
 
 function handleSellerGalleryUpload(input, targetHub) {
@@ -4543,8 +4609,35 @@ function renderSellerSub(panel, idx) {
     body = `<div class="info-card"><strong>${title}</strong><input id="selAct_${idx}" placeholder="Enter buyer phone / staff email / support issue..." style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('selAct_${idx}').value.trim();if(v){state.admin.logs.unshift('${title}: '+v);saveState();renderSubsection('seller',${idx});showToast('${title} saved!');}">Save Record</button></div>`;
   } else if (idx === 34) {
     body = `<div class="info-card"><h3>Instant Payout Balance: ₹${state.seller.payoutBalance.toLocaleString('en-IN')}</h3><button class="btn-emerald" style="margin-top:8px;" onclick="if(state.seller.payoutBalance>0){const amt=state.seller.payoutBalance;state.seller.payoutBalance=0;state.admin.logs.unshift('Instant payout ₹'+amt+' to '+state.seller.bankUpi);saveState();renderSubsection('seller',34);showToast('Instant payout ₹'+amt+' initiated!');}else{showToast('No balance to withdraw');}">Withdraw Instantly</button></div>`;
+  } else if (idx === 21) {
+    body = `
+      <div class="info-card">
+        <strong>📦 Standard Electronics Packaging Checklist</strong>
+        <p class="muted" style="margin:6px 0;">Follow SRP Packaging Rules to avoid damage claims &amp; penalties:</p>
+        <div style="font-size:12.5px;line-height:1.7;">
+          • Use 3-layer Anti-Static Bubble Wrap for TWS, Speakers &amp; Power Banks.<br/>
+          • Seal outer corrugated box with tamper-evident SRP tape.<br/>
+          • Paste printed Shipping Label (Feature #6) flat on top face.<br/>
+          • Include GST Invoice inside parcel (Admin #39).
+        </div>
+        <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.packagingAgreed=true;saveState();showToast('Packaging SOP confirmed!');">${state.seller.packagingAgreed ? '✅ SOP Confirmed' : 'Confirm Packaging SOP'}</button>
+      </div>`;
+  } else if (idx === 32) {
+    const tier = state.admin.sellerTier || 'Gold';
+    body = `
+      <div class="info-card">
+        <div class="row-between"><strong>🏅 Current Seller Tier: ${tier}</strong><span class="tag-pill">${tier} Partner</span></div>
+        <p class="muted" style="margin-top:6px;">• Zero-delay dispatch bonus: Active<br/>• Commission Rate: ${state.admin.commissionRate}%<br/>• Priority Flash Deal eligibility: ${tier === 'Gold' || tier === 'Platinum' ? 'Unlocked' : 'Locked'}</p>
+      </div>`;
+  } else if (idx === 33) {
+    body = `
+      <div class="info-card">
+        <strong>📜 Marketplace Policy Updates (2026)</strong>
+        <p class="muted" style="margin:6px 0;">1. Govt KYC &amp; Category Lock: Sellers may only list items in Admin-approved categories.<br/>2. 48-Hour Replacement Cancel Window &amp; Out-of-Stock Wallet Refunds.<br/>3. 1% TCS &amp; 18% GST invoice compliance on all orders.</p>
+        <button class="btn-sm-primary" onclick="state.seller.acknowledgedPolicy=true;saveState();renderSubsection('seller',33);showToast('Marketplace policy acknowledged!');">${state.seller.acknowledgedPolicy ? '✅ Policy Acknowledged' : 'Acknowledge Policies'}</button>
+      </div>`;
   } else {
-    body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName} • Tier: Gold Verified Seller • Packaging: Anti-Static Bubble Mailer • Policy: 7-Day Replacement</p><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.acknowledgedPolicy=true;saveState();showToast('${title} verified &amp; synced!');">Acknowledge &amp; Sync</button></div>`;
+    body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName || 'Not Set'} • Tier: ${state.admin.sellerTier || 'Gold'}</p></div>`;
   }
   const sellerStatusBanner = (state.seller.suspended || state.seller.tempRemoved || state.seller.needsReapproval)
     ? `<div class="info-card" style="border-color:rgba(244,63,94,0.6);background:rgba(244,63,94,0.12);margin-bottom:10px;">
