@@ -1256,7 +1256,15 @@
     .srp-location-map-help{font-size:11px;color:var(--muted);margin:6px 0 8px;}
     .srp-location-map-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
     .srp-location-map-actions button{flex:1;min-width:145px;}
-    @media(max-width:420px){.srp-location-map{height:270px;}}
+    .srp-map-search{display:flex;gap:7px;align-items:stretch;margin:8px 0;}
+    .srp-map-search input{min-width:0;flex:1;}
+    .srp-map-search button{flex:none;min-width:76px;}
+    .srp-map-results{display:grid;gap:5px;margin:0 0 8px;}
+    .srp-map-results:empty{display:none;}
+    .srp-map-result{width:100%;text-align:left;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:12px;cursor:pointer;}
+    .srp-map-layer-note{font-size:11px;color:var(--muted);margin:4px 0;}
+    .leaflet-control-layers{border-radius:9px!important;}
+    @media(max-width:420px){.srp-location-map{height:270px;}.srp-map-search input{font-size:12px;}}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -2241,6 +2249,33 @@ async function signOutUser() {
   showToast('Signed out successfully!');
 }
 
+function adminApproveSellerRequest() {
+  if (!state.seller) state.seller = {};
+  if (!state.seller.kyc || typeof state.seller.kyc !== 'object') state.seller.kyc = {};
+  const kyc = state.seller.kyc;
+  const categories = Array.isArray(kyc.pendingCategoryRequest) && kyc.pendingCategoryRequest.length
+    ? kyc.pendingCategoryRequest.slice()
+    : (Array.isArray(kyc.allowedCategories) ? kyc.allowedCategories.slice() : []);
+
+  kyc.verified = true;
+  kyc.submitted = true;
+  kyc.allowedCategories = categories;
+  kyc.pendingCategoryRequest = null;
+  state.seller.needsReapproval = false;
+  state.seller.suspended = false;
+  state.seller.tempRemoved = false;
+  state.products.forEach(product => {
+    if (product.sellerId && categories.includes(product.category)) product.categoryBlocked = false;
+    if (product.sellerId) product.sellerRemoved = false;
+  });
+
+  pushAppNotification('Seller KYC Approved', 'Your Seller KYC request has been approved by Admin.');
+  saveState();
+  renderHomeProducts();
+  renderSubsection('admin', 3);
+  showToast('✅ Seller KYC approved and saved!');
+}
+
 // ==================== ADMIN #51 & #52 SELLER / USER ACCOUNT CONTROL ====================
 function adminToggleSellerSuspend() {
   state.seller.suspended = !state.seller.suspended;
@@ -3006,6 +3041,61 @@ function setDeliveryMapPoint(latitude, longitude, context, options = {}) {
     : '📍 Pin selected. Drag it to your building entrance, then tap “Get Address + PIN”.');
 }
 
+function searchIndiaDeliveryPlace(context) {
+  const inputId = context === 'checkout' ? 'checkoutMapSearch' : 'savedMapSearch';
+  const resultsId = context === 'checkout' ? 'checkoutMapSearchResults' : 'savedMapSearchResults';
+  const input = document.getElementById(inputId);
+  const results = document.getElementById(resultsId);
+  const query = input ? input.value.trim() : '';
+  if (!query) {
+    deliveryLocationStatus(context, 'Type an Indian address, locality, landmark or 6-digit PIN code to search.');
+    return;
+  }
+  if (results) results.textContent = 'Searching India…';
+  deliveryLocationStatus(context, 'Searching Indian places…');
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&addressdetails=1&limit=6&q='
+    + encodeURIComponent(query);
+  fetch(url, { headers: { Accept: 'application/json' } })
+    .then(response => {
+      if (!response.ok) throw new Error('Address search is temporarily unavailable. Try again or place the pin manually.');
+      return response.json();
+    })
+    .then(found => {
+      if (!results) return;
+      results.replaceChildren();
+      if (!Array.isArray(found) || !found.length) {
+        results.textContent = 'No Indian match found. Try a nearby area, landmark or PIN code.';
+        deliveryLocationStatus(context, 'No result found. You can still zoom and tap the map to place your pin.');
+        return;
+      }
+      found.forEach(place => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'srp-map-result';
+        item.setAttribute('role', 'option');
+        item.textContent = place.display_name || 'Indian location';
+        item.addEventListener('click', () => {
+          const lat = Number(place.lat);
+          const lon = Number(place.lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+          if (results) results.replaceChildren();
+          if (input) input.value = place.display_name || query;
+          if (srpDeliveryMap && srpDeliveryMapContext === context) {
+            srpDeliveryMap.setView([lat, lon], 17);
+            setDeliveryMapPoint(lat, lon, context, { source: 'map', zoom: 17 });
+          }
+          deliveryLocationStatus(context, '📍 Search result selected. Drag the pin to your exact building entrance, then tap “Get Address + PIN for Pin”.');
+        });
+        results.appendChild(item);
+      });
+      deliveryLocationStatus(context, 'Choose the correct search result, then adjust the pin to your exact delivery entrance.');
+    })
+    .catch(error => {
+      if (results) results.textContent = error.message || 'Search failed.';
+      deliveryLocationStatus(context, error.message || 'Search failed. Place a pin manually.');
+    });
+}
+
 function initDeliveryLocationMap(context) {
   const mapId = context === 'checkout' ? 'checkoutLocationMap' : 'savedDeliveryLocationMap';
   const mapElement = document.getElementById(mapId);
@@ -3022,11 +3112,25 @@ function initDeliveryLocationMap(context) {
   }
   srpDeliveryMapContext = context;
   const initial = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
-  srpDeliveryMap = L.map(mapElement, { scrollWheelZoom: true, tap: true });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  srpDeliveryMap = L.map(mapElement, {
+    scrollWheelZoom: true,
+    tap: true,
+    maxBounds: SRP_INDIA_BOUNDS,
+    maxBoundsViscosity: 0.75
+  });
+  const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-  }).addTo(srpDeliveryMap);
+  });
+  const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+  });
+  satelliteLayer.addTo(srpDeliveryMap);
+  L.control.layers({
+    'Satellite': satelliteLayer,
+    'Street map': streetLayer
+  }, null, { collapsed: true, position: 'topright' }).addTo(srpDeliveryMap);
 
   if (initial && Number.isFinite(Number(initial.latitude)) && Number.isFinite(Number(initial.longitude))) {
     srpDeliveryMap.fitBounds(SRP_INDIA_BOUNDS, { padding: [8, 8] });
@@ -3237,7 +3341,13 @@ function renderCheckoutModal() {
           <button class="btn-sm-primary" id="checkoutUseLocationBtn" onclick="autoFetchCheckoutLocation()">📍 Use Current Location</button>
         </div>
         <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">The map opens over India. Tap anywhere to drop a pin, drag it to the building entrance, or use your device GPS. Then get the street address and PIN code.</div>
-        <div id="checkoutLocationMap" class="srp-location-map" aria-label="India delivery location map"></div>
+        <div class="srp-map-search">
+          <input id="checkoutMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" />
+          <button class="btn-sm-primary" onclick="searchIndiaDeliveryPlace('checkout')">Search</button>
+        </div>
+        <div id="checkoutMapSearchResults" class="srp-map-results" role="listbox"></div>
+        <div class="srp-map-layer-note">Satellite view opens by default. Use the layer switch on the map to change to street map.</div>
+        <div id="checkoutLocationMap" class="srp-location-map" aria-label="India satellite delivery location map"></div>
         <div class="srp-location-map-help">Tap the map or drag the pin to choose the exact delivery point. Map data © OpenStreetMap contributors.</div>
         <div class="srp-location-map-actions">
           <button class="btn-sm-primary" id="checkoutResolvePinBtn" onclick="resolveSelectedDeliveryPin('checkout')">✓ Get Address + PIN for Pin</button>
@@ -4665,7 +4775,13 @@ function renderAccountSub(panel, idx) {
         <button class="btn-sm-primary" id="savedUseLocationBtn" onclick="captureSavedDeliveryAddress()">📍 Use Current Location</button>
       </div>
       <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">The map opens over India. Tap to drop a pin or use GPS, drag it to the delivery entrance, then get the address and 6-digit PIN code.</div>
-      <div id="savedDeliveryLocationMap" class="srp-location-map" aria-label="India saved delivery address map"></div>
+      <div class="srp-map-search">
+        <input id="savedMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" />
+        <button class="btn-sm-primary" onclick="searchIndiaDeliveryPlace('saved')">Search</button>
+      </div>
+      <div id="savedMapSearchResults" class="srp-map-results" role="listbox"></div>
+      <div class="srp-map-layer-note">Satellite view opens by default. Use the layer switch on the map to change to street map.</div>
+      <div id="savedDeliveryLocationMap" class="srp-location-map" aria-label="India satellite saved delivery address map"></div>
       <div class="srp-location-map-help">Tap the map or drag the pin to select your delivery point. Map data © OpenStreetMap contributors.</div>
       <div class="srp-location-map-actions">
         <button class="btn-sm-primary" id="savedResolvePinBtn" onclick="resolveSelectedDeliveryPin('saved')">✓ Get Address + PIN for Pin</button>
@@ -5216,7 +5332,7 @@ function renderAdminSub(panel, idx) {
         <p class="muted" style="margin-top:4px;">Currently Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
         ${kyc.pendingCategoryRequest ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${kyc.pendingCategoryRequest.join(', ')}</b></p>` : ''}
         <div style="display:flex;gap:8px;margin-top:10px;">
-          <button class="btn-emerald" onclick="state.seller.kyc.verified=true;state.seller.kyc.allowedCategories=${JSON.stringify(reqCats)};state.seller.kyc.pendingCategoryRequest=null;state.products.forEach(p=>{if(state.seller.kyc.allowedCategories.includes(p.category))p.categoryBlocked=false;});saveState();renderHomeProducts();renderSubsection('admin',3);showToast('Seller KYC & Categories Approved!');">Approve KYC &amp; Categories</button>
+          <button class="btn-emerald" onclick="adminApproveSellerRequest()">Approve KYC &amp; Categories</button>
           <button class="btn-rose" onclick="state.seller.kyc.verified=false;saveState();renderSubsection('admin',3);showToast('Seller KYC Revoked');">Revoke KYC</button>
         </div>
       </div>`;
@@ -5362,7 +5478,7 @@ function renderAdminSub(panel, idx) {
           <button class="btn-rose" onclick="adminToggleSellerSuspend()">${state.seller.suspended ? '✅ Unsuspend Seller' : '🚫 Suspend Seller'}</button>
           <button class="btn-sm-ghost" onclick="adminToggleSellerTempRemove()">${state.seller.tempRemoved ? '♻️ Restore Temp Removed' : '⏸️ Temp Remove Seller'}</button>
           <button class="btn-sm-primary" onclick="adminForceSellerLogout()">🚪 Force Log Out &amp; Reset Basic Details</button>
-          ${!kyc.verified && kyc.submitted ? `<button class="btn-sm-primary" onclick="state.seller.kyc.verified=true;state.seller.needsReapproval=false;saveState();renderSubsection('admin',50);showToast('Seller re-approved!');">✅ Approve Seller Request</button>` : ''}
+          ${!kyc.verified && kyc.submitted ? `<button class="btn-sm-primary" onclick="adminApproveSellerRequest()">✅ Approve Seller Request</button>` : ''}
         </div>
       </div>`;
   } else if (idx === 51) {
