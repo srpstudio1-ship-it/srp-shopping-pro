@@ -1259,6 +1259,13 @@
     </div>
 
     <div class="upr-actions">
+      <button class="icon-btn" id="openNotifBtn" title="Notifications" onclick="openNotifModal()">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="badge-count" id="notifBadge">0</span>
+      </button>
       <button class="icon-btn" id="openWishlistBtn" title="Wishlist">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
@@ -1544,6 +1551,16 @@
   <div class="modal-sheet" id="proofPreviewContent" style="max-width:520px;"></div>
 </div>
 
+<!-- NOTIFICATION CENTER MODAL -->
+<div class="modal-backdrop" id="notifModal">
+  <div class="modal-sheet" id="notifContent" style="max-width:520px;"></div>
+</div>
+
+<!-- 3-STEP BUY NOW / CHECKOUT MODAL -->
+<div class="modal-backdrop" id="checkoutModal">
+  <div class="modal-sheet" id="checkoutContent" style="max-width:600px;"></div>
+</div>
+
 <!-- SRP AI MODAL -->
 <div class="modal-backdrop" id="aiModal">
   <div class="modal-sheet">
@@ -1643,26 +1660,26 @@ function buildPhotos(title, brand, accent, type) {
 }
 
 const INITIAL_PRODUCTS = [
-  { id: 'p1', name: 'boAt Airdopes 141 TWS Earbuds', brand: 'boAt', category: 'Earbuds', price: 999, mrp: 2990, rating: 4.3, reviewsCount: 14250, stock: 45, desc: '42H total playback with ASAP fast charge (5 min = 75 min), ENx crystal-clear call tech, IPX4 sweat resistance, and low-latency BEAST mode.', specs: { Driver: '8mm Dynamic', Playback: '42 Hours', Bluetooth: 'v5.1', WaterResistance: 'IPX4', Charging: 'USB Type-C' }, photos: buildPhotos('boAt Airdopes 141', 'boAt', '#6366F1', 'Earbuds'), reviews: [{ user: 'Rahul S.', rating: 5, text: 'Best bass and battery backup under ₹1000!' }, { user: 'Priya M.', rating: 4, text: 'Calling mic is super clear outdoors.' }] },
-  { id: 'p2', name: 'boAt Airdopes 163 TWS Earbuds', brand: 'boAt', category: 'Earbuds', price: 899, mrp: 2490, rating: 4.1, reviewsCount: 5400, stock: 60, desc: '13mm punchy audio drivers, 40 hours battery life, IWP instant wake & pair, and smooth touch controls.', specs: { Driver: '13mm Drivers', Playback: '40 Hours', Bluetooth: 'v5.3', WaterResistance: 'IPX5', Charging: 'USB Type-C' }, photos: buildPhotos('boAt Airdopes 163', 'boAt', '#EC4899', 'Earbuds'), reviews: [{ user: 'Amit K.', rating: 4, text: 'Light weight and fits comfortably.' }] },
-  { id: 'p3', name: 'boAt Airdopes Plus 224 Spatial', brand: 'boAt', category: 'Earbuds', price: 1199, mrp: 3490, rating: 4.4, reviewsCount: 7300, stock: 30, desc: 'Immersive spatial audio with 60H playback, Quad Mics AI-ENx noise cancellation, Bluetooth v6.0, and Google Fast Pair.', specs: { Driver: '13mm Spatial', Playback: '60 Hours', Bluetooth: 'v6.0', Mics: 'Quad AI-ENx', Charging: 'Type-C ASAP' }, photos: buildPhotos('boAt Airdopes Plus 224', 'boAt', '#8B5CF6', 'Earbuds'), reviews: [{ user: 'Vikram D.', rating: 5, text: '60H battery literally lasts two weeks!' }] },
-  { id: 'p4', name: 'Realme Buds Air 5 (50dB ANC)', brand: 'Realme', category: 'Earbuds', price: 2999, mrp: 4999, rating: 4.6, reviewsCount: 8920, stock: 22, desc: 'Flagship 50dB Active Noise Cancellation, 12.4mm Mega Titanized driver, 38 hours total battery, and 45ms super low latency.', specs: { Driver: '12.4mm Titanized', ANC: '50dB Active', Playback: '38 Hours', Bluetooth: 'v5.3', Charging: 'USB Type-C' }, photos: buildPhotos('Realme Buds Air 5', 'Realme', '#F59E0B', 'Earbuds'), reviews: [{ user: 'Neha R.', rating: 5, text: 'ANC blocks metro noise completely.' }] },
-  { id: 'p5', name: 'OnePlus Bullets Wireless Z2', brand: 'OnePlus', category: 'Neckbands', price: 1999, mrp: 2299, rating: 4.5, reviewsCount: 41200, stock: 50, desc: '12.4mm bass-heavy drivers, 10 minutes charge gives 20 hours playback, 30H total battery, IP55 water & sweat resistant.', specs: { Driver: '12.4mm Dynamic', FastCharge: '10 min = 20 Hrs', Playback: '30 Hours', Rating: 'IP55', Charging: 'USB Type-C' }, photos: buildPhotos('OnePlus Bullets Z2', 'OnePlus', '#EF4444', 'Neckbands'), reviews: [{ user: 'Saurabh T.', rating: 5, text: 'King of neckbands! Fast charge is unbeatable.' }] },
-  { id: 'p6', name: 'boAt Rockerz 110 Neckband', brand: 'boAt', category: 'Neckbands', price: 999, mrp: 2490, rating: 4.2, reviewsCount: 9100, stock: 75, desc: '40H talktime, Bluetooth v5.3, 10mm signature drivers, magnetic earbuds, and dual-device pairing.', specs: { Driver: '10mm Dynamic', Playback: '40 Hours', Bluetooth: 'v5.3', Weight: '40g', Charging: 'Type-C' }, photos: buildPhotos('boAt Rockerz 110', 'boAt', '#06B6D4', 'Neckbands'), reviews: [{ user: 'Deepak V.', rating: 4, text: 'Great value for office calls.' }] },
-  { id: 'p7', name: 'boAt Rockerz 255 Z Plus', brand: 'boAt', category: 'Neckbands', price: 1299, mrp: 3990, rating: 4.4, reviewsCount: 18500, stock: 38, desc: '50 hours massive playback, ENx environmental noise cancellation, ASAP charge, and magnetic power buds.', specs: { Driver: '10mm Drivers', Playback: '50 Hours', Bluetooth: 'v5.3', Rating: 'IPX5', Charging: 'Type-C' }, photos: buildPhotos('Rockerz 255 Z Plus', 'boAt', '#10B981', 'Neckbands'), reviews: [{ user: 'Karan J.', rating: 5, text: 'Solid build and crisp vocals.' }] },
-  { id: 'p8', name: 'boAt Rockerz 301 Neckband', brand: 'boAt', category: 'Neckbands', price: 1399, mrp: 2990, rating: 4.3, reviewsCount: 4100, stock: 29, desc: '13mm large drivers, Bluetooth v5.4, 40H playback, spatial clarity, and ergonomic neckband comfort.', specs: { Driver: '13mm Large', Playback: '40 Hours', Bluetooth: 'v5.4', Range: '10m', Charging: 'Type-C' }, photos: buildPhotos('boAt Rockerz 301', 'boAt', '#8B5CF6', 'Neckbands'), reviews: [{ user: 'Anjali P.', rating: 4, text: 'Very comfortable for long travel.' }] },
-  { id: 'p9', name: 'boAt Stone 352 Bluetooth Speaker', brand: 'boAt', category: 'Speakers', price: 1399, mrp: 3490, rating: 4.2, reviewsCount: 12974, stock: 34, desc: '10W RMS stereo sound, IPX7 waterproof cylindrical body, 12 hours playback, and TWS pairing for 2X stereo.', specs: { Output: '10W RMS', Waterproof: 'IPX7', Playback: '12 Hours', Modes: 'BT / AUX / TF', Charging: 'Type-C' }, photos: buildPhotos('boAt Stone 352', 'boAt', '#F59E0B', 'Speakers'), reviews: [{ user: 'Manish G.', rating: 5, text: 'Loud room-filling sound and waterproof!' }] },
-  { id: 'p10', name: 'boAt Stone R 20W RGB Speaker', brand: 'boAt', category: 'Speakers', price: 2199, mrp: 4990, rating: 4.5, reviewsCount: 3200, stock: 18, desc: '20W Signature Sound with dynamic RGB LED lights, ergonomic carry handle, IPX4 splashproof, BT v5.4 & TWS.', specs: { Output: '20W RMS', Lighting: 'Dynamic RGB', Playback: '8 Hours', Bluetooth: 'v5.4', Charging: 'Type-C' }, photos: buildPhotos('boAt Stone R 20W', 'boAt', '#EC4899', 'Speakers'), reviews: [{ user: 'Rohan B.', rating: 5, text: 'RGB lights look awesome at night parties.' }] },
-  { id: 'p11', name: 'JBL Go 3 Portable Speaker', brand: 'JBL', category: 'Speakers', price: 2799, mrp: 3999, rating: 4.7, reviewsCount: 25400, stock: 15, desc: 'Original JBL Pro Sound in an ultra-portable fabric design, IP67 waterproof and dustproof, integrated loop.', specs: { Output: '4.2W Pro Sound', Protection: 'IP67', Playback: '5 Hours', Bluetooth: 'v5.1', Charging: 'Type-C' }, photos: buildPhotos('JBL Go 3', 'JBL', '#F97316', 'Speakers'), reviews: [{ user: 'Siddharth N.', rating: 5, text: 'Premium JBL clarity, fits in pocket.' }] },
-  { id: 'p12', name: 'boAt Bassheads 211 Wired', brand: 'boAt', category: 'Handsfree', price: 299, mrp: 999, rating: 4.1, reviewsCount: 31200, stock: 120, desc: '10mm dynamic drivers, 3.5mm gold-plated jack, inline HD microphone, and tangle-free braided cable.', specs: { Driver: '10mm', Connector: '3.5mm Jack', Mic: 'Inline HD', Weight: '36g', Warranty: '1 Year' }, photos: buildPhotos('Bassheads 211', 'boAt', '#6366F1', 'Handsfree'), reviews: [{ user: 'Pooja S.', rating: 4, text: 'Best budget wired earphones for study.' }] },
-  { id: 'p13', name: 'boAt Bassheads 300C Type-C', brand: 'boAt', category: 'Handsfree', price: 530, mrp: 1290, rating: 4.2, reviewsCount: 6800, stock: 80, desc: 'Direct USB Type-C wired earphones for modern Android & iPhone 15/16 series, 10mm drivers with passive noise isolation.', specs: { Driver: '10mm', Connector: 'USB Type-C', Weight: '30g', Controls: 'Volume + Call', Warranty: '1 Year' }, photos: buildPhotos('Bassheads 300C', 'boAt', '#10B981', 'Handsfree'), reviews: [{ user: 'Tarun M.', rating: 4, text: 'Works directly on Type-C phones without DAC.' }] },
-  { id: 'p14', name: 'Samsung Original EHS64 Handsfree', brand: 'Samsung', category: 'Handsfree', price: 449, mrp: 799, rating: 4.3, reviewsCount: 19400, stock: 95, desc: 'Crystal-clear voice call handsfree with ergonomic ear-tip fit, 3.5mm jack, and inline answer/volume button.', specs: { Connector: '3.5mm', Mic: 'Built-in', Cable: '1.2m Tangle-Free', Weight: '14g', Warranty: '6 Months' }, photos: buildPhotos('Samsung EHS64', 'Samsung', '#38BDF8', 'Handsfree'), reviews: [{ user: 'Nitin A.', rating: 5, text: 'Super clear mic for online classes.' }] },
-  { id: 'p15', name: 'boAt WCD 20W PD Fast Charger', brand: 'boAt', category: 'Chargers', price: 599, mrp: 1299, rating: 4.3, reviewsCount: 12600, stock: 70, desc: '20W USB-C Power Delivery fast wall adapter compatible with iPhone & Android, BIS certified with Smart IC surge protection.', specs: { Output: '20W PD 3.0', Port: '1x USB-C', Safety: 'BIS Certified', Input: '100-240V AC', Warranty: '2 Years' }, photos: buildPhotos('boAt 20W PD', 'boAt', '#F59E0B', 'Chargers'), reviews: [{ user: 'Harsh K.', rating: 4, text: 'Charges iPhone 11 0-50% in 30 mins.' }] },
-  { id: 'p16', name: 'Portronics Adapto 33W GaN Charger', brand: 'Portronics', category: 'Chargers', price: 799, mrp: 1999, rating: 4.4, reviewsCount: 8400, stock: 55, desc: 'Compact 33W GaN dual-port charger (USB-C PD + USB-A QC 3.0), cool thermal operation, Indian plug.', specs: { Output: '33W GaN', Ports: 'USB-C + USB-A', Tech: 'PPS / PD 3.0', Certification: 'BIS', Warranty: '1 Year' }, photos: buildPhotos('Portronics 33W GaN', 'Portronics', '#6366F1', 'Chargers'), reviews: [{ user: 'Gaurav L.', rating: 5, text: 'Very compact, charges two phones easily.' }] },
-  { id: 'p17', name: 'Anker 65W GaN Prime 3-Port', brand: 'Anker', category: 'Chargers', price: 2899, mrp: 4999, rating: 4.8, reviewsCount: 5100, stock: 20, desc: 'Ultra-compact 65W GaN charger with 2x USB-C and 1x USB-A, powers MacBook, iPad, and smartphone simultaneously.', specs: { Output: '65W Max', Ports: '2x USB-C, 1x USB-A', Safety: 'ActiveShield 2.0', Tech: 'GaNPrime', Warranty: '18 Months' }, photos: buildPhotos('Anker 65W GaN', 'Anker', '#06B6D4', 'Chargers'), reviews: [{ user: 'Devansh R.', rating: 5, text: 'Replaces my laptop brick + phone charger.' }] },
-  { id: 'p18', name: 'Xiaomi Power Bank 4i 20000mAh', brand: 'Xiaomi', category: 'Power Banks', price: 2399, mrp: 3999, rating: 4.5, reviewsCount: 15630, stock: 42, desc: '20000mAh high-density Li-Polymer battery with 33W SonicCharge two-way PD fast charging and triple output ports.', specs: { Capacity: '20000mAh', Output: '33W Max PD', Ports: '2x USB-A, 1x USB-C', Safety: '12-Layer Shield', Warranty: '1 Year' }, photos: buildPhotos('Xiaomi 4i 20000mAh', 'Xiaomi', '#3B82F6', 'Power Banks'), reviews: [{ user: 'Meera C.', rating: 5, text: 'Charges my phone 4 times reliably.' }] },
-  { id: 'p19', name: 'Portronics Luxcell 10000mAh', brand: 'Portronics', category: 'Power Banks', price: 899, mrp: 1999, rating: 4.2, reviewsCount: 6200, stock: 64, desc: 'Pocket-sized 10000mAh power bank with 22.5W fast output, digital LED battery % display, and dual ports.', specs: { Capacity: '10000mAh', Output: '22.5W PD/QC', Display: 'LED % Screen', Weight: '185g', Warranty: '1 Year' }, photos: buildPhotos('Luxcell 10000mAh', 'Portronics', '#10B981', 'Power Banks'), reviews: [{ user: 'Komal P.', rating: 4, text: 'Digital percentage display is very handy.' }] },
-  { id: 'p20', name: 'Noise ColorFit Pulse 4 Max', brand: 'Noise', category: 'Smartwatches', price: 1799, mrp: 5999, rating: 4.4, reviewsCount: 11200, stock: 33, desc: '1.96" AMOLED display, AI Create watch faces, Bluetooth calling with Tru Sync, 24x7 SpO2 & heart rate, IP68.', specs: { Display: '1.96" AMOLED', Calling: 'Bluetooth v5.3', Battery: '7 Days', Rating: 'IP68', Warranty: '1 Year' }, photos: buildPhotos('Noise Pulse 4 Max', 'Noise', '#EC4899', 'Smartwatches'), reviews: [{ user: 'Aryan S.', rating: 5, text: 'AMOLED screen is super bright in sunlight!' }] }
+  { id: 'p1', name: 'boAt Airdopes 141 TWS Earbuds', brand: 'boAt', category: 'Earbuds', price: 999, mrp: 2990, rating: 4.3, reviewsCount: 14250, stock: 45, desc: 'Experience 42 hours of uninterrupted playback powered by ASAP fast charge (just 5 minutes of charging delivers 75 minutes of audio). Engineered with 8mm dynamic drivers for deep thumping bass, ENx crystal-clear call technology for noisy streets, IPX4 sweat resistance, and low-latency BEAST mode for mobile gaming. Box includes charging case, USB Type-C cable, extra ear-tips, and 1-year warranty card.', specs: { Driver: '8mm Dynamic', Playback: '42 Hours', Bluetooth: 'v5.1', WaterResistance: 'IPX4', Charging: 'USB Type-C' }, photos: buildPhotos('boAt Airdopes 141', 'boAt', '#6366F1', 'Earbuds'), reviews: [{ user: 'Rahul S.', rating: 5, text: 'Best bass and battery backup under ₹1000!' }, { user: 'Priya M.', rating: 4, text: 'Calling mic is super clear outdoors.' }] },
+  { id: 'p2', name: 'boAt Airdopes 163 TWS Earbuds', brand: 'boAt', category: 'Earbuds', price: 899, mrp: 2490, rating: 4.1, reviewsCount: 5400, stock: 60, desc: 'Equipped with oversized 13mm punchy audio drivers that deliver rich mids and deep bass across music, podcasts, and movies. Offers up to 40 hours of total playtime with IWP instant wake-and-pair technology, Bluetooth v5.3 stability, IPX5 water resistance, and intuitive touch controls for tracks and voice assistants. Comes with Type-C cable and 1-year brand warranty.', specs: { Driver: '13mm Drivers', Playback: '40 Hours', Bluetooth: 'v5.3', WaterResistance: 'IPX5', Charging: 'USB Type-C' }, photos: buildPhotos('boAt Airdopes 163', 'boAt', '#EC4899', 'Earbuds'), reviews: [{ user: 'Amit K.', rating: 4, text: 'Light weight and fits comfortably.' }] },
+  { id: 'p3', name: 'boAt Airdopes Plus 224 Spatial', brand: 'boAt', category: 'Earbuds', price: 1199, mrp: 3490, rating: 4.4, reviewsCount: 7300, stock: 30, desc: 'Immerse yourself in 3D Spatial Audio with 60 hours of massive battery life that easily lasts two weeks on a single charge. Features Quad Mics with AI-ENx environmental noise cancellation, next-gen Bluetooth v6.0, Google Fast Pair, and 10-minute ASAP charge for 240 minutes of playtime. Includes Type-C fast cable, ear-tips, and 1-year warranty.', specs: { Driver: '13mm Spatial', Playback: '60 Hours', Bluetooth: 'v6.0', Mics: 'Quad AI-ENx', Charging: 'Type-C ASAP' }, photos: buildPhotos('boAt Airdopes Plus 224', 'boAt', '#8B5CF6', 'Earbuds'), reviews: [{ user: 'Vikram D.', rating: 5, text: '60H battery literally lasts two weeks!' }] },
+  { id: 'p4', name: 'Realme Buds Air 5 (50dB ANC)', brand: 'Realme', category: 'Earbuds', price: 2999, mrp: 4999, rating: 4.6, reviewsCount: 8920, stock: 22, desc: 'Flagship 50dB Active Noise Cancellation filters out metro, traffic, and office chatter so you hear only pure studio sound. Built with a 12.4mm Mega Titanized driver, 38 hours total battery backup, 45ms ultra-low gaming latency, and dual-device Bluetooth v5.3 pairing. Includes charging case, Type-C cable, 3 ear-tip sizes, and 1-year warranty.', specs: { Driver: '12.4mm Titanized', ANC: '50dB Active', Playback: '38 Hours', Bluetooth: 'v5.3', Charging: 'USB Type-C' }, photos: buildPhotos('Realme Buds Air 5', 'Realme', '#F59E0B', 'Earbuds'), reviews: [{ user: 'Neha R.', rating: 5, text: 'ANC blocks metro noise completely.' }] },
+  { id: 'p5', name: 'OnePlus Bullets Wireless Z2', brand: 'OnePlus', category: 'Neckbands', price: 1999, mrp: 2299, rating: 4.5, reviewsCount: 41200, stock: 50, desc: 'India’s favorite neckband featuring massive 12.4mm bass-heavy drivers and ultra-fast charging where 10 minutes gives 20 hours of playback. Offers 30 hours total battery, magnetic auto-pause earbuds, IP55 sweat and dust resistance, and seamless dual-device switching. Box contains neckband, Type-C cable, extra silicone tips, and 1-year warranty.', specs: { Driver: '12.4mm Dynamic', FastCharge: '10 min = 20 Hrs', Playback: '30 Hours', Rating: 'IP55', Charging: 'USB Type-C' }, photos: buildPhotos('OnePlus Bullets Z2', 'OnePlus', '#EF4444', 'Neckbands'), reviews: [{ user: 'Saurabh T.', rating: 5, text: 'King of neckbands! Fast charge is unbeatable.' }] },
+  { id: 'p6', name: 'boAt Rockerz 110 Neckband', brand: 'boAt', category: 'Neckbands', price: 999, mrp: 2490, rating: 4.2, reviewsCount: 9100, stock: 75, desc: 'Designed for all-day comfort with 40 hours of talktime and music playback, powered by 10mm signature dynamic drivers. Features Bluetooth v5.3, magnetic lock earbuds, dual-device connectivity, and a lightweight 40g flexible collar for gym or office use. Includes USB Type-C charging cable and 1-year manufacturer warranty.', specs: { Driver: '10mm Dynamic', Playback: '40 Hours', Bluetooth: 'v5.3', Weight: '40g', Charging: 'Type-C' }, photos: buildPhotos('boAt Rockerz 110', 'boAt', '#06B6D4', 'Neckbands'), reviews: [{ user: 'Deepak V.', rating: 4, text: 'Great value for office calls.' }] },
+  { id: 'p7', name: 'boAt Rockerz 255 Z Plus', brand: 'boAt', category: 'Neckbands', price: 1299, mrp: 3990, rating: 4.4, reviewsCount: 18500, stock: 38, desc: 'Built for marathon listeners with 50 hours of massive playback, ENx environmental noise cancellation for clear calls, and ASAP fast charging. Houses 10mm tuned drivers, IPX5 splash resistance, magnetic power buds, and low-latency mode for lag-free video and gaming. Box includes Type-C cable, ear-tips, and 1-year warranty.', specs: { Driver: '10mm Drivers', Playback: '50 Hours', Bluetooth: 'v5.3', Rating: 'IPX5', Charging: 'Type-C' }, photos: buildPhotos('Rockerz 255 Z Plus', 'boAt', '#10B981', 'Neckbands'), reviews: [{ user: 'Karan J.', rating: 5, text: 'Solid build and crisp vocals.' }] },
+  { id: 'p8', name: 'boAt Rockerz 301 Neckband', brand: 'boAt', category: 'Neckbands', price: 1399, mrp: 2990, rating: 4.3, reviewsCount: 4100, stock: 29, desc: 'Delivers studio-grade spatial clarity through 13mm large drivers and next-gen Bluetooth v5.4 wireless connectivity. Ergonomic lightweight collar ensures zero ear fatigue during long train or flight journeys, paired with 40 hours battery life and Type-C fast charging. Comes with extra ear-tips and 1-year warranty.', specs: { Driver: '13mm Large', Playback: '40 Hours', Bluetooth: 'v5.4', Range: '10m', Charging: 'Type-C' }, photos: buildPhotos('boAt Rockerz 301', 'boAt', '#8B5CF6', 'Neckbands'), reviews: [{ user: 'Anjali P.', rating: 4, text: 'Very comfortable for long travel.' }] },
+  { id: 'p9', name: 'boAt Stone 352 Bluetooth Speaker', brand: 'boAt', category: 'Speakers', price: 1399, mrp: 3490, rating: 4.2, reviewsCount: 12974, stock: 34, desc: '10W RMS stereo sound packed into a rugged, IPX7 waterproof cylindrical body that survives pool splashes and rain effortlessly. Enjoy up to 12 hours of nonstop party playback, True Wireless Stereo (TWS) pairing for 2X sound, and multiple modes including Bluetooth, AUX, and TF card. Includes Type-C cable and 1-year warranty.', specs: { Output: '10W RMS', Waterproof: 'IPX7', Playback: '12 Hours', Modes: 'BT / AUX / TF', Charging: 'Type-C' }, photos: buildPhotos('boAt Stone 352', 'boAt', '#F59E0B', 'Speakers'), reviews: [{ user: 'Manish G.', rating: 5, text: 'Loud room-filling sound and waterproof!' }] },
+  { id: 'p10', name: 'boAt Stone R 20W RGB Speaker', brand: 'boAt', category: 'Speakers', price: 2199, mrp: 4990, rating: 4.5, reviewsCount: 3200, stock: 18, desc: '20W Signature Sound speaker featuring dynamic RGB LED light rings that pulse with your music beats. Equipped with an ergonomic carry handle, IPX4 splashproof protection, Bluetooth v5.4, TWS dual-speaker pairing, and 8 hours of battery backup for indoor and outdoor parties. Includes Type-C charging cable and 1-year warranty.', specs: { Output: '20W RMS', Lighting: 'Dynamic RGB', Playback: '8 Hours', Bluetooth: 'v5.4', Charging: 'Type-C' }, photos: buildPhotos('boAt Stone R 20W', 'boAt', '#EC4899', 'Speakers'), reviews: [{ user: 'Rohan B.', rating: 5, text: 'RGB lights look awesome at night parties.' }] },
+  { id: 'p11', name: 'JBL Go 3 Portable Speaker', brand: 'JBL', category: 'Speakers', price: 2799, mrp: 3999, rating: 4.7, reviewsCount: 25400, stock: 15, desc: 'Original JBL Pro Sound in an ultra-compact, edgy fabric-wrapped body with an integrated carry loop for backpacks. Rated IP67 waterproof and dustproof so you can take it to beaches, hikes, or showers with 5 hours of punchy audio via Bluetooth v5.1. Includes USB Type-C cable and 1-year JBL warranty.', specs: { Output: '4.2W Pro Sound', Protection: 'IP67', Playback: '5 Hours', Bluetooth: 'v5.1', Charging: 'Type-C' }, photos: buildPhotos('JBL Go 3', 'JBL', '#F97316', 'Speakers'), reviews: [{ user: 'Siddharth N.', rating: 5, text: 'Premium JBL clarity, fits in pocket.' }] },
+  { id: 'p12', name: 'boAt Bassheads 211 Wired', brand: 'boAt', category: 'Handsfree', price: 299, mrp: 999, rating: 4.1, reviewsCount: 31200, stock: 120, desc: 'Classic wired reliability featuring 10mm dynamic drivers for balanced bass, a gold-plated 3.5mm audio jack, and an inline HD microphone for crisp voice calls. The tangle-free braided cable and angled ear-tips ensure a snug, comfortable fit for students and commuters. Backed by a 1-year warranty.', specs: { Driver: '10mm', Connector: '3.5mm Jack', Mic: 'Inline HD', Weight: '36g', Warranty: '1 Year' }, photos: buildPhotos('Bassheads 211', 'boAt', '#6366F1', 'Handsfree'), reviews: [{ user: 'Pooja S.', rating: 4, text: 'Best budget wired earphones for study.' }] },
+  { id: 'p13', name: 'boAt Bassheads 300C Type-C', brand: 'boAt', category: 'Handsfree', price: 530, mrp: 1290, rating: 4.2, reviewsCount: 6800, stock: 80, desc: 'Direct USB Type-C wired earphones engineered for modern Android smartphones, tablets, and iPhone 15/16 series without needing any adapter. Features 10mm drivers with passive noise isolation, inline volume and call controls, and a durable 1.2m cable. Includes extra ear-tips and 1-year warranty.', specs: { Driver: '10mm', Connector: 'USB Type-C', Weight: '30g', Controls: 'Volume + Call', Warranty: '1 Year' }, photos: buildPhotos('Bassheads 300C', 'boAt', '#10B981', 'Handsfree'), reviews: [{ user: 'Tarun M.', rating: 4, text: 'Works directly on Type-C phones without DAC.' }] },
+  { id: 'p14', name: 'Samsung Original EHS64 Handsfree', brand: 'Samsung', category: 'Handsfree', price: 449, mrp: 799, rating: 4.3, reviewsCount: 19400, stock: 95, desc: 'Genuine Samsung tuned handsfree offering crystal-clear voice pickup for online classes, meetings, and daily calls. Features ergonomic dual-material ear-tips for noise isolation, a universal 3.5mm jack, tangle-free 1.2m cord, and convenient inline answer/volume controls. Covered by 6 months warranty.', specs: { Connector: '3.5mm', Mic: 'Built-in', Cable: '1.2m Tangle-Free', Weight: '14g', Warranty: '6 Months' }, photos: buildPhotos('Samsung EHS64', 'Samsung', '#38BDF8', 'Handsfree'), reviews: [{ user: 'Nitin A.', rating: 5, text: 'Super clear mic for online classes.' }] },
+  { id: 'p15', name: 'boAt WCD 20W PD Fast Charger', brand: 'boAt', category: 'Chargers', price: 599, mrp: 1299, rating: 4.3, reviewsCount: 12600, stock: 70, desc: '20W USB-C Power Delivery (PD 3.0) fast wall adapter engineered for iPhone, Samsung, and Android fast charging. BIS-certified safety with Smart IC chip protects against over-voltage, overheating, and short circuits while charging 0–50% in ~30 minutes. Compact Indian pin plug with 2-year warranty.', specs: { Output: '20W PD 3.0', Port: '1x USB-C', Safety: 'BIS Certified', Input: '100-240V AC', Warranty: '2 Years' }, photos: buildPhotos('boAt 20W PD', 'boAt', '#F59E0B', 'Chargers'), reviews: [{ user: 'Harsh K.', rating: 4, text: 'Charges iPhone 11 0-50% in 30 mins.' }] },
+  { id: 'p16', name: 'Portronics Adapto 33W GaN Charger', brand: 'Portronics', category: 'Chargers', price: 799, mrp: 1999, rating: 4.4, reviewsCount: 8400, stock: 55, desc: 'Compact 33W GaN dual-port fast charger featuring both USB-C PD/PPS and USB-A QC 3.0 ports to charge two devices simultaneously. Gallium Nitride technology keeps the adapter cool and pocket-friendly while delivering high-speed charging for phones and tablets. BIS certified with 1-year warranty.', specs: { Output: '33W GaN', Ports: 'USB-C + USB-A', Tech: 'PPS / PD 3.0', Certification: 'BIS', Warranty: '1 Year' }, photos: buildPhotos('Portronics 33W GaN', 'Portronics', '#6366F1', 'Chargers'), reviews: [{ user: 'Gaurav L.', rating: 5, text: 'Very compact, charges two phones easily.' }] },
+  { id: 'p17', name: 'Anker 65W GaN Prime 3-Port', brand: 'Anker', category: 'Chargers', price: 2899, mrp: 4999, rating: 4.8, reviewsCount: 5100, stock: 20, desc: 'Ultra-compact 65W GaNPrime 3-port powerhouse (2x USB-C + 1x USB-A) capable of fast-charging a MacBook, iPad, and smartphone at the same time. ActiveShield 2.0 monitors temperature millions of times per day for complete device safety. Ideal single travel charger with 18-month warranty.', specs: { Output: '65W Max', Ports: '2x USB-C, 1x USB-A', Safety: 'ActiveShield 2.0', Tech: 'GaNPrime', Warranty: '18 Months' }, photos: buildPhotos('Anker 65W GaN', 'Anker', '#06B6D4', 'Chargers'), reviews: [{ user: 'Devansh R.', rating: 5, text: 'Replaces my laptop brick + phone charger.' }] },
+  { id: 'p18', name: 'Xiaomi Power Bank 4i 20000mAh', brand: 'Xiaomi', category: 'Power Banks', price: 2399, mrp: 3999, rating: 4.5, reviewsCount: 15630, stock: 42, desc: '20000mAh high-density Lithium-Polymer power bank with 33W SonicCharge two-way PD fast charging that refills smartphones up to 4 times. Features triple output ports (2x USB-A, 1x USB-C), 12-layer circuit protection, and low-power mode for earbuds and smartwatches. Includes Type-C cable and 1-year warranty.', specs: { Capacity: '20000mAh', Output: '33W Max PD', Ports: '2x USB-A, 1x USB-C', Safety: '12-Layer Shield', Warranty: '1 Year' }, photos: buildPhotos('Xiaomi 4i 20000mAh', 'Xiaomi', '#3B82F6', 'Power Banks'), reviews: [{ user: 'Meera C.', rating: 5, text: 'Charges my phone 4 times reliably.' }] },
+  { id: 'p19', name: 'Portronics Luxcell 10000mAh', brand: 'Portronics', category: 'Power Banks', price: 899, mrp: 1999, rating: 4.2, reviewsCount: 6200, stock: 64, desc: 'Pocket-sized 10000mAh power bank delivering 22.5W PD/QC fast charging with a crisp digital LED percentage screen so you always know exact remaining charge. Lightweight 185g body with dual output ports and multi-layer surge protection for safe daily travel. Includes charging cable and 1-year warranty.', specs: { Capacity: '10000mAh', Output: '22.5W PD/QC', Display: 'LED % Screen', Weight: '185g', Warranty: '1 Year' }, photos: buildPhotos('Luxcell 10000mAh', 'Portronics', '#10B981', 'Power Banks'), reviews: [{ user: 'Komal P.', rating: 4, text: 'Digital percentage display is very handy.' }] },
+  { id: 'p20', name: 'Noise ColorFit Pulse 4 Max', brand: 'Noise', category: 'Smartwatches', price: 1799, mrp: 5999, rating: 4.4, reviewsCount: 11200, stock: 33, desc: 'Vibrant 1.96-inch AMOLED display smartwatch with AI Create watch faces, Bluetooth v5.3 Tru Sync calling, and up to 7 days of battery life. Tracks 24x7 heart rate, SpO2 blood oxygen, sleep, and 100+ sports modes inside an IP68 water-resistant metal-finish body. Includes magnetic charger and 1-year warranty.', specs: { Display: '1.96" AMOLED', Calling: 'Bluetooth v5.3', Battery: '7 Days', Rating: 'IP68', Warranty: '1 Year' }, photos: buildPhotos('Noise Pulse 4 Max', 'Noise', '#EC4899', 'Smartwatches'), reviews: [{ user: 'Aryan S.', rating: 5, text: 'AMOLED screen is super bright in sunlight!' }] }
 ];
 
 const CATEGORIES = [
@@ -1685,6 +1702,10 @@ const DEFAULT_STATE = {
   walletTransactions: [],
   pendingDeposits: [],
   usedUtrs: [],
+  notifications: [
+    { id: 'N1', title: 'Welcome to SRP Shopping!', body: 'Use code SRP10 for 10% OFF on earbuds, neckbands & GaN chargers.', time: 'Just now', read: false },
+    { id: 'N2', title: 'UPI Wallet Shield Active', body: 'Pay via subhashrajpurohit406@okaxis & upload receipt for instant OCR verification.', time: 'Today', read: false }
+  ],
   orders: [
     {
       id: 'SRP-90421',
@@ -1720,7 +1741,17 @@ const DEFAULT_STATE = {
     bankUpi: 'srpseller@upi',
     holidayMode: false,
     payoutBalance: 4250,
-    draftGalleryPhotos: []
+    draftGalleryPhotos: [],
+    kyc: {
+      verified: true,
+      submitted: true,
+      legalName: 'Subhash Chandra Rajpurohit',
+      pan: 'ABCDE1234F',
+      aadhaarLast4: '4821',
+      address: 'Vaishali Nagar, Jaipur, Rajasthan 302021',
+      allowedCategories: ['Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches'],
+      pendingCategoryRequest: null
+    }
   },
   admin: {
     password: 'SRP',
@@ -1738,7 +1769,16 @@ const DEFAULT_STATE = {
     logs: ['System initialized with 20 verified products', 'Admin commission set to 8%'],
     duplicateUtrLogs: [],
     ntfyTopic: '',
-    alertSoundEnabled: true
+    alertSoundEnabled: true,
+    shippingFee: 49,
+    freeShipThreshold: 499,
+    giftWrapFee: 29,
+    hideOutOfStock: false,
+    returnDays: 7,
+    gstRate: 18,
+    giftCards: ['SRP100', 'SRP500'],
+    blockedUsers: [],
+    blockedSellers: []
   },
   cartPrefs: {
     couponCode: '',
@@ -1761,6 +1801,8 @@ function loadState() {
       const parsed = JSON.parse(raw);
       const merged = Object.assign({}, DEFAULT_STATE, parsed);
       if (!Array.isArray(merged.usedUtrs)) merged.usedUtrs = [];
+      if (!Array.isArray(merged.notifications)) merged.notifications = JSON.parse(JSON.stringify(DEFAULT_STATE.notifications));
+      if (!merged.seller.kyc) merged.seller.kyc = JSON.parse(JSON.stringify(DEFAULT_STATE.seller.kyc));
       if (!merged.admin) merged.admin = JSON.parse(JSON.stringify(DEFAULT_STATE.admin));
       if (!Array.isArray(merged.admin.duplicateUtrLogs)) merged.admin.duplicateUtrLogs = [];
       return merged;
@@ -1824,7 +1866,8 @@ function getFilteredProducts() {
   const sort = document.getElementById('filterSortSelect').value || 'popular';
 
   let list = state.products.filter(p => {
-    if (p.pendingApproval) return false;
+    if (p.pendingApproval || p.categoryBlocked || p.needsLicense) return false;
+    if (state.admin && state.admin.hideOutOfStock && p.stock <= 0) return false;
     if (catSel !== 'All' && p.category !== catSel) return false;
     if (p.price > maxP) return false;
     if (p.rating < minR) return false;
@@ -1921,7 +1964,8 @@ function renderHomeProducts() {
           </div>
           <div class="card-actions">
             <button class="btn-sm-primary" onclick="addToCart('${p.id}')">+ Cart</button>
-            <button class="btn-sm-ghost" onclick="openPdp('${p.id}')">Details</button>
+            <button class="btn-gold" style="flex:1;padding:7px 8px;font-size:12px;" onclick="startBuyNow('${p.id}')">Buy Now</button>
+            <button class="btn-sm-ghost" onclick="openPdp('${p.id}')">View</button>
           </div>
         </div>
       </div>
@@ -2003,7 +2047,7 @@ function renderPdpModal() {
 
     <div style="display:flex;gap:8px;margin-bottom:12px;">
       <button class="btn-primary" style="flex:1;" onclick="addToCart('${p.id}');closeModal('pdpModal');">Add to Cart</button>
-      <button class="btn-gold" style="flex:1;" onclick="addToCart('${p.id}');closeModal('pdpModal');openCartModal();">Buy Now</button>
+      <button class="btn-gold" style="flex:1;" onclick="closeModal('pdpModal');startBuyNow('${p.id}');">Buy Now</button>
       <button class="btn-sm-ghost" onclick="toggleWishlist('${p.id}');renderPdpModal();">${wished ? '❤️ Saved' : '🤍 Save'}</button>
     </div>
 
@@ -2134,8 +2178,10 @@ function openCartModal() {
     }
   }
 
-  const shipping = state.cartPrefs.expressDelivery ? 49 : 0;
-  const giftWrap = state.cartPrefs.giftWrap ? 29 : 0;
+  const baseShip = (state.admin && state.admin.shippingFee != null) ? state.admin.shippingFee : 49;
+  const wrapCost = (state.admin && state.admin.giftWrapFee != null) ? state.admin.giftWrapFee : 29;
+  const shipping = state.cartPrefs.expressDelivery ? baseShip : 0;
+  const giftWrap = state.cartPrefs.giftWrap ? wrapCost : 0;
   const grandTotal = Math.max(0, subtotal - bulkDiscount - couponDiscount + shipping + giftWrap);
   const adminCommission = Math.round((subtotal - bulkDiscount - couponDiscount) * (state.admin.commissionRate / 100));
 
@@ -2214,13 +2260,483 @@ function openCartModal() {
         <div class="row-between" style="font-size:16px;font-weight:900;">
           <span>Total Payable</span><span>₹${grandTotal.toLocaleString('en-IN')}</span>
         </div>
-        <button class="btn-gold" style="width:100%;margin-top:10px;" onclick="placeOrder(${subtotal}, ${bulkDiscount + couponDiscount}, ${shipping + giftWrap}, ${adminCommission}, ${grandTotal})">
-          Place Order &amp; Generate OTP
+        <button class="btn-gold" style="width:100%;margin-top:10px;" onclick="closeModal('cartModal');startCartCheckout();">
+          Proceed to Buy Now (3-Step Checkout) →
         </button>
       </div>
     `}
   `;
   openModal('cartModal');
+}
+
+// ==================== NOTIFICATION CENTER (MEESHO/AMAZON STYLE) ====================
+function pushAppNotification(title, body) {
+  if (!Array.isArray(state.notifications)) state.notifications = [];
+  state.notifications.unshift({
+    id: 'N-' + Date.now(),
+    title,
+    body,
+    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+    read: false
+  });
+  state.notifications = state.notifications.slice(0, 30);
+  saveState();
+  updateNotifBadge();
+}
+
+function updateNotifBadge() {
+  const el = document.getElementById('notifBadge');
+  if (!el) return;
+  const unread = (state.notifications || []).filter(n => !n.read).length;
+  el.textContent = unread;
+  el.style.display = unread > 0 ? 'flex' : 'none';
+}
+
+function openNotifModal() {
+  const list = state.notifications || [];
+  document.getElementById('notifContent').innerHTML = `
+    <div class="modal-top">
+      <div>
+        <h3>🔔 Notifications</h3>
+        <span class="muted">${list.filter(n => !n.read).length} unread alerts</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-sm-ghost" onclick="state.notifications.forEach(n=>n.read=true);saveState();updateNotifBadge();openNotifModal();">Mark All Read</button>
+        <button class="close-btn" onclick="closeModal('notifModal')">✕</button>
+      </div>
+    </div>
+    ${list.length ? list.map(n => `
+      <div class="info-card" style="margin-bottom:8px;border-left:3px solid ${n.read ? 'var(--border)' : 'var(--indigo)'};">
+        <div class="row-between"><strong>${n.title}</strong><span class="muted">${n.time}</span></div>
+        <p class="muted" style="margin-top:4px;color:#CBD5E1;">${n.body}</p>
+      </div>
+    `).join('') : '<p class="muted">No notifications yet.</p>'}
+  `;
+  openModal('notifModal');
+}
+
+// ==================== 3-STEP BUY NOW & CHECKOUT (DETAILS -> COUPON/PAY -> SCREENSHOT OCR) ====================
+let checkoutCtx = {
+  step: 1,
+  items: [],
+  name: '',
+  phone: '',
+  email: '',
+  pincode: '',
+  address: '',
+  couponCode: '',
+  payMethod: 'UPI',
+  proofDataUrl: '',
+  ocrReport: null,
+  scanning: false
+};
+
+function startBuyNow(prodId) {
+  const p = state.products.find(x => x.id === prodId);
+  if (!p) return;
+  if (p.stock <= 0) return showToast('Sorry, this item is currently out of stock!');
+  initCheckoutCtx([{ id: p.id, name: p.name, price: p.price, qty: 1 }]);
+}
+
+function startCartCheckout() {
+  if (!state.cart.length) return showToast('Your cart is empty!');
+  const items = state.cart.map(c => {
+    const p = state.products.find(x => x.id === c.id);
+    return p ? { id: p.id, name: p.name, price: p.price, qty: c.qty } : null;
+  }).filter(Boolean);
+  initCheckoutCtx(items);
+}
+
+function initCheckoutCtx(items) {
+  const defAddr = state.user.addresses.find(a => a.isDefault) || state.user.addresses[0];
+  checkoutCtx = {
+    step: 1,
+    items,
+    name: state.user.name || '',
+    phone: state.user.phone || '',
+    email: state.user.email || '',
+    pincode: '',
+    address: defAddr ? defAddr.line : '',
+    couponCode: state.cartPrefs.couponCode || '',
+    payMethod: state.cartPrefs.payMethod || 'UPI',
+    proofDataUrl: '',
+    ocrReport: null,
+    scanning: false
+  };
+  const pinMatch = (checkoutCtx.address || '').match(/\b(\d{6})\b/);
+  if (pinMatch) checkoutCtx.pincode = pinMatch[1];
+  renderCheckoutModal();
+  openModal('checkoutModal');
+}
+
+function calcCheckoutTotals() {
+  const subtotal = checkoutCtx.items.reduce((s, i) => s + i.price * i.qty, 0);
+  const totalQty = checkoutCtx.items.reduce((s, i) => s + i.qty, 0);
+  const bulkDiscount = totalQty >= 3 ? Math.round(subtotal * 0.05) : 0;
+  let couponDiscount = 0;
+  if (checkoutCtx.couponCode) {
+    const cp = state.admin.coupons.find(c => c.code === checkoutCtx.couponCode.toUpperCase() && c.active);
+    if (cp) {
+      if (cp.pct) couponDiscount = Math.min(cp.max || 500, Math.round(subtotal * (cp.pct / 100)));
+      else if (cp.flat && subtotal >= (cp.min || 0)) couponDiscount = cp.flat;
+    }
+  }
+  const baseShip = (state.admin && state.admin.shippingFee != null) ? state.admin.shippingFee : 49;
+  const freeThresh = (state.admin && state.admin.freeShipThreshold != null) ? state.admin.freeShipThreshold : 499;
+  const shipping = subtotal >= freeThresh ? 0 : baseShip;
+  const grandTotal = Math.max(1, subtotal - bulkDiscount - couponDiscount + shipping);
+  const adminCommission = Math.round((subtotal - bulkDiscount - couponDiscount) * (state.admin.commissionRate / 100));
+  return { subtotal, bulkDiscount, couponDiscount, shipping, grandTotal, adminCommission };
+}
+
+async function autoFetchCheckoutLocation() {
+  const statusEl = document.getElementById('coLocStatus');
+  if (statusEl) statusEl.textContent = '📡 Detecting GPS location...';
+  if (!navigator.geolocation) {
+    if (statusEl) statusEl.textContent = 'GPS unavailable — please enter Pincode & Address manually.';
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    try {
+      const { latitude, longitude } = pos.coords;
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
+      const data = await res.json();
+      const addr = data.address || {};
+      const pin = addr.postcode || '';
+      const formatted = [addr.house_number, addr.road, addr.suburb || addr.neighbourhood, addr.city || addr.town || addr.village, addr.state].filter(Boolean).join(', ');
+      if (pin) {
+        checkoutCtx.pincode = pin.replace(/\D/g, '').slice(0, 6);
+        const pinEl = document.getElementById('coPincode');
+        if (pinEl) pinEl.value = checkoutCtx.pincode;
+      }
+      if (formatted) {
+        checkoutCtx.address = formatted + (checkoutCtx.pincode ? ' - ' + checkoutCtx.pincode : '');
+        const addrEl = document.getElementById('coAddress');
+        if (addrEl) addrEl.value = checkoutCtx.address;
+      }
+      if (statusEl) statusEl.textContent = '✅ Location & Pincode auto-filled! You can edit if needed.';
+    } catch (e) {
+      if (statusEl) statusEl.textContent = 'Could not fetch address automatically — type Pincode to auto-fill city/state.';
+    }
+  }, () => {
+    if (statusEl) statusEl.textContent = 'Location permission denied — type 6-digit Pincode or address manually.';
+  }, { timeout: 8000 });
+}
+
+async function lookupIndiaPincode(pinVal) {
+  const pin = String(pinVal || '').replace(/\D/g, '').slice(0, 6);
+  checkoutCtx.pincode = pin;
+  if (pin.length !== 6) return;
+  const statusEl = document.getElementById('coLocStatus');
+  if (statusEl) statusEl.textContent = `Looking up Pincode ${pin}...`;
+  try {
+    const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+    const arr = await res.json();
+    if (arr && arr[0] && arr[0].Status === 'Success' && arr[0].PostOffice && arr[0].PostOffice.length) {
+      const po = arr[0].PostOffice[0];
+      const cityState = `${po.Name}, ${po.District}, ${po.State} - ${pin}`;
+      const addrEl = document.getElementById('coAddress');
+      if (addrEl && !addrEl.value.includes(po.District)) {
+        addrEl.value = addrEl.value ? `${addrEl.value}, ${cityState}` : cityState;
+        checkoutCtx.address = addrEl.value;
+      }
+      if (statusEl) statusEl.textContent = `✅ Pincode matched: ${po.District}, ${po.State}`;
+    } else if (statusEl) {
+      statusEl.textContent = 'Pincode not found in directory — please type full address manually.';
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Manual address mode active.';
+  }
+}
+
+function renderCheckoutModal() {
+  const t = calcCheckoutTotals();
+  const stepsBar = `
+    <div style="display:flex;gap:6px;margin-bottom:12px;">
+      ${['1. Details', '2. Pay & Coupon', '3. Verify & Confirm'].map((lbl, idx) => {
+        const s = idx + 1;
+        const active = checkoutCtx.step === s;
+        const done = checkoutCtx.step > s;
+        return `<div style="flex:1;text-align:center;padding:6px;border-radius:8px;font-size:11px;font-weight:700;background:${active ? 'var(--indigo)' : done ? 'rgba(16,185,129,0.2)' : 'var(--surface-2)'};color:${active ? '#fff' : done ? '#6EE7B7' : 'var(--muted)'};">${done ? '✓ ' : ''}${lbl}</div>`;
+      }).join('')}
+    </div>
+  `;
+
+  let body = '';
+  if (checkoutCtx.step === 1) {
+    body = `
+      <div class="info-card">
+        <div class="row-between" style="margin-bottom:8px;">
+          <strong>📍 Step 1: Delivery &amp; Contact Details</strong>
+          <button class="btn-sm-primary" onclick="autoFetchCheckoutLocation()">📍 Auto-Fetch Location</button>
+        </div>
+        <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">Type 6-digit Pincode to auto-fill city/state, or tap Auto-Fetch.</div>
+        <label class="muted">Full Name *</label>
+        <input id="coName" value="${checkoutCtx.name}" placeholder="Enter your full name" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          <div>
+            <label class="muted">Phone Number *</label>
+            <input id="coPhone" value="${checkoutCtx.phone}" placeholder="10-digit mobile" />
+          </div>
+          <div>
+            <label class="muted">Pincode (6-digit) *</label>
+            <input id="coPincode" maxlength="6" value="${checkoutCtx.pincode}" placeholder="e.g. 302021" oninput="lookupIndiaPincode(this.value)" />
+          </div>
+        </div>
+        <label class="muted" style="display:block;margin-top:8px;">Gmail ID *</label>
+        <input id="coEmail" type="email" value="${checkoutCtx.email}" placeholder="yourname@gmail.com" />
+        <label class="muted" style="display:block;margin-top:8px;">Full Delivery Address *</label>
+        <textarea id="coAddress" rows="2" placeholder="House No, Street, Landmark, City, State">${checkoutCtx.address}</textarea>
+      </div>
+      <button class="btn-gold" style="width:100%;" onclick="saveCheckoutStep1()">Continue to Step 2 (Payment &amp; Coupon) →</button>
+    `;
+  } else if (checkoutCtx.step === 2) {
+    const upiParams = buildUpiParams(t.grandTotal).replace(/SRPWallet\d+/, 'SRPOrder' + t.grandTotal);
+    const upiUri = `upi://pay?${upiParams}`;
+    body = `
+      <div class="info-card">
+        <strong>🎟️ Apply Coupon Code</strong>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <input id="coCouponInp" value="${checkoutCtx.couponCode}" placeholder="Try SRP10, SAVE100, WELCOME50" />
+          <button class="btn-sm-primary" style="flex:none;padding:8px 12px;" onclick="checkoutCtx.couponCode=(document.getElementById('coCouponInp').value||'').trim().toUpperCase();renderCheckoutModal();showToast('Coupon checked!');">Apply</button>
+        </div>
+        <div style="margin-top:8px;font-size:12px;">
+          <div class="row-between"><span class="muted">Items Subtotal (${checkoutCtx.items.reduce((s,i)=>s+i.qty,0)})</span><span>₹${t.subtotal}</span></div>
+          <div class="row-between"><span class="muted">Discount</span><span style="color:var(--emerald);">−₹${t.bulkDiscount + t.couponDiscount}</span></div>
+          <div class="row-between"><span class="muted">Shipping</span><span>${t.shipping === 0 ? 'FREE' : '₹' + t.shipping}</span></div>
+          <div class="row-between" style="font-size:15px;font-weight:900;margin-top:4px;"><span>Total Payable</span><span>₹${t.grandTotal}</span></div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <strong>💳 Select Payment Method</strong>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="${checkoutCtx.payMethod==='UPI'?'btn-sm-primary':'btn-sm-ghost'}" style="flex:1;" onclick="checkoutCtx.payMethod='UPI';renderCheckoutModal();">UPI Pay + Screenshot</button>
+          <button class="${checkoutCtx.payMethod==='WALLET'?'btn-sm-primary':'btn-sm-ghost'}" style="flex:1;" onclick="checkoutCtx.payMethod='WALLET';renderCheckoutModal();">SRP Wallet (₹${state.walletBalance})</button>
+        </div>
+      </div>
+
+      ${checkoutCtx.payMethod === 'UPI' ? `
+        <div class="info-card" style="text-align:center;">
+          <div class="qr-box" id="coUpiQrBox"></div>
+          <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn-sm-ghost" onclick="copyText('${OFFICIAL_UPI_ID}')">Copy UPI ID</button>
+            <a href="${upiUri}" class="btn-sm-primary" style="text-decoration:none;flex:none;padding:7px 12px;" onclick="return launchCheckoutUpi('upi', ${t.grandTotal}, event)">Open UPI App</a>
+            <button class="pager-btn" style="font-size:11px;padding:4px 8px;" onclick="launchCheckoutUpi('gpay', ${t.grandTotal})">GPay</button>
+            <button class="pager-btn" style="font-size:11px;padding:4px 8px;" onclick="launchCheckoutUpi('phonepe', ${t.grandTotal})">PhonePe</button>
+            <button class="pager-btn" style="font-size:11px;padding:4px 8px;" onclick="launchCheckoutUpi('paytm', ${t.grandTotal})">Paytm</button>
+          </div>
+          <div class="muted" style="margin-top:6px;font-size:11px;">Pay exact <b>₹${t.grandTotal}</b> to <b>${OFFICIAL_PAYEE_NAME}</b> (${OFFICIAL_UPI_ID})</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-sm-ghost" onclick="checkoutCtx.step=1;renderCheckoutModal();">← Back</button>
+          <button class="btn-gold" style="flex:1;" onclick="checkoutCtx.step=3;renderCheckoutModal();">I Paid ₹${t.grandTotal} → Verify Screenshot</button>
+        </div>
+      ` : `
+        <div style="display:flex;gap:8px;">
+          <button class="btn-sm-ghost" onclick="checkoutCtx.step=1;renderCheckoutModal();">← Back</button>
+          <button class="btn-emerald" style="flex:1;" onclick="confirmWalletCheckoutOrder()">Pay ₹${t.grandTotal} via SRP Wallet &amp; Confirm</button>
+        </div>
+      `}
+    `;
+  } else {
+    body = `
+      <div class="info-card">
+        <strong>🛡️ Step 3: Upload Payment Screenshot (Exact ₹${t.grandTotal})</strong>
+        <p class="muted" style="margin:4px 0 8px;">Same Smart OCR Checker as Wallet: verifies exact ₹${t.grandTotal}, receiver <b>Subhash Chandra Rajpurohit</b> in <b>To</b>, and unused UTR.</p>
+        <input type="file" id="coProofFile" accept="image/*" onchange="handleCheckoutScreenshotSelect(this, ${t.grandTotal})" />
+        <div id="coOcrResultBox" style="display:none;" class="ocr-check-box"></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm-ghost" onclick="checkoutCtx.step=2;renderCheckoutModal();">← Back</button>
+        <button class="btn-emerald" style="flex:1;" onclick="submitUpiCheckoutOrder()">Verify Screenshot &amp; Place Order</button>
+      </div>
+    `;
+  }
+
+  document.getElementById('checkoutContent').innerHTML = `
+    <div class="modal-top">
+      <div><h3>🛍️ Secure Checkout</h3><span class="muted">${checkoutCtx.items.length} item(s) • Total ₹${t.grandTotal}</span></div>
+      <button class="close-btn" onclick="closeModal('checkoutModal')">✕</button>
+    </div>
+    ${stepsBar}
+    ${body}
+  `;
+
+  if (checkoutCtx.step === 2 && checkoutCtx.payMethod === 'UPI') {
+    const box = document.getElementById('coUpiQrBox');
+    if (box && typeof qrcode === 'function') {
+      const qr = qrcode(0, 'M');
+      qr.addData(`upi://pay?${buildUpiParams(t.grandTotal)}`);
+      qr.make();
+      const count = qr.getModuleCount();
+      const cs = Math.floor(110 / count) || 3;
+      const sz = count * cs + 14;
+      let rects = '';
+      for (let r = 0; r < count; r++) for (let c = 0; c < count; c++) if (qr.isDark(r, c)) rects += `<rect x="${c*cs+7}" y="${r*cs+7}" width="${cs}" height="${cs}" fill="#0F172A"/>`;
+      box.innerHTML = `<svg width="124" height="124" viewBox="0 0 ${sz} ${sz}">${rects}</svg><strong style="font-size:12px;">Pay Exact: ₹${t.grandTotal}</strong>`;
+    }
+  }
+}
+
+function saveCheckoutStep1() {
+  const n = (document.getElementById('coName').value || '').trim();
+  const ph = (document.getElementById('coPhone').value || '').trim();
+  const em = (document.getElementById('coEmail').value || '').trim();
+  const pin = (document.getElementById('coPincode').value || '').trim();
+  const ad = (document.getElementById('coAddress').value || '').trim();
+  if (!n || ph.length < 10 || !em.includes('@') || pin.length < 6 || ad.length < 8) {
+    return showToast('Please fill valid Name, 10-digit Phone, Gmail ID, 6-digit Pincode & Address!');
+  }
+  checkoutCtx.name = n;
+  checkoutCtx.phone = ph;
+  checkoutCtx.email = em;
+  checkoutCtx.pincode = pin;
+  checkoutCtx.address = ad;
+  state.user.name = n;
+  state.user.phone = ph;
+  state.user.email = em;
+  saveState();
+  checkoutCtx.step = 2;
+  renderCheckoutModal();
+}
+
+function launchCheckoutUpi(app, amt, ev) {
+  if (ev) ev.preventDefault();
+  const params = buildUpiParams(amt);
+  const schemes = { gpay: `tez://upi/pay?${params}`, phonepe: `phonepe://pay?${params}`, paytm: `paytmmp://pay?${params}`, upi: `upi://pay?${params}` };
+  try { window.location.href = schemes[app] || schemes.upi; } catch (e) {}
+  return false;
+}
+
+async function handleCheckoutScreenshotSelect(input, expectedAmt) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const box = document.getElementById('coOcrResultBox');
+  box.style.display = 'block';
+  box.innerHTML = `<div class="row-between"><strong>🔍 Scanning Order Receipt...</strong><span class="muted" id="coOcrPct">20%</span></div><div class="ocr-progress-track"><div class="ocr-progress-fill" id="coOcrFill" style="width:20%;"></div></div>`;
+  checkoutCtx.scanning = true;
+  try {
+    const prep = await compressAndPreprocessImage(file);
+    checkoutCtx.proofDataUrl = prep.thumbDataUrl;
+    let text = '';
+    if (typeof Tesseract !== 'undefined' && Tesseract.recognize) {
+      const r1 = await Tesseract.recognize(prep.passA, 'eng');
+      text = r1.data.text || '';
+      let rep = analyzeUpiReceiptOcr(text, expectedAmt);
+      if (!rep.amountMatched || !rep.detectedUtr) {
+        const r2 = await Tesseract.recognize(prep.passB, 'eng');
+        text += '\n' + (r2.data.text || '');
+        rep = analyzeUpiReceiptOcr(text, expectedAmt);
+      }
+      if (!rep.amountMatched && typeof Tesseract.createWorker === 'function') {
+        const w = await Tesseract.createWorker('eng');
+        try {
+          await w.setParameters({ tessedit_pageseg_mode: '11' });
+          const hc = document.createElement('canvas');
+          hc.width = prep.passA.width;
+          hc.height = Math.max(140, Math.round(prep.passA.height * 0.48));
+          hc.getContext('2d').drawImage(prep.passA, 0, 0, hc.width, hc.height, 0, 0, hc.width, hc.height);
+          const r3 = await w.recognize(hc);
+          text += '\n' + (r3.data.text || '');
+          rep = analyzeUpiReceiptOcr(text, expectedAmt);
+        } finally { await w.terminate(); }
+      }
+      checkoutCtx.ocrReport = rep;
+    } else {
+      checkoutCtx.ocrReport = { amountMatched: false, payeeMatched: false, detectedUtr: '', isFailed: false, offlineFallback: true };
+    }
+    checkoutCtx.scanning = false;
+    const r = checkoutCtx.ocrReport;
+    box.innerHTML = `
+      <div class="ocr-grid">
+        <img src="${checkoutCtx.proofDataUrl}" class="ocr-thumb-preview" onclick="openRawProofPreview(checkoutCtx.proofDataUrl, 'Order Receipt')" />
+        <div>
+          <strong>${r.passedAll ? '🛡️ Receipt Verified!' : '📋 Order Receipt Scan'}</strong>
+          <div class="ocr-pills">
+            <span class="ocr-pill ${r.amountMatched ? 'ok' : 'fail'}">${r.amountMatched ? '✅ ₹' + expectedAmt + ' Matched' : '❌ Amount Not Found'}</span>
+            <span class="ocr-pill ${r.payeeMatched ? 'ok' : 'fail'}">${r.payeeMatched ? '✅ To: Subhash Chandra Rajpurohit' : r.payeeInFromOnly ? '❌ Only in From' : '❌ Receiver Not Matched'}</span>
+            <span class="ocr-pill ${r.detectedUtr && !r.utrUsed ? 'ok' : 'fail'}">${r.utrUsed ? '🚫 UTR Used' : r.detectedUtr ? '✅ UTR: ' + r.detectedUtr : '❌ UTR Missing'}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    checkoutCtx.scanning = false;
+    box.innerHTML = '<span style="color:#FDA4AF;">Error scanning screenshot. Please try a clearer image.</span>';
+  }
+}
+
+function confirmWalletCheckoutOrder() {
+  const t = calcCheckoutTotals();
+  if (state.walletBalance < t.grandTotal) {
+    return showToast(`Insufficient SRP Wallet (₹${state.walletBalance}). Please add money or pay via UPI!`);
+  }
+  state.walletBalance -= t.grandTotal;
+  state.walletTransactions.unshift({ id: 'ORD-' + Date.now(), type: 'DEBIT', amount: t.grandTotal, note: 'Order Payment via Wallet', date: new Date().toLocaleDateString('en-IN') });
+  finalizeCheckoutOrder(t, 'SRP Wallet Verified', 'Confirmed (Wallet Paid)', '');
+}
+
+function submitUpiCheckoutOrder() {
+  if (checkoutCtx.scanning) return showToast('Please wait, scanning screenshot...');
+  const t = calcCheckoutTotals();
+  if (!checkoutCtx.proofDataUrl || !checkoutCtx.ocrReport) return showToast('Please upload your UPI payment screenshot!');
+  const r = checkoutCtx.ocrReport;
+  if (r.isFailed) return showToast('❌ Failed payment screenshot cannot be used!');
+  if (!r.offlineFallback) {
+    if (!r.amountMatched) return showToast(`❌ Exact ₹${t.grandTotal} not found in screenshot!`);
+    if (!r.payeeMatched) return showToast(r.payeeInFromOnly ? '❌ Name found only in From! Must be in To.' : '❌ Receiver Subhash Chandra Rajpurohit not matched!');
+    if (!r.detectedUtr || r.detectedUtr.length < 8) return showToast('❌ UTR not clearly visible in screenshot!');
+  }
+  const normUtr = normalizeUtr(r.detectedUtr || ('ORD-' + Date.now()));
+  if (isUtrAlreadyUsed(normUtr)) return showToast(`🚫 UTR ${normUtr} was already used!`);
+  state.usedUtrs.push(normUtr);
+  const dep = {
+    id: 'ORDPAY-' + Math.floor(1000 + Math.random() * 9000),
+    amount: t.grandTotal,
+    utr: normUtr,
+    date: new Date().toLocaleString('en-IN'),
+    status: 'Pending Admin Verification',
+    screenshotDataUrl: checkoutCtx.proofDataUrl,
+    ocrReport: r,
+    isOrderPayment: true
+  };
+  state.pendingDeposits.unshift(dep);
+  finalizeCheckoutOrder(t, `UPI (${normUtr})`, 'Pending Payment Verification', dep.id);
+  notifyAdminNewPayment(dep);
+}
+
+function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
+  checkoutCtx.items.forEach(ci => {
+    const p = state.products.find(x => x.id === ci.id);
+    if (p) p.stock = Math.max(0, p.stock - ci.qty);
+  });
+  // Clear purchased items from cart if from cart
+  state.cart = state.cart.filter(c => !checkoutCtx.items.some(ci => ci.id === c.id && c.qty === ci.qty));
+  const order = {
+    id: 'SRP-' + Math.floor(10000 + Math.random() * 90000),
+    date: new Date().toISOString().slice(0, 10),
+    items: checkoutCtx.items,
+    subtotal: t.subtotal,
+    discount: t.bulkDiscount + t.couponDiscount,
+    shipping: t.shipping,
+    commission: t.adminCommission,
+    total: t.grandTotal,
+    paymentMethod: payMethodLabel,
+    status: statusLabel,
+    otp: String(Math.floor(1000 + Math.random() * 9000)),
+    address: `${checkoutCtx.name} (${checkoutCtx.phone}, ${checkoutCtx.email}) — ${checkoutCtx.address}, PIN: ${checkoutCtx.pincode}`,
+    linkedDepId
+  };
+  state.orders.unshift(order);
+  state.seller.payoutBalance += (t.grandTotal - t.adminCommission);
+  pushAppNotification(`Order #${order.id} ${statusLabel}`, `₹${t.grandTotal} • ${order.items.map(i=>i.name).join(', ')} • OTP: ${order.otp}`);
+  saveState();
+  updateBadges();
+  renderHomeProducts();
+  closeModal('checkoutModal');
+  switchView('orders');
+  showToast(`Order #${order.id} placed! Status: ${statusLabel}`);
 }
 
 function placeOrder(subtotal, discount, extra, commission, total) {
@@ -2906,14 +3422,34 @@ async function handleWalletScreenshotSelect(input) {
         report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
       }
       if (!report.amountMatched) {
-        setProg(90, 'Pass 4/4 (Hero Amount Crop)...');
-        const heroCanvas = document.createElement('canvas');
-        heroCanvas.width = prep.passA.width;
-        heroCanvas.height = Math.max(120, Math.round(prep.passA.height * 0.48));
-        heroCanvas.getContext('2d').drawImage(prep.passA, 0, 0, heroCanvas.width, heroCanvas.height, 0, 0, heroCanvas.width, heroCanvas.height);
-        const resD = await Tesseract.recognize(heroCanvas, 'eng', { tessedit_pageseg_mode: '11' });
-        combinedText = combinedText + '\n' + (resD.data.text || '');
-        report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
+        setProg(88, 'Pass 4/4 (Hero Amount Crop)...');
+        const cropHero = (srcCanvas) => {
+          const hc = document.createElement('canvas');
+          hc.width = srcCanvas.width;
+          hc.height = Math.max(140, Math.round(srcCanvas.height * 0.48));
+          hc.getContext('2d').drawImage(srcCanvas, 0, 0, hc.width, hc.height, 0, 0, hc.width, hc.height);
+          return hc;
+        };
+        if (typeof Tesseract.createWorker === 'function') {
+          const worker = await Tesseract.createWorker('eng');
+          try {
+            await worker.setParameters({ tessedit_pageseg_mode: '11' });
+            const resD1 = await worker.recognize(cropHero(prep.passA));
+            combinedText += '\n' + (resD1.data.text || '');
+            report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
+            if (!report.amountMatched) {
+              const resD2 = await worker.recognize(cropHero(prep.passC));
+              combinedText += '\n' + (resD2.data.text || '');
+              report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
+            }
+          } finally {
+            await worker.terminate();
+          }
+        } else {
+          const resD = await Tesseract.recognize(cropHero(prep.passA), 'eng');
+          combinedText += '\n' + (resD.data.text || '');
+          report = analyzeUpiReceiptOcr(combinedText, expectedAmt);
+        }
       }
 
       currentWalletProof.ocrReport = report;
@@ -3172,25 +3708,36 @@ const SELLER_FEATURES = [
   'Marketplace Policy Updates', 'Request Instant Payout'
 ];
 
-// ==================== 50 ADMIN FEATURES ====================
+// ==================== 28 BRIEF, ZERO-DUPLICATE USEFUL ADMIN FEATURES ====================
 const ADMIN_FEATURES = [
-  'Admin Commission Rate Control', 'Wallet UTR Payment Verification', 'Seller Product Approvals',
-  'Direct Admin Gallery Publisher', 'User Directory & Management', 'All Orders Command Center',
-  'Hero Banner & Offer Editor', 'Coupon Code Manager', 'Category & Tag Manager',
-  'Revenue & Commission Ledger', 'SRP AI Gemini API & Prompt Control', 'Seller KYC Verification',
-  'Payout Settlement Approvals', 'Fraud & Anti-Cheat Monitor', 'Duplicate UTR Shield Logs',
-  'Admin Password Manager', 'Inventory Stock Override', 'Flash Sale Scheduler',
-  'Review Moderation Queue', 'Refund & Chargeback Desk', 'Delivery OTP Audit',
-  'Shipping Fee Configuration', 'Gift Wrap Pricing Control', 'Tax & GST Settings',
-  'Featured Products Pinning', 'Out-of-Stock Auto-Hide', 'Seller Commission Tiers',
-  'Referral Reward Config', 'Loyalty Coin Rate', 'Support Ticket Escalations',
-  'Push Broadcast Composer', 'Maintenance Mode Toggle', 'Device Fingerprint Logs',
-  'Top Brands Analytics', 'Category Revenue Breakdown', 'Failed Payment Monitor',
-  'Blocked Accounts List', 'Blocked Sellers List', 'Courier SLA Rules',
-  'Return Window Policy (Days)', 'Warranty Claim Escalations', 'Gift Card Generator',
-  'Export Full Store Backup (JSON)', 'Import Store Backup', 'API Webhook Tester',
-  'Search Keyword Analytics', 'Cart Abandonment Stats', 'System Audit Trail',
-  'Clear Demo Cache', 'Reset Platform Defaults'
+  'Commission Rate (%)',
+  'Wallet & Order Payment Approvals',
+  'All Products Registry & Compliance',
+  'Seller Govt KYC & Category Approvals',
+  'Seller Product Approvals',
+  'Direct Admin Gallery Publisher',
+  'Orders Command Center & OTP',
+  'Users & Loyalty Coins',
+  'Hero Banner & Offer Editor',
+  'Coupon Code Manager',
+  'Gift Card Generator',
+  'Shipping, Gift Wrap & GST Policy',
+  'Out-of-Stock Auto-Hide',
+  'Featured & Flash Deals Pinning',
+  'Duplicate UTR Shield Logs',
+  'Refund & Chargeback Desk',
+  'Support Ticket Escalations',
+  'Push Broadcast & Notifications',
+  'Gemini AI Key Config',
+  'Admin Password Manager',
+  'Seller Payout Settlement',
+  'Revenue & Category Analytics',
+  'Review Moderation',
+  'Blocked Users & Sellers',
+  'Maintenance Mode Toggle',
+  'Export / Import Backup JSON',
+  'System Audit Trail',
+  'Reset Platform Defaults'
 ];
 
 function renderFeatureScroller(hub) {
@@ -3336,6 +3883,11 @@ function publishGalleryProduct(isAdminDirect) {
     : buildPhotos(name, brand, '#6366F1', cat);
   while (photos.length < 3) photos.push(photos[0]);
 
+  const kyc = state.seller.kyc || { verified: false, allowedCategories: [] };
+  if (!isAdminDirect && !kyc.verified) {
+    return showToast('⚠️ Complete & verify Seller Govt KYC (Feature #18) before publishing products!');
+  }
+  const catAllowed = isAdminDirect || (kyc.allowedCategories || []).includes(cat);
   const pending = !isAdminDirect && state.admin.requireProductApproval;
   state.products.unshift({
     id: 'p' + Date.now(),
@@ -3347,16 +3899,22 @@ function publishGalleryProduct(isAdminDirect) {
     rating: 4.5,
     reviewsCount: 1,
     stock,
-    desc: desc || `${name} by ${brand} — genuine mobile accessory with SRP verified warranty.`,
+    desc: desc || `${name} by ${brand} — genuine mobile accessory engineered for high durability and daily performance, backed by SRP verified warranty and quality check.`,
     specs: { Brand: brand, Category: cat, Warranty: '1 Year', Stock: `${stock} Units` },
     photos: photos.slice(0, 8),
     pendingApproval: pending,
+    categoryBlocked: !catAllowed,
     reviews: [{ user: 'Verified Launch', rating: 5, text: 'Newly published from Seller Gallery!' }]
   });
   state.seller.draftGalleryPhotos = [];
   saveState();
   renderHomeProducts();
-  showToast(pending ? 'Submitted for Admin Approval!' : 'Published LIVE to Home Catalog!');
+  if (!catAllowed) {
+    pushAppNotification('Seller Category Mismatch Detected', `"${name}" (${cat}) is hidden because your Govt KYC only approves: ${(kyc.allowedCategories||[]).join(', ')}. Request Admin to add ${cat}.`);
+    showToast(`🚫 Hidden! "${cat}" not in your approved Seller Categories. Request Admin approval in KYC #18.`);
+  } else {
+    showToast(pending ? 'Submitted for Admin Approval!' : 'Published LIVE to Home Catalog!');
+  }
   if (!pending && isAdminDirect) renderSubsection('admin', 3);
   else if (!pending) renderSubsection('seller', 0);
 }
@@ -3384,6 +3942,27 @@ function renderGalleryPublisherForm(isAdminDirect) {
       <button class="btn-gold" style="width:100%;margin-top:10px;" onclick="publishGalleryProduct(${isAdminDirect})">Publish Product Live</button>
     </div>
   `;
+}
+
+function saveSellerKycAndRequest() {
+  const chosen = Array.from(document.querySelectorAll('.kycCatCb:checked')).map(el => el.value);
+  if (!chosen.length) return showToast('Select at least 1 product category!');
+  state.seller.storeName = document.getElementById('selStoreN').value.trim() || state.seller.storeName;
+  state.seller.gstin = document.getElementById('selGstin').value.trim() || state.seller.gstin;
+  state.seller.bankUpi = document.getElementById('selBankUpi').value.trim() || state.seller.bankUpi;
+  state.seller.kyc = {
+    verified: false,
+    submitted: true,
+    legalName: document.getElementById('kycLegalN').value.trim(),
+    pan: document.getElementById('kycPan').value.trim().toUpperCase(),
+    aadhaarLast4: document.getElementById('kycAadh').value.trim(),
+    address: document.getElementById('kycAddr').value.trim(),
+    allowedCategories: state.seller.kyc.allowedCategories || [],
+    pendingCategoryRequest: chosen
+  };
+  saveState();
+  renderSubsection('seller', 17);
+  showToast('Seller Govt KYC & Category list sent to Admin for approval!');
 }
 
 function renderSellerSub(panel, idx) {
@@ -3422,11 +4001,45 @@ function renderSellerSub(panel, idx) {
   } else if (idx === 15) {
     body = `<button class="btn-primary" onclick="const csv='ID,Name,Brand,Category,Price,Stock\\n'+state.products.map(p=>[p.id,p.name,p.brand,p.category,p.price,p.stock].join(',')).join('\\n');copyText(csv);">Copy Catalog CSV</button>`;
   } else if (idx === 16 || idx === 17 || idx === 18 || idx === 19 || idx === 20) {
-    body = `<div class="info-card"><label class="muted">Store Name</label><input id="selStoreN" value="${state.seller.storeName}" /><label class="muted" style="display:block;margin-top:6px;">GSTIN</label><input id="selGstin" value="${state.seller.gstin}" /><label class="muted" style="display:block;margin-top:6px;">Payout UPI</label><input id="selBankUpi" value="${state.seller.bankUpi}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.seller.storeName=document.getElementById('selStoreN').value;state.seller.gstin=document.getElementById('selGstin').value;state.seller.bankUpi=document.getElementById('selBankUpi').value;saveState();showToast('Seller profile updated!');">Save Seller Settings</button></div>`;
+    const kyc = state.seller.kyc || {};
+    const allCats = ['Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches'];
+    const hiddenCount = state.products.filter(p => p.categoryBlocked).length;
+    body = `<div class="info-card">
+      <div class="row-between" style="margin-bottom:8px;"><strong>🏛️ Seller Govt KYC &amp; Approved Categories</strong><span class="tag-pill ${kyc.verified?'':'tag-warn'}">${kyc.verified?'Verified Seller':'Pending Admin KYC'}</span></div>
+      ${hiddenCount ? `<div class="info-card" style="background:rgba(244,63,94,0.12);border-color:rgba(244,63,94,0.4);margin-bottom:8px;"><strong>⚠️ ${hiddenCount} product(s) hidden due to unapproved category!</strong><div class="muted">Select new categories below and click "Request Admin Category Update".</div></div>` : ''}
+      <label class="muted">Legal Full Name (as per PAN/Aadhaar)</label><input id="kycLegalN" value="${kyc.legalName || ''}" />
+      <label class="muted" style="display:block;margin-top:6px;">Store Name</label><input id="selStoreN" value="${state.seller.storeName}" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <div><label class="muted">PAN Number</label><input id="kycPan" value="${kyc.pan || ''}" /></div>
+        <div><label class="muted">GSTIN</label><input id="selGstin" value="${state.seller.gstin}" /></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <div><label class="muted">Aadhaar Last 4 Digits</label><input id="kycAadh" maxlength="4" value="${kyc.aadhaarLast4 || ''}" /></div>
+        <div><label class="muted">Payout UPI</label><input id="selBankUpi" value="${state.seller.bankUpi}" /></div>
+      </div>
+      <label class="muted" style="display:block;margin-top:6px;">Registered Govt Address</label><input id="kycAddr" value="${kyc.address || ''}" />
+      <label class="muted" style="display:block;margin-top:8px;">Select Product Categories You Will Sell (Multi-Select)</label>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+        ${allCats.map(c => `<label style="display:flex;align-items:center;gap:4px;font-size:12px;background:var(--surface-2);padding:4px 8px;border-radius:8px;"><input type="checkbox" class="kycCatCb" value="${c}" style="width:auto;" ${(kyc.allowedCategories||[]).includes(c)?'checked':''} />${c}</label>`).join('')}
+      </div>
+      <button class="btn-primary" style="width:100%;margin-top:10px;" onclick="saveSellerKycAndRequest()">Save Govt KYC &amp; Request Admin Approval</button>
+    </div>`;
+  } else if (idx === 10 || idx === 11) {
+    const revList = state.products.flatMap(p => (p.reviews || []).map(rv => ({ id: p.id, prod: p.name, ...rv })));
+    body = revList.slice(0, 8).map((rv, ri) => `<div class="info-card"><strong>${rv.prod} (${rv.rating}★)</strong><div class="muted">${rv.user}: "${rv.text}"</div><div style="display:flex;gap:6px;margin-top:6px;"><input id="selRep_${ri}" placeholder="Reply to customer..." style="flex:1;" /><button class="btn-sm-primary" onclick="const v=document.getElementById('selRep_${ri}').value.trim();if(v){state.admin.logs.unshift('Seller replied on ${rv.prod}: '+v);saveState();showToast('Reply posted!');}">Reply</button></div></div>`).join('');
+  } else if (idx === 12 || idx === 27) {
+    const retOrds = state.orders.filter(o => o.status === 'Return Requested' || o.status === 'Delivered');
+    body = (retOrds.length ? retOrds : state.orders.slice(0, 3)).map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ${o.status}</strong><div class="muted">₹${o.total}</div></div><button class="btn-emerald" onclick="state.orders.find(x=>x.id==='${o.id}').status='Warranty Approved';saveState();renderOrders();renderSubsection('seller',${idx});showToast('Claim approved');">Approve Claim</button></div>`).join('');
+  } else if (idx === 13 || idx === 25) {
+    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name} (₹${p.price})</span><button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.flashDeal=!pr.flashDeal;saveState();renderHomeProducts();renderSubsection('seller',${idx});showToast(pr.flashDeal?'Boosted to Flash Deals!':'Removed from Flash Deals');">${p.flashDeal?'🔥 Boosted':'Boost / Nominate'}</button></div>`).join('');
+  } else if (idx === 26) {
+    body = `<div class="info-card"><strong>Create Combo Bundle</strong><input id="cmbName" placeholder="Combo Name (e.g. Earbuds + 20W Charger)" style="margin-top:6px;" /><input id="cmbPrice" type="number" placeholder="Bundle Price (₹)" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const n=document.getElementById('cmbName').value.trim();const p=parseInt(document.getElementById('cmbPrice').value||'999',10);if(n){state.products.unshift({id:'p'+Date.now(),name:n,brand:state.seller.storeName,category:'Earbuds',price:p,mrp:Math.round(p*1.4),rating:4.8,reviewsCount:1,stock:15,desc:'Seller Combo Bundle',specs:{Type:'Combo'},photos:buildPhotos(n,'SRP','#6366F1','Earbuds'),reviews:[]});saveState();renderHomeProducts();showToast('Combo Bundle published!');}">Publish Combo</button></div>`;
+  } else if (idx === 28 || idx === 29 || idx === 30) {
+    body = `<div class="info-card"><strong>${title}</strong><input id="selAct_${idx}" placeholder="Enter buyer phone / staff email / support issue..." style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('selAct_${idx}').value.trim();if(v){state.admin.logs.unshift('${title}: '+v);saveState();renderSubsection('seller',${idx});showToast('${title} saved!');}">Save Record</button></div>`;
+  } else if (idx === 34) {
+    body = `<div class="info-card"><h3>Instant Payout Balance: ₹${state.seller.payoutBalance.toLocaleString('en-IN')}</h3><button class="btn-emerald" style="margin-top:8px;" onclick="if(state.seller.payoutBalance>0){const amt=state.seller.payoutBalance;state.seller.payoutBalance=0;state.admin.logs.unshift('Instant payout ₹'+amt+' to '+state.seller.bankUpi);saveState();renderSubsection('seller',34);showToast('Instant payout ₹'+amt+' initiated!');}else{showToast('No balance to withdraw');}">Withdraw Instantly</button></div>`;
   } else {
-    const revList = state.products.flatMap(p => (p.reviews || []).map(rv => ({ prod: p.name, ...rv })));
-    body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName} • Catalog: ${state.products.length} SKUs • Active Reviews: ${revList.length}</p></div>` +
-      revList.slice(0, 5).map(rv => `<div class="info-card"><strong>${rv.prod} (${rv.rating}★)</strong><div class="muted">${rv.user}: "${rv.text}"</div></div>`).join('');
+    body = `<div class="info-card"><strong>${title}</strong><p class="muted" style="margin-top:4px;">Store: ${state.seller.storeName} • Tier: Gold Verified Seller • Packaging: Anti-Static Bubble Mailer • Policy: 7-Day Replacement</p><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.acknowledgedPolicy=true;saveState();showToast('${title} verified &amp; synced!');">Acknowledge &amp; Sync</button></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${body}`;
 }
@@ -3442,9 +4055,9 @@ function openAdminModal() {
         <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
       <div class="info-card">
-        <p class="muted" style="margin-bottom:8px;">Enter Admin Password to unlock all 50 Admin Features, UTR Wallet Approvals &amp; Commission Controls. (Default: <strong>SRP2026</strong>)</p>
+        <p class="muted" style="margin-bottom:8px;">Enter Admin Password to unlock Admin Tools, UTR Wallet Approvals &amp; Commission Controls. (Default: <strong>SRP2026</strong>)</p>
         <input type="password" id="adminPassInput" placeholder="Enter Admin Password" onkeydown="if(event.key==='Enter')unlockAdmin()" />
-        <button class="btn-gold" style="width:100%;margin-top:10px;" onclick="unlockAdmin()">Unlock 50 Admin Features</button>
+        <button class="btn-gold" style="width:100%;margin-top:10px;" onclick="unlockAdmin()">Unlock Admin Panel</button>
       </div>
     `;
   } else {
@@ -3471,7 +4084,7 @@ function renderAdminHub() {
   document.getElementById('adminContent').innerHTML = `
     <div class="modal-top">
       <div>
-        <h3>🛡️ SRP Admin Command Center (50 Features)</h3>
+        <h3>🛡️ SRP Admin Command Center (28 Tools)</h3>
         <span class="muted">Commission: ${state.admin.commissionRate}% • Pending UTRs: ${state.pendingDeposits.filter(d => d.status.startsWith('Pending')).length}</span>
       </div>
       <div style="display:flex;gap:6px;">
@@ -3479,7 +4092,7 @@ function renderAdminHub() {
         <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
     </div>
-    <input type="text" id="adminFeatureSearch" placeholder="Search 50 admin features (commission, UTR, gallery, users, orders...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
+    <input type="text" id="adminFeatureSearch" placeholder="Search 28 admin tools (products, KYC, payments, orders, coupons...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
     <div class="scroller-layout">
       <div class="vertical-scroller" id="adminScroller"></div>
       <div class="subsection-panel" id="adminSubsection"></div>
@@ -3494,38 +4107,46 @@ function approveUtrDeposit(depId, approve) {
   const normUtr = normalizeUtr(d.utr);
   if (approve) {
     if (!state.usedUtrs.includes(normUtr)) state.usedUtrs.push(normUtr);
-    d.status = 'Verified & Credited';
-    state.walletBalance += d.amount;
-    state.walletTransactions.unshift({
-      id: 'CR-' + Date.now(),
-      type: 'CREDIT',
-      amount: d.amount,
-      utr: normUtr,
-      note: `Verified UPI UTR ${normUtr}`,
-      date: new Date().toLocaleDateString('en-IN')
-    });
-    showToast(`₹${d.amount} payment confirmed & credited to Wallet!`);
+    d.status = d.isOrderPayment ? 'Order Payment Confirmed' : 'Verified & Credited';
+    if (d.isOrderPayment) {
+      const ord = state.orders.find(o => o.linkedDepId === d.id);
+      if (ord) ord.status = 'Confirmed (UPI Paid)';
+      pushAppNotification('Order Payment Confirmed!', `Your ₹${d.amount} UPI payment (UTR: ${normUtr}) is verified. Order is confirmed!`);
+      showToast(`₹${d.amount} Order Payment confirmed!`);
+    } else {
+      state.walletBalance += d.amount;
+      state.walletTransactions.unshift({
+        id: 'CR-' + Date.now(),
+        type: 'CREDIT',
+        amount: d.amount,
+        utr: normUtr,
+        note: `Verified UPI UTR ${normUtr}`,
+        date: new Date().toLocaleDateString('en-IN')
+      });
+      pushAppNotification('Wallet Credited!', `₹${d.amount} added to your SRP Wallet (UTR: ${normUtr}).`);
+      showToast(`₹${d.amount} payment confirmed & credited to Wallet!`);
+    }
   } else {
     d.status = 'Rejected';
+    if (d.isOrderPayment) {
+      const ord = state.orders.find(o => o.linkedDepId === d.id);
+      if (ord) ord.status = 'Payment Rejected';
+    }
+    pushAppNotification('Payment Rejected', `UTR ${normUtr} (₹${d.amount}) was rejected by Admin.`);
     showToast(`UTR ${normUtr} rejected`);
   }
   saveState();
   updateAdminTabBadge();
   renderSubsection('admin', 1);
   if (currentView === 'wallet') renderWallet();
+  if (currentView === 'orders') renderOrders();
 }
 
 function renderAdminSub(panel, idx) {
-  const title = ADMIN_FEATURES[idx];
+  const title = ADMIN_FEATURES[idx] || 'Admin Tool';
   let body = '';
   if (idx === 0) {
-    body = `
-      <div class="info-card">
-        <label class="muted">Platform Admin Commission Rate (%)</label>
-        <input type="number" id="admCommInput" value="${state.admin.commissionRate}" min="0" max="50" />
-        <button class="btn-primary" style="margin-top:8px;" onclick="state.admin.commissionRate=Math.max(0,Math.min(50,parseFloat(document.getElementById('admCommInput').value)||8));saveState();showToast('Commission updated to '+state.admin.commissionRate+'%');">Update Commission %</button>
-      </div>
-    `;
+    body = `<div class="info-card"><label class="muted">Platform Admin Commission Rate (%)</label><input type="number" id="admCommInput" value="${state.admin.commissionRate}" min="0" max="50" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.commissionRate=Math.max(0,Math.min(50,parseFloat(document.getElementById('admCommInput').value)||8));saveState();showToast('Commission updated to '+state.admin.commissionRate+'%');">Update Commission %</button></div>`;
   } else if (idx === 1) {
     const pend = state.pendingDeposits;
     const alertPanel = `
@@ -3541,142 +4162,118 @@ function renderAdminSub(panel, idx) {
           <input type="text" id="admNtfyTopic" value="${state.admin.ntfyTopic || ''}" placeholder="Optional ntfy.sh topic (e.g. srp-admin-subhash) for closed-app phone push" style="flex:1;min-width:200px;" />
           <button class="btn-sm-primary" onclick="state.admin.ntfyTopic=document.getElementById('admNtfyTopic').value.trim();saveState();showToast('Phone push topic saved!');">Save Push Topic</button>
         </div>
-        <p class="muted" style="margin-top:5px;font-size:11px;">Tip: Install the free <b>ntfy</b> app on your phone &amp; subscribe to your topic above to receive lock-screen payment alerts even when this website is closed.</p>
-      </div>
-    `;
+      </div>`;
     body = alertPanel + (pend.length ? pend.map(d => {
       const thumbHtml = d.screenshotDataUrl
-        ? `<img src="${d.screenshotDataUrl}" class="admin-proof-thumb" title="Tap to zoom screenshot" alt="Receipt" onclick="openDepositProofPreview('${d.id}')" />`
+        ? `<img src="${d.screenshotDataUrl}" class="admin-proof-thumb" title="Tap to zoom" alt="Receipt" onclick="openDepositProofPreview('${d.id}')" />`
         : `<div class="admin-no-photo">No Photo</div>`;
-      const ocrBadges = d.ocrReport ? `
-        <div class="ocr-pills" style="margin-top:4px;">
-          <span class="ocr-pill ${d.ocrReport.amountMatched ? 'ok' : 'warn'}">${d.ocrReport.amountMatched ? '✅ ₹' + d.amount + ' OCR OK' : '⚠️ Check Amt'}</span>
-          <span class="ocr-pill ${d.ocrReport.payeeMatched ? 'ok' : 'warn'}">${d.ocrReport.payeeMatched ? '✅ Payee OK' : '⚠️ Payee'}</span>
-        </div>` : '';
-      return `
-      <div class="info-card" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+      return `<div class="info-card" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
         <div style="display:flex;gap:10px;align-items:center;min-width:200px;flex:1;">
           ${thumbHtml}
           <div>
-            <strong>₹${d.amount} • UTR: ${d.utr}</strong>
+            <strong>${d.isOrderPayment ? '🛍️ Order Pay' : '💰 Wallet'} ₹${d.amount} • UTR: ${d.utr}</strong>
             <div class="muted">${d.date} • ${d.status}</div>
-            ${ocrBadges}
             ${d.screenshotDataUrl ? `<button class="btn-sm-ghost" style="margin-top:4px;padding:3px 8px;font-size:11px;" onclick="openDepositProofPreview('${d.id}')">🔍 View Screenshot</button>` : ''}
           </div>
         </div>
-        ${d.status.startsWith('Pending') ? `
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn-emerald" onclick="approveUtrDeposit('${d.id}', true)">Confirm Payment &amp; Credit</button>
-            <button class="btn-rose" onclick="approveUtrDeposit('${d.id}', false)">Reject</button>
-          </div>
-        ` : `<span class="tag-pill">${d.status}</span>`}
+        ${d.status.startsWith('Pending') ? `<div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="approveUtrDeposit('${d.id}', true)">Confirm Payment</button><button class="btn-rose" onclick="approveUtrDeposit('${d.id}', false)">Reject</button></div>` : `<span class="tag-pill">${d.status}</span>`}
       </div>`;
-    }).join('') : '<p class="muted">No pending UPI UTR deposits.</p>');
+    }).join('') : '<p class="muted">No pending wallet or order payment screenshots.</p>');
   } else if (idx === 2) {
-    const pendP = state.products.filter(p => p.pendingApproval);
-    body = `<div class="info-card row-between"><span>Require Admin Approval for Seller Uploads</span><button class="btn-sm-primary" onclick="state.admin.requireProductApproval=!state.admin.requireProductApproval;saveState();renderSubsection('admin',2);">${state.admin.requireProductApproval ? 'ON' : 'OFF'}</button></div>` +
-      (pendP.length ? pendP.map(p => `<div class="info-card row-between"><strong>${p.name} (₹${p.price})</strong><button class="btn-emerald" onclick="p=state.products.find(x=>x.id==='${p.id}');p.pendingApproval=false;saveState();renderHomeProducts();renderSubsection('admin',2);">Approve Live</button></div>`).join('') : '<p class="muted">No products awaiting approval.</p>');
+    // #3 All Products Registry & Compliance (Rename, Stock, Out of Stock, Govt Law / Needs License, Delete)
+    body = `<p class="muted" style="margin-bottom:8px;">All ${state.products.length} registered products. Rename, mark Out of Stock, flag Govt License/Law restriction, or Delete.</p>` +
+      state.products.map(p => `
+        <div class="info-card" style="margin-bottom:8px;">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="regName_${p.id}" value="${p.name.replace(/"/g,'&quot;')}" style="flex:1;min-width:160px;padding:6px 8px;" />
+            <input id="regPrice_${p.id}" type="number" value="${p.price}" style="width:76px;padding:6px;" title="Price ₹" />
+            <input id="regStock_${p.id}" type="number" value="${p.stock}" style="width:64px;padding:6px;" title="Stock" />
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center;">
+            <button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.name=document.getElementById('regName_${p.id}').value.trim()||pr.name;pr.price=parseInt(document.getElementById('regPrice_${p.id}').value,10)||pr.price;pr.stock=Math.max(0,parseInt(document.getElementById('regStock_${p.id}').value,10)||0);saveState();renderHomeProducts();renderSubsection('admin',2);showToast('Product updated!');">Save</button>
+            <button class="btn-sm-ghost" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.stock=0;saveState();renderHomeProducts();renderSubsection('admin',2);showToast('Marked Out of Stock');">Out of Stock</button>
+            <button class="${p.needsLicense?'btn-rose':'btn-sm-ghost'}" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.needsLicense=!pr.needsLicense;saveState();renderHomeProducts();renderSubsection('admin',2);showToast(pr.needsLicense?'Flagged: Govt Law / Needs License (Hidden)':'License restriction cleared');">${p.needsLicense?'⚖️ Govt Restricted (Hidden)':'⚖️ Needs License'}</button>
+            <button class="btn-rose" onclick="state.products=state.products.filter(x=>x.id!=='${p.id}');saveState();renderHomeProducts();renderSubsection('admin',2);showToast('Product deleted');">Delete</button>
+          </div>
+        </div>`).join('');
   } else if (idx === 3) {
-    body = renderGalleryPublisherForm(true);
-  } else if (idx === 5) {
-    body = state.orders.map(o => `
-      <div class="info-card row-between">
-        <div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission})</strong><div class="muted">${o.status} • OTP: ${o.otp}</div></div>
-        <select style="width:auto;" onchange="const ord=state.orders.find(x=>x.id==='${o.id}');ord.status=this.value;saveState();renderOrders();showToast('Order updated');">
-          <option ${o.status==='Placed'?'selected':''}>Placed</option>
-          <option ${o.status==='Packed'?'selected':''}>Packed</option>
-          <option ${o.status==='Shipped'?'selected':''}>Shipped</option>
-          <option ${o.status==='Delivered'?'selected':''}>Delivered</option>
-          <option ${o.status==='Cancelled'?'selected':''}>Cancelled</option>
-        </select>
-      </div>
-    `).join('');
-  } else if (idx === 6) {
+    // #4 Seller Govt KYC & Category Approvals
+    const kyc = state.seller.kyc || {};
+    const reqCats = kyc.pendingCategoryRequest || kyc.allowedCategories || [];
     body = `
-      <label class="muted">Hero Banner Title</label>
-      <input id="admBanTitle" value="${state.admin.bannerTitle}" />
-      <label class="muted" style="display:block;margin-top:8px;">Hero Banner Subtitle</label>
-      <input id="admBanSub" value="${state.admin.bannerSub}" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="state.admin.bannerTitle=document.getElementById('admBanTitle').value;state.admin.bannerSub=document.getElementById('admBanSub').value;saveState();renderHomeProducts();showToast('Banner updated');">Save Banner</button>
-    `;
+      <div class="info-card">
+        <div class="row-between"><strong>Store: ${state.seller.storeName}</strong><span class="tag-pill ${kyc.verified?'':'tag-warn'}">${kyc.verified?'KYC Verified':'Needs Review'}</span></div>
+        <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${state.seller.gstin}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b></p>
+        <p class="muted" style="margin-top:4px;">Address: ${kyc.address || 'N/A'}</p>
+        <p class="muted" style="margin-top:4px;">Currently Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
+        ${kyc.pendingCategoryRequest ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${kyc.pendingCategoryRequest.join(', ')}</b></p>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn-emerald" onclick="state.seller.kyc.verified=true;state.seller.kyc.allowedCategories=${JSON.stringify(reqCats)};state.seller.kyc.pendingCategoryRequest=null;state.products.forEach(p=>{if(state.seller.kyc.allowedCategories.includes(p.category))p.categoryBlocked=false;});saveState();renderHomeProducts();renderSubsection('admin',3);showToast('Seller KYC & Categories Approved!');">Approve KYC &amp; Categories</button>
+          <button class="btn-rose" onclick="state.seller.kyc.verified=false;saveState();renderSubsection('admin',3);showToast('Seller KYC Revoked');">Revoke KYC</button>
+        </div>
+      </div>`;
   } else if (idx === 4) {
-    body = `<div class="info-card"><strong>${state.user.name}</strong><div class="muted">${state.user.phone} • Wallet: ₹${state.walletBalance} • Coins: ${state.user.coins}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.user.coins+=50;saveState();renderSubsection('admin',4);showToast('+50 SRP Coins awarded');">Award +50 Coins</button></div>`;
+    const pendP = state.products.filter(p => p.pendingApproval);
+    body = `<div class="info-card row-between"><span>Require Admin Approval for Seller Uploads</span><button class="btn-sm-primary" onclick="state.admin.requireProductApproval=!state.admin.requireProductApproval;saveState();renderSubsection('admin',4);">${state.admin.requireProductApproval ? 'ON' : 'OFF'}</button></div>` +
+      (pendP.length ? pendP.map(p => `<div class="info-card row-between"><strong>${p.name} (₹${p.price})</strong><button class="btn-emerald" onclick="state.products.find(x=>x.id==='${p.id}').pendingApproval=false;saveState();renderHomeProducts();renderSubsection('admin',4);">Approve Live</button></div>`).join('') : '<p class="muted">No products awaiting approval.</p>');
+  } else if (idx === 5) {
+    body = renderGalleryPublisherForm(true);
+  } else if (idx === 6) {
+    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission})</strong><div class="muted">${o.status} • OTP: ${o.otp}</div></div><select style="width:auto;" onchange="state.orders.find(x=>x.id==='${o.id}').status=this.value;saveState();renderOrders();showToast('Order updated');">${['Pending Payment Verification','Confirmed (UPI Paid)','Confirmed (Wallet Paid)','Placed','Packed','Shipped','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('');
   } else if (idx === 7) {
-    body = state.admin.coupons.map((c, ci) => `<div class="info-card row-between"><strong>${c.code} (${c.pct?c.pct+'%':'₹'+c.flat})</strong><button class="btn-sm-primary" onclick="state.admin.coupons[${ci}].active=!state.admin.coupons[${ci}].active;saveState();renderSubsection('admin',7);">${c.active?'Active':'Paused'}</button></div>`).join('') +
-      `<div class="info-card"><input id="admNewCp" placeholder="New Coupon Code" /><button class="btn-primary" style="margin-top:6px;" onclick="const c=(document.getElementById('admNewCp').value||'').trim().toUpperCase();if(c){state.admin.coupons.push({code:c,pct:15,max:400,active:true});saveState();renderSubsection('admin',7);showToast('Coupon '+c+' added');}">Add 15% Coupon</button></div>`;
-  } else if (idx === 8 || idx === 33 || idx === 34) {
-    const cats = [...new Set(state.products.map(p => p.category))];
-    body = cats.map(c => {
-      const items = state.products.filter(p => p.category === c);
-      return `<div class="info-card row-between"><strong>${c}</strong><span class="tag-pill">${items.length} Products</span></div>`;
-    }).join('');
+    body = `<div class="info-card"><strong>${state.user.name}</strong><div class="muted">${state.user.phone} • ${state.user.email} • Wallet: ₹${state.walletBalance} • Coins: ${state.user.coins}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.user.coins+=50;saveState();renderSubsection('admin',7);showToast('+50 Coins awarded');">Award +50 Coins</button></div>`;
+  } else if (idx === 8) {
+    body = `<label class="muted">Hero Banner Title</label><input id="admBanTitle" value="${state.admin.bannerTitle}" /><label class="muted" style="display:block;margin-top:8px;">Hero Banner Subtitle</label><input id="admBanSub" value="${state.admin.bannerSub}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.bannerTitle=document.getElementById('admBanTitle').value;state.admin.bannerSub=document.getElementById('admBanSub').value;saveState();renderHomeProducts();showToast('Banner updated');">Save Banner</button>`;
   } else if (idx === 9) {
-    const totalComm = state.orders.reduce((s, o) => s + (o.commission || 0), 0);
-    const totalGmv = state.orders.reduce((s, o) => s + (o.total || 0), 0);
-    body = `<div class="info-card"><h3>Total Admin Commission: ₹${totalComm.toLocaleString('en-IN')}</h3><p class="muted">Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Rate: ${state.admin.commissionRate}%</p></div>` +
-      state.orders.map(o => `<div class="info-card row-between"><span>Order #${o.id} (₹${o.total})</span><strong style="color:var(--gold);">+₹${o.commission || 0}</strong></div>`).join('');
+    body = state.admin.coupons.map((c, ci) => `<div class="info-card row-between"><strong>${c.code} (${c.pct?c.pct+'%':'₹'+c.flat})</strong><button class="btn-sm-primary" onclick="state.admin.coupons[${ci}].active=!state.admin.coupons[${ci}].active;saveState();renderSubsection('admin',9);">${c.active?'Active':'Paused'}</button></div>`).join('') +
+      `<div class="info-card"><input id="admNewCp" placeholder="New Coupon Code" /><button class="btn-primary" style="margin-top:6px;" onclick="const c=(document.getElementById('admNewCp').value||'').trim().toUpperCase();if(c){state.admin.coupons.push({code:c,pct:15,max:400,active:true});saveState();renderSubsection('admin',9);showToast('Coupon '+c+' added');}">Add 15% Coupon</button></div>`;
   } else if (idx === 10) {
-    body = `
-      <label class="muted">Gemini API Key (Optional — enables live Gemini API in SRP AI)</label>
-      <input type="password" id="admGemKey" value="${state.admin.geminiApiKey}" placeholder="Paste AIza... Gemini API key" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="state.admin.geminiApiKey=document.getElementById('admGemKey').value.trim();saveState();showToast('Gemini AI config saved');">Save Gemini Key</button>
-    `;
-  } else if (idx === 11 || idx === 12) {
-    body = `<div class="info-card"><strong>Seller: ${state.seller.storeName}</strong><div class="muted">GSTIN: ${state.seller.gstin} • Pending Payout: ₹${state.seller.payoutBalance}</div><button class="btn-emerald" style="margin-top:8px;" onclick="state.seller.payoutBalance=0;saveState();renderSubsection('admin',${idx});showToast('Seller payout settled');">Settle Payout</button></div>`;
-  } else if (idx === 13 || idx === 14) {
+    const cards = state.admin.giftCards || ['SRP100'];
+    body = `<div class="info-card"><strong>Active Gift Cards:</strong> ${cards.join(', ')}<div style="display:flex;gap:6px;margin-top:8px;"><input id="admNewGc" placeholder="Code (e.g. SRP250)" /><button class="btn-emerald" onclick="const c=(document.getElementById('admNewGc').value||'').trim().toUpperCase();if(c){state.admin.giftCards=state.admin.giftCards||[];state.admin.giftCards.push(c);saveState();renderSubsection('admin',10);showToast('Gift Card '+c+' created!');}">Generate</button></div></div>`;
+  } else if (idx === 11) {
+    body = `<div class="info-card"><label class="muted">Shipping Fee (₹)</label><input id="admShipFee" type="number" value="${state.admin.shippingFee ?? 49}" /><label class="muted" style="display:block;margin-top:6px;">Free Shipping Above (₹)</label><input id="admFreeShip" type="number" value="${state.admin.freeShipThreshold ?? 499}" /><label class="muted" style="display:block;margin-top:6px;">Gift Wrap Fee (₹)</label><input id="admWrapFee" type="number" value="${state.admin.giftWrapFee ?? 29}" /><label class="muted" style="display:block;margin-top:6px;">GST Rate (%)</label><input id="admGstRate" type="number" value="${state.admin.gstRate ?? 18}" /><label class="muted" style="display:block;margin-top:6px;">Return Window (Days)</label><input id="admRetDays" type="number" value="${state.admin.returnDays ?? 7}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.shippingFee=parseInt(document.getElementById('admShipFee').value,10)||0;state.admin.freeShipThreshold=parseInt(document.getElementById('admFreeShip').value,10)||499;state.admin.giftWrapFee=parseInt(document.getElementById('admWrapFee').value,10)||0;state.admin.gstRate=parseInt(document.getElementById('admGstRate').value,10)||18;state.admin.returnDays=parseInt(document.getElementById('admRetDays').value,10)||7;saveState();showToast('Shipping, GST & Return Policy updated!');">Save Policy</button></div>`;
+  } else if (idx === 12) {
+    body = `<div class="info-card row-between"><span>Auto-Hide Out-of-Stock Products</span><button class="btn-sm-primary" onclick="state.admin.hideOutOfStock=!state.admin.hideOutOfStock;saveState();renderHomeProducts();renderSubsection('admin',12);showToast('Updated');">${state.admin.hideOutOfStock?'ON':'OFF'}</button></div>`;
+  } else if (idx === 13) {
+    body = state.products.slice(0, 10).map(p => `<div class="info-card row-between"><span>${p.name}</span><button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.featured=!pr.featured;saveState();renderHomeProducts();renderSubsection('admin',13);">${p.featured?'⭐ Pinned':'Pin Deal'}</button></div>`).join('');
+  } else if (idx === 14) {
     const used = state.usedUtrs || [];
     const blocked = (state.admin && state.admin.duplicateUtrLogs) || [];
-    body = `
-      <div class="info-card">
-        <strong>🔒 One-Time UTR Lock Active</strong>
-        <p class="muted" style="margin-top:4px;">Locked Used UTRs: <strong>${used.length}</strong> • Blocked Reuse Attempts: <strong>${blocked.length}</strong></p>
-        ${used.length ? `<div class="muted" style="margin-top:6px;word-break:break-all;">Used UTRs: ${used.join(', ')}</div>` : ''}
-      </div>
-      ${blocked.length ? blocked.map(b => `<div class="info-card"><strong>🚫 Blocked UTR: ${b.utr}</strong><div class="muted">Attempted ₹${b.attemptedAmount} • ${b.date}</div></div>`).join('') : '<p class="muted">No duplicate UTR reuse attempts detected.</p>'}
-    `;
+    body = `<div class="info-card"><strong>🔒 Locked Used UTRs: ${used.length} • Blocked Reuse: ${blocked.length}</strong>${used.length?`<div class="muted" style="margin-top:6px;word-break:break-all;">${used.join(', ')}</div>`:''}</div>` +
+      blocked.map(b => `<div class="info-card"><strong>🚫 ${b.utr}</strong><div class="muted">₹${b.attemptedAmount} • ${b.date}</div></div>`).join('');
   } else if (idx === 15) {
-    body = `
-      <label class="muted">New Admin Password</label>
-      <input type="password" id="admNewPass" placeholder="Enter new password" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;saveState();showToast('Admin password changed');}">Update Password</button>
-    `;
+    body = state.orders.map(o => `<div class="info-card row-between"><span>#${o.id} • ₹${o.total} (${o.status})</span><button class="btn-rose" onclick="cancelOrder('${o.id}');renderSubsection('admin',15);">Refund to Wallet</button></div>`).join('');
   } else if (idx === 16) {
-    body = state.products.slice(0, 10).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="astk_${p.id}" type="number" value="${p.stock}" style="width:72px;padding:5px;" /><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock=parseInt(document.getElementById('astk_${p.id}').value,10)||0;saveState();renderHomeProducts();showToast('Stock saved');">Save</button></div></div>`).join('');
+    body = state.user.tickets.map((t, ti) => `<div class="info-card row-between"><span>${t.id}: ${t.subject} (${t.status})</span><button class="btn-emerald" onclick="state.user.tickets[${ti}].status='Resolved';saveState();renderSubsection('admin',16);showToast('Resolved');">Resolve</button></div>`).join('');
+  } else if (idx === 17) {
+    body = `<div class="info-card"><input id="admNotifTitle" placeholder="Notification Title (e.g. Flash Sale 50% OFF!)" /><input id="admNotifBody" placeholder="Notification message..." style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const t=document.getElementById('admNotifTitle').value.trim();const b=document.getElementById('admNotifBody').value.trim();if(t&&b){pushAppNotification(t,b);showToast('Notification sent to all users!');}">Send Notification Now</button></div>`;
   } else if (idx === 18) {
-    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name} (${(p.reviews||[]).length} reviews)</span><span class="tag-pill">${p.rating}★</span></div>`).join('');
-  } else if (idx === 19 || idx === 35) {
-    body = state.orders.map(o => `<div class="info-card row-between"><span>#${o.id} • ₹${o.total} (${o.status})</span><button class="btn-rose" onclick="cancelOrder('${o.id}');renderSubsection('admin',19);">Refund to Wallet</button></div>`).join('');
-  } else if (idx === 29) {
-    body = state.user.tickets.map((t, ti) => `<div class="info-card row-between"><span>${t.id}: ${t.subject} (${t.status})</span><button class="btn-emerald" onclick="state.user.tickets[${ti}].status='Resolved';saveState();renderSubsection('admin',29);showToast('Ticket resolved');">Resolve</button></div>`).join('');
-  } else if (idx === 30) {
-    body = `<div class="info-card"><input id="admBroadMsg" placeholder="Broadcast announcement..." /><button class="btn-primary" style="margin-top:8px;" onclick="const m=document.getElementById('admBroadMsg').value.trim();if(m){state.admin.bannerSub=m;saveState();renderHomeProducts();showToast('Broadcast live on Home Banner!');}">Send Broadcast</button></div>`;
-  } else if (idx === 31) {
-    body = `<div class="info-card row-between"><span>Maintenance Mode</span><button class="btn-sm-primary" onclick="state.admin.maintenanceMode=!state.admin.maintenanceMode;saveState();renderSubsection('admin',31);showToast('Maintenance mode toggled');">${state.admin.maintenanceMode?'ON':'OFF'}</button></div>`;
-  } else if (idx === 42) {
-    body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state))">Copy Full Store Backup JSON</button>`;
-  } else if (idx === 43) {
-    body = `<div class="info-card"><textarea id="admImportJson" rows="3" placeholder="Paste Backup JSON..."></textarea><button class="btn-primary" style="margin-top:8px;" onclick="try{const d=JSON.parse(document.getElementById('admImportJson').value);state=Object.assign({},DEFAULT_STATE,d);saveState();renderHomeProducts();showToast('Backup restored!');}catch(e){showToast('Invalid JSON');}">Restore Backup</button></div>`;
-  } else if (idx === 47) {
-    body = state.admin.logs.slice(0, 15).map(l => `<div class="info-card muted">${l}</div>`).join('') || '<p class="muted">No audit logs yet.</p>';
-  } else if (idx === 48) {
-    body = `<button class="btn-primary" onclick="state.recentlyViewed=[];saveState();showToast('Demo view cache cleared');">Clear View Cache</button>`;
-  } else if (idx === 49) {
-    body = `<button class="btn-rose" onclick="localStorage.removeItem('${STORAGE_KEY}');state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.admin.password='SRP2026';saveState();renderHomeProducts();showToast('Platform reset to defaults');">Reset All Platform Data</button>`;
-  } else {
+    body = `<label class="muted">Gemini API Key</label><input type="password" id="admGemKey" value="${state.admin.geminiApiKey}" placeholder="Paste AIza... Gemini API key" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.geminiApiKey=document.getElementById('admGemKey').value.trim();saveState();showToast('Gemini AI config saved');">Save Gemini Key</button>`;
+  } else if (idx === 19) {
+    body = `<label class="muted">New Admin Password</label><input type="password" id="admNewPass" placeholder="Enter new password" /><button class="btn-primary" style="margin-top:8px;" onclick="const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;saveState();showToast('Admin password changed');}">Update Password</button>`;
+  } else if (idx === 20) {
+    body = `<div class="info-card"><strong>Seller: ${state.seller.storeName}</strong><div class="muted">Pending Payout: ₹${state.seller.payoutBalance}</div><button class="btn-emerald" style="margin-top:8px;" onclick="state.seller.payoutBalance=0;saveState();renderSubsection('admin',20);showToast('Payout settled!');">Settle Payout</button></div>`;
+  } else if (idx === 21) {
     const totalComm = state.orders.reduce((s, o) => s + (o.commission || 0), 0);
-    body = `
-      <div class="info-card">
-        <strong>${title}</strong>
-        <p class="muted" style="margin-top:4px;">Live Store State: ${state.products.length} SKUs • ${state.orders.length} Orders • Commission: ${state.admin.commissionRate}% (₹${totalComm.toLocaleString('en-IN')})</p>
-        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-          <input id="admDynVal_${idx}" placeholder="Enter value / note for ${title}..." style="flex:1;min-width:160px;" />
-          <button class="btn-sm-primary" onclick="const v=document.getElementById('admDynVal_${idx}').value.trim();if(v){state.admin.logs.unshift('${title}: '+v);saveState();renderSubsection('admin',${idx});showToast('${title} saved!');}">Save Setting</button>
-        </div>
-      </div>
-      ${state.admin.logs.slice(0, 3).map(l => `<div class="info-card muted">${l}</div>`).join('')}
-    `;
+    const cats = [...new Set(state.products.map(p => p.category))];
+    body = `<div class="info-card"><h3>Total Admin Commission: ₹${totalComm.toLocaleString('en-IN')}</h3><p class="muted">Orders: ${state.orders.length} • Products: ${state.products.length}</p></div>` +
+      cats.map(c => `<div class="info-card row-between"><strong>${c}</strong><span class="tag-pill">${state.products.filter(p=>p.category===c).length} SKUs</span></div>`).join('');
+  } else if (idx === 22) {
+    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name} (${(p.reviews||[]).length} reviews)</span><span class="tag-pill">${p.rating}★</span></div>`).join('');
+  } else if (idx === 23) {
+    const arr = state.admin.blockedUsers || [];
+    body = `<div class="info-card"><input id="admBlkInp" placeholder="Block user/seller phone or name..." /><button class="btn-rose" style="margin-top:6px;" onclick="const v=document.getElementById('admBlkInp').value.trim();if(v){state.admin.blockedUsers=state.admin.blockedUsers||[];state.admin.blockedUsers.push(v);saveState();renderSubsection('admin',23);}">Block</button></div>` +
+      arr.map((b, bi) => `<div class="info-card row-between"><span>🚫 ${b}</span><button class="btn-sm-ghost" onclick="state.admin.blockedUsers.splice(${bi},1);saveState();renderSubsection('admin',23);">Unblock</button></div>`).join('');
+  } else if (idx === 24) {
+    body = `<div class="info-card row-between"><span>Maintenance Mode</span><button class="btn-sm-primary" onclick="state.admin.maintenanceMode=!state.admin.maintenanceMode;saveState();renderSubsection('admin',24);">${state.admin.maintenanceMode?'ON':'OFF'}</button></div>`;
+  } else if (idx === 25) {
+    body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state))">Copy Full Store Backup JSON</button><textarea id="admImportJson" rows="3" placeholder="Paste Backup JSON to restore..." style="margin-top:8px;"></textarea><button class="btn-sm-primary" style="margin-top:6px;" onclick="try{const d=JSON.parse(document.getElementById('admImportJson').value);state=Object.assign({},DEFAULT_STATE,d);saveState();renderHomeProducts();showToast('Backup restored!');}catch(e){showToast('Invalid JSON');}">Restore Backup</button>`;
+  } else if (idx === 26) {
+    body = state.admin.logs.slice(0, 15).map(l => `<div class="info-card muted">${l}</div>`).join('') || '<p class="muted">No audit logs yet.</p>';
+  } else {
+    body = `<button class="btn-rose" onclick="localStorage.removeItem('${STORAGE_KEY}');state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.admin.password='SRP2026';saveState();renderHomeProducts();showToast('Platform reset to defaults');">Reset All Platform Data</button>`;
   }
-  panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Control</span></div>${body}`;
+  panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Tool</span></div>${body}`;
 }
 
 // ==================== FLOATING MOVING SRP AI (GEMINI) ====================
@@ -3822,6 +4419,7 @@ document.getElementById('filterCatSelect').innerHTML = ['All', 'Earbuds', 'Neckb
 
 updateBadges();
 renderHomeProducts();
+updateNotifBadge();
 renderAiChat();
 </script>
 </body>
