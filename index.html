@@ -1952,6 +1952,7 @@ async function pullCloudSync(manual) {
 
 // ==================== LOGIN / REGISTER / GOOGLE / SWITCH / SIGN OUT ====================
 let authMode = 'login';
+let authBusy = false;
 let authRole = 'user';
 let showSwitchList = false;
 
@@ -2004,7 +2005,7 @@ function renderAuthModal() {
       </div>
       <div class="input-box">
         <i class="fa-solid fa-user"></i>
-        <input id="authUserInput" type="text" placeholder="Username or Email" value="${state.user.email || state.user.name || ''}" required>
+        <input id="authUserInput" type="email" inputmode="email" autocomplete="email" placeholder="Email address" value="${state.user.email || ''}" required>
       </div>
       <div class="input-box">
         <i class="fa-solid fa-lock"></i>
@@ -2023,7 +2024,7 @@ function renderAuthModal() {
         </label>
         <a href="javascript:void(0)" onclick="forgotAuthPassword()">Forgot Password</a>
       </div>
-      <button type="submit" class="login-btn">${authMode === 'login' ? 'Login' : 'Register &amp; Sign In'}</button>
+      <button id="authSubmitBtn" type="submit" class="login-btn">${authMode === 'login' ? 'Login' : 'Register &amp; Sign In'}</button>
       <button type="button" class="google-login-btn" onclick="loginWithGoogle()">
         <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
         Login with Google
@@ -2046,41 +2047,79 @@ function renderAuthModal() {
 }
 
 async function submitAuthForm() {
-  const userKey = (document.getElementById('authUserInput').value || '').trim().toLowerCase();
-  const pass = (document.getElementById('authPassInput').value || '').trim();
-  if (!userKey || !userKey.includes('@')) return showToast('Please enter a valid email address. Supabase login uses email, not a username.');
+  if (authBusy) return;
+  const emailField = document.getElementById('authUserInput');
+  const userKey = (emailField && emailField.value || '').trim().toLowerCase();
+  const pass = (document.getElementById('authPassInput') && document.getElementById('authPassInput').value || '').trim();
+  if (!userKey || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userKey)) return showToast('Please enter a valid email address.');
   if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
   if (!srpSupabase) return showToast('Supabase is not available. Please refresh this page and try again.');
 
-  if (authMode === 'register') {
-    const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value.trim()) || '';
-    if (pass !== conf) return showToast('Passwords do not match!');
-    const { data, error } = await srpSupabase.auth.signUp({
-      email: userKey,
-      password: pass,
-      options: { data: { role: authRole, display_name: userKey.split('@')[0] }, emailRedirectTo: window.location.href.split('#')[0] }
-    });
-    if (error) return showToast('Registration failed: ' + error.message);
+  const modeAtStart = authMode;
+  const submitBtn = document.getElementById('authSubmitBtn');
+  authBusy = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = modeAtStart === 'login' ? 'Signing in…' : 'Creating account…';
+    submitBtn.style.opacity = '0.65';
+  }
+
+  try {
+    if (modeAtStart === 'register') {
+      const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value || '').trim();
+      if (pass !== conf) {
+        showToast('Passwords do not match!');
+        return;
+      }
+      const { data, error } = await srpSupabase.auth.signUp({
+        email: userKey,
+        password: pass,
+        options: {
+          data: { role: authRole, display_name: userKey.split('@')[0] },
+          emailRedirectTo: window.location.href.split('#')[0]
+        }
+      });
+      if (error) {
+        showToast('Registration failed: ' + error.message);
+        return;
+      }
+      if (!data.session) {
+        showToast('Registration successful. Verify your email, then return here and log in.');
+        authMode = 'login';
+        renderAuthModal();
+        return;
+      }
+      await applySupabaseSession(data.session);
+      closeModal('authModal');
+      showToast('Account created and signed in successfully!');
+      return;
+    }
+
+    const { data, error } = await srpSupabase.auth.signInWithPassword({ email: userKey, password: pass });
+    if (error) {
+      showToast('Login failed: ' + error.message);
+      return;
+    }
     if (!data.session) {
-      showToast('Registration successful. Verify your email, then return here and log in.');
-      authMode = 'login';
-      renderAuthModal();
+      showToast('Login did not create a session. Please try again.');
       return;
     }
     await applySupabaseSession(data.session);
     closeModal('authModal');
-    showToast('Account created and signed in successfully!');
-    return;
+    if (currentView === 'seller') renderFeatureScroller('seller');
+    if (currentView === 'account') renderSubsection('account', 0);
+    showToast('Signed in successfully!');
+  } catch (error) {
+    showToast((modeAtStart === 'login' ? 'Login' : 'Registration') + ' could not complete: ' + (error && error.message ? error.message : 'Network error. Check your connection and try again.'));
+  } finally {
+    authBusy = false;
+    const currentBtn = document.getElementById('authSubmitBtn');
+    if (currentBtn) {
+      currentBtn.disabled = false;
+      currentBtn.textContent = authMode === 'login' ? 'Login' : 'Register & Sign In';
+      currentBtn.style.opacity = '';
+    }
   }
-
-  const { data, error } = await srpSupabase.auth.signInWithPassword({ email: userKey, password: pass });
-  if (error) return showToast('Login failed: ' + error.message);
-  if (!data.session) return showToast('Login did not create a session. Please try again.');
-  await applySupabaseSession(data.session);
-  closeModal('authModal');
-  if (currentView === 'seller') renderFeatureScroller('seller');
-  if (currentView === 'account') renderSubsection('account', 0);
-  showToast('Signed in successfully!');
 }
 
 async function applySupabaseSession(session) {
@@ -2148,12 +2187,32 @@ if (srpSupabase) {
   window.addEventListener('load', restoreSupabaseSession, { once: true });
 }
 async function loginWithGoogle() {
+  if (authBusy) return;
   if (!srpSupabase) return showToast('Supabase is not available. Please refresh and try again.');
-  const { error } = await srpSupabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: window.location.href.split('#')[0] }
-  });
-  if (error) showToast('Google login failed: ' + error.message);
+  authBusy = true;
+  const googleBtn = document.querySelector('#authContent .google-login-btn');
+  if (googleBtn) {
+    googleBtn.disabled = true;
+    googleBtn.textContent = 'Connecting to Google…';
+    googleBtn.style.opacity = '0.65';
+  }
+  try {
+    const { error } = await srpSupabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.href.split('#')[0] }
+    });
+    if (error) showToast('Google login failed: ' + error.message);
+  } catch (error) {
+    showToast('Google login could not complete: ' + (error && error.message ? error.message : 'Network error. Please try again.'));
+  } finally {
+    authBusy = false;
+    const currentGoogleBtn = document.querySelector('#authContent .google-login-btn');
+    if (currentGoogleBtn) {
+      currentGoogleBtn.disabled = false;
+      currentGoogleBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Login with Google';
+      currentGoogleBtn.style.opacity = '';
+    }
+  }
 }
 
 async function signOutUser() {
