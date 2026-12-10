@@ -62,3 +62,24 @@
 .srp-auth-message{min-height:18px;margin:12px 0 0;color:#b42318;font-size:12px;line-height:1.5}.srp-auth-switch{text-align:center;border-top:1px solid #edf0f5;padding-top:19px;margin-top:13px;color:#64748b;font-size:12px}.srp-auth-legal{margin-top:22px;text-align:center;color:#94a3b8;font-size:10px;line-height:1.6}
 @media(max-width:760px){.srp-auth-shell{grid-template-columns:1fr;max-width:480px;min-height:0;margin:12px auto 45px;border-radius:16px}.srp-auth-visual{display:none}.srp-auth-main{padding:30px 23px}.srp-auth-mobile-brand{display:flex}.srp-auth-card h2{font-size:27px}}
 @media(max-width:420px){.srp-auth-shell{margin:4px auto 30px;border-radius:13px}.srp-auth-main{padding:25px 18px}.srp-auth-card h2{font-size:25px}}
+
+/* Unified sign-in and account dashboard */
+.srp-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;margin:0 0 20px;background:#eef3fb;border-radius:12px}
+.srp-auth-tabs a{display:flex;justify-content:center;align-items:center;min-height:42px;border-radius:9px;color:#52627a;text-decoration:none;font-weight:700;font-size:13px}
+.srp-auth-tabs a.active{background:#fff;color:#1557c0;box-shadow:0 2px 8px rgba(20,45,80,.09)}
+.srp-account-overview{margin:22px 0}
+.srp-account-profile-banner{display:flex;align-items:center;gap:16px;padding:22px;background:linear-gradient(115deg,#102d57,#1765bd);color:#fff;border-radius:18px}
+.srp-account-avatar{width:58px;height:58px;display:grid;place-items:center;border-radius:50%;background:#fff;color:#1557c0;font-size:25px;font-weight:800}
+.srp-account-profile-banner h2{margin:4px 0;font-size:22px}.srp-account-profile-banner p{margin:0;color:#dce9ff}
+.srp-account-profile-banner .eyebrow{color:#c7dcff}.srp-account-member{margin-left:auto;font-size:10px;letter-spacing:.08em;color:#dce9ff}
+.srp-account-overview .stat-grid{margin-top:14px}
+.srp-account-overview .stat{text-decoration:none;color:inherit}
+.srp-account-overview .stat span{display:block;margin-top:7px;color:#60718a;font-size:11px}
+.srp-account-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.srp-account-quick-grid a,.srp-account-guest-links a{display:flex;flex-direction:column;gap:7px;padding:17px;border:1px solid var(--line);border-radius:14px;background:#fff;text-decoration:none;color:var(--ink)}
+.srp-account-quick-grid a>span{font-size:22px;color:#1557c0}.srp-account-quick-grid small{color:#75839a;line-height:1.5}
+.srp-account-guest-links{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.srp-account-guest-links a{font-size:13px;font-weight:700}
+.srp-account-security-row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.srp-account-security-row span{color:#13834a;font-weight:700}
+@media(max-width:680px){.srp-account-profile-banner{align-items:flex-start;flex-wrap:wrap}.srp-account-member{width:100%;margin-left:74px}.srp-account-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.srp-account-guest-links{grid-template-columns:repeat(2,1fr)}}
