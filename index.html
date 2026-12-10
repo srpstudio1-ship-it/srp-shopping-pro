@@ -1629,6 +1629,7 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ==================== CORE STATE & STORAGE ====================
 const STORAGE_KEY = 'srp_shopping_v1';
@@ -1835,6 +1836,42 @@ const DEFAULT_STATE = {
 };
 
 let state = loadState();
+
+// Supabase Auth for the existing index.html login/register modal.
+const SRP_SUPABASE_URL = 'https://nakwmlxjihptitgikstm.supabase.co';
+const SRP_SUPABASE_KEY = 'sb_publishable_IlVbCoFiE4jHh5SV1N1zEqw_yFU-dTW6';
+const srpSupabase = window.supabase?.createClient(SRP_SUPABASE_URL, SRP_SUPABASE_KEY);
+function applySupabaseUser(authUser, announce = false) {
+  if (!authUser) return;
+  const email = (authUser.email || '').toLowerCase();
+  if (!email) return;
+  if (!state.accounts) state.accounts = {};
+  const meta = authUser.user_metadata || {};
+  const displayName = meta.full_name || meta.name || email.split('@')[0];
+  state.activeAccountKey = email;
+  state.user = Object.assign({}, DEFAULT_STATE.user, {
+    name: displayName,
+    email,
+    password: '',
+    role: state.accounts[email]?.user?.role || 'user',
+    suspended: false,
+    tempRemoved: false
+  });
+  state.accounts[email] = { user: Object.assign({}, state.user) };
+  saveState();
+  updateAuthHeaderBtn();
+  if (document.getElementById('authModal')?.classList.contains('open')) closeModal('authModal');
+  if (announce) showToast('Signed in securely with Google as ' + displayName);
+}
+if (srpSupabase) {
+  srpSupabase.auth.getSession().then(({ data, error }) => {
+    if (error) console.error('Supabase session restore failed:', error.message);
+    if (data?.session?.user) applySupabaseUser(data.session.user, false);
+  });
+  srpSupabase.auth.onAuthStateChange((event, session) => {
+    if (session?.user) applySupabaseUser(session.user, event === 'SIGNED_IN');
+  });
+}
 // Ensure admin default password is easy & documented: SRP2026
 if (!state.admin.password || state.admin.password === 'SRP') {
   state.admin.password = 'SRP2026';
@@ -2110,14 +2147,18 @@ async function submitAuthForm() {
 }
 
 function loginWithGoogle() {
-  const supaUrl = state.admin && state.admin.supabaseUrl;
-  const supaKey = state.admin && state.admin.supabaseAnonKey;
-  if (supaUrl && supaKey) {
-    const redirect = encodeURIComponent(window.location.href.split('#')[0]);
-    window.location.href = `${supaUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
+  if (!srpSupabase) {
+    showToast('Supabase authentication could not load. Please refresh and try again.');
     return;
   }
-  showToast('🔐 Connect Supabase URL & Anon Key in Admin #50 for live Google OAuth (no fake Google login accepted).');
+  const redirectTo = window.location.origin + window.location.pathname + window.location.search;
+  showToast('Opening secure Google sign-in…');
+  srpSupabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo, queryParams: { prompt: 'select_account' } }
+  }).then(({ error }) => {
+    if (error) showToast('Google sign-in failed: ' + error.message);
+  }).catch(error => showToast('Google sign-in failed: ' + (error?.message || 'Please try again.')));
 }
 
 function signOutUser() {
