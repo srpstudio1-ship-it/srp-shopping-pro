@@ -1840,7 +1840,13 @@ let state = loadState();
 // Supabase Auth for the existing index.html login/register modal.
 const SRP_SUPABASE_URL = 'https://nakwmlxjihptitgikstm.supabase.co';
 const SRP_SUPABASE_KEY = 'sb_publishable_IlVbCoFiE4jHh5SV1N1zEqw_yFU-dTW6';
-const srpSupabase = window.supabase?.createClient(SRP_SUPABASE_URL, SRP_SUPABASE_KEY);
+const srpSupabase = window.supabase?.createClient(SRP_SUPABASE_URL, SRP_SUPABASE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true
+  }
+});
 function applySupabaseUser(authUser, announce = false) {
   if (!authUser) return;
   const email = (authUser.email || '').toLowerCase();
@@ -1880,13 +1886,29 @@ async function handleSupabasePasswordRecovery() {
   if (error) return showToast('Password update failed: ' + error.message);
   showToast('Your password has been updated successfully.');
 }
+// Wait for Supabase to restore the browser session before checkout can decide
+// whether the shopper needs to sign in. Supabase persists sessions in local storage.
+let srpAuthReady = Promise.resolve(null);
 if (srpSupabase) {
-  srpSupabase.auth.getSession().then(({ data, error }) => {
-    if (error) console.error('Supabase session restore failed:', error.message);
+  srpAuthReady = srpSupabase.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      console.error('Supabase session restore failed:', error.message);
+      return null;
+    }
     if (data?.session?.user) applySupabaseUser(data.session.user, false);
+    return data?.session || null;
+  }).catch(error => {
+    console.error('Supabase session restore failed:', error);
+    return null;
   });
   srpSupabase.auth.onAuthStateChange((event, session) => {
     if (session?.user) applySupabaseUser(session.user, event === 'SIGNED_IN');
+    if (event === 'SIGNED_OUT') {
+      state.activeAccountKey = '';
+      state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
+      saveState();
+      updateAuthHeaderBtn();
+    }
     if (event === 'PASSWORD_RECOVERY') handleSupabasePasswordRecovery();
   });
 }
@@ -2799,10 +2821,31 @@ function startCartCheckout() {
   initCheckoutCtx(items);
 }
 
-function initCheckoutCtx(items) {
-  if (!state.activeAccountKey) {
-    showToast('🔐 Please Login or Register first before buying products!');
-    openAuthModal(false, 'user');
+async function initCheckoutCtx(items) {
+  // Do not rely on a stale localStorage account flag. Wait for Supabase's
+  // persisted session and refresh it if needed before opening checkout.
+  if (!srpSupabase) {
+    showToast('Secure sign-in is unavailable right now. Please refresh the page and try again.');
+    return;
+  }
+  try {
+    await srpAuthReady;
+    const { data, error } = await srpSupabase.auth.getSession();
+    if (error) {
+      showToast('Could not verify your saved sign-in. Please try again: ' + error.message);
+      return;
+    }
+    if (!data?.session?.user) {
+      state.activeAccountKey = '';
+      saveState();
+      updateAuthHeaderBtn();
+      showToast('🔐 Please sign in once to continue. Your cart will stay saved.');
+      openAuthModal(false, 'user');
+      return;
+    }
+    applySupabaseUser(data.session.user, false);
+  } catch (error) {
+    showToast('Sign-in check failed. Please try again: ' + (error?.message || 'Connection issue.'));
     return;
   }
   if (state.user && (state.user.suspended || state.user.tempRemoved)) {
