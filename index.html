@@ -1602,17 +1602,26 @@
   <div class="modal-sheet" id="checkoutContent" style="max-width:600px;"></div>
 </div>
 
-<!-- SRP AI & MEESHO-STYLE HELP CHAT MODAL -->
+<!-- SRP AI & INSTANT HELP CENTER MODAL -->
 <div class="modal-backdrop" id="aiModal">
   <div class="modal-sheet">
     <div class="modal-top">
       <div>
-        <h3 style="font-weight:800;">SRP AI &amp; Instant Help Chat</h3>
-        <span class="muted">SRP AI instant support • Legal FAQ • Orders • Wallet &amp; Refunds</span>
+        <h3 style="font-weight:800;">SRP Help Center &amp; AI Support</h3>
+        <span class="muted">Live Tracking • Bill PDF • Tickets • Seller 48h Payout • Wallet &amp; Refunds</span>
       </div>
       <button class="close-btn" onclick="closeModal('aiModal')">✕</button>
     </div>
     <div class="ai-chat-log" id="aiChatLog"></div>
+    <div id="helpTicketBox" style="display:none;margin-bottom:8px;" class="info-card">
+      <div class="row-between" style="margin-bottom:6px;">
+        <strong>🎫 Raise Support Ticket (Instant Admin Queue)</strong>
+        <button class="btn-sm-ghost" onclick="document.getElementById('helpTicketBox').style.display='none'">✕</button>
+      </div>
+      <input id="htSubject" placeholder="Subject / Order ID (e.g. Urgent delivery / Tracking help)" />
+      <textarea id="htMessage" rows="2" placeholder="Describe your issue..." style="margin-top:6px;"></textarea>
+      <button class="btn-primary" style="width:100%;margin-top:6px;" onclick="submitHelpQuickTicket()">Submit Support Ticket</button>
+    </div>
     <div id="helpRefundRequestBox" style="display:none;margin-bottom:8px;" class="info-card">
       <div class="row-between" style="margin-bottom:6px;">
         <strong>💸 Request Bank/UPI Refund (Out of Wallet)</strong>
@@ -1627,9 +1636,13 @@
       <button class="btn-emerald" style="width:100%;margin-top:6px;" onclick="submitHelpRefundRequest()">Send Refund Request to Admin</button>
     </div>
     <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+      <button class="mini-chip" onclick="askSrpAi('Track my India Post shipment')">📮 Track Order</button>
+      <button class="mini-chip" onclick="askSrpAi('Download my bill PDF')">🧾 Bill PDF</button>
       <button class="mini-chip" onclick="askSrpAi('Track or cancel my order')">📦 Order / Cancel (48h)</button>
       <button class="mini-chip" onclick="askSrpAi('I received a wrong or defective item, replace or refund')">🔄 Mistake / Replace</button>
       <button class="mini-chip" onclick="askSrpAi('I do not want money in wallet, refund to bank')">💸 Wallet to Bank?</button>
+      <button class="mini-chip" onclick="askSrpAi('Raise a support ticket')">🎫 Raise Ticket</button>
+      <button class="mini-chip" onclick="askSrpAi('Seller 48 hour payout rules')">🏪 Seller 48h Payout</button>
       <button class="mini-chip" onclick="askSrpAi('What are SRP Shopping legal terms, GST, and privacy policy?')">⚖️ Legal &amp; Policy</button>
       <button class="mini-chip" onclick="askSrpAi('Best earbuds under ₹1200?')">🎧 Earbuds</button>
       <button class="mini-chip" onclick="askSrpAi('How does 3-photo QR screenshot verification work?')">🧾 QR &amp; 3-Photo Help</button>
@@ -1784,6 +1797,10 @@ const DEFAULT_STATE = {
     bankUpi: '',
     holidayMode: false,
     payoutBalance: 0,
+    heldBalance: 0,
+    grossSales: 0,
+    totalCommission: 0,
+    totalDeductions: 0,
     draftGalleryPhotos: [],
     kyc: {
       verified: false,
@@ -1831,6 +1848,13 @@ const DEFAULT_STATE = {
     coinValueInr: 1,
     referralBonus: 50,
     sellerTier: 'Gold',
+    bills: {},
+    sellerPayoutRequests: [],
+    auditLogs: [],
+    fraudAlerts: [],
+    stockReservations: {},
+    adminRole: 'Super Admin',
+    holdSellerEarningsUntilDelivered: true,
     tickerText: '🔥 SRP Mega Tech Fest • 100% Genuine Accessories • Instant OCR UPI Verification',
     tickerEnabled: false,
     failedAdminLogins: 0,
@@ -2182,11 +2206,30 @@ async function srpApplyWalletDelta(delta,note,reference){
 }
 async function srpRequestSellerPayout(){
  const c=srpCloudClient();if(!state.activeAccountKey)return showToast('Sign in as a verified seller first.');
- const amount=Number(state.seller.payoutBalance||0);if(amount<=0)return showToast('No payout balance available.');
+ const myEmail=String(state.activeAccountKey||'').toLowerCase();
+ state.admin.sellerPayoutRequests=state.admin.sellerPayoutRequests||[];
+ const hasPending=state.admin.sellerPayoutRequests.some(r=>(r.sellerEmail||'').toLowerCase()===myEmail&&String(r.status).startsWith('Pending'));
+ if(hasPending)return showToast('⏳ You already have a pending 48-hour payout request! Wait for settlement before requesting again.');
+ const amount=Number(state.seller.payoutBalance||0);
+ if(amount<=0)return showToast('No available payout balance (earnings from undelivered orders are held until Delivered).');
+ if(amount>Number(state.seller.payoutBalance||0))return showToast('Withdrawal cannot exceed available balance.');
+ const reqId='SP-'+Math.floor(10000+Math.random()*90000);
+ state.admin.sellerPayoutRequests=state.admin.sellerPayoutRequests||[];
+ state.admin.sellerPayoutRequests.unshift({
+  id:reqId,
+  sellerEmail:state.activeAccountKey,
+  storeName:(state.seller&&state.seller.storeName)||'SRP Seller',
+  upiId:(state.seller&&state.seller.bankUpi)||'',
+  amount:amount,
+  status:'Pending (Within 48h)',
+  date:new Date().toLocaleString('en-IN')
+ });
  if(c){
-  try{const {data:{user}}=await c.auth.getUser();if(user){const {data,error}=await c.rpc('srp_seller_request_payout',{p_amount:amount});if(!error){state.seller.payoutBalance=0;saveState();renderSubsection('seller',6);return showToast('Payout request '+data+' sent to Admin.');}}}catch(e){console.warn(e);}
+  try{const {data:{user}}=await c.auth.getUser();if(user){const {data,error}=await c.rpc('srp_seller_request_payout',{p_amount:amount});if(!error){state.seller.payoutBalance=0;saveState();renderSubsection('seller',6);return showToast('Payout request '+data+' submitted! Amount will be paid within 48 hours.');}}}catch(e){console.warn(e);}
  }
- state.seller.payoutBalance=0;saveState();renderSubsection('seller',6);showToast('Payout request ₹'+amount+' submitted to Admin!');
+ state.seller.payoutBalance=0;
+ state.admin.logs.unshift('Seller payout request '+reqId+' ₹'+amount+' (48h SLA) by '+state.activeAccountKey);
+ saveState();renderSubsection('seller',6);showToast('Payout request ₹'+amount+' submitted! You will be paid within 48 hours.');
 }
 async function srpAdminReviewPayout(id,approve){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return false;
@@ -2988,9 +3031,27 @@ function adminSetSellerCommission(sellerKey, rate) {
 }
 
 async function adminSettleSellerPayout(sellerKey, reqId, approve) {
-  if (reqId && srpIsPlatformAdmin) {
+  if (reqId && srpIsPlatformAdmin && (srpCloudPayoutRequests || []).some(r => r.request_id === reqId)) {
     await srpAdminReviewPayout(reqId, approve);
     return;
+  }
+  if (reqId && state.admin && Array.isArray(state.admin.sellerPayoutRequests)) {
+    const locReq = state.admin.sellerPayoutRequests.find(r => r.id === reqId);
+    if (locReq) {
+      locReq.status = approve === false ? 'Rejected' : 'Paid';
+      if (approve === false) {
+        const sObj = getSellerObjForKey(locReq.sellerEmail || sellerKey);
+        if (sObj) sObj.payoutBalance = Number(sObj.payoutBalance || 0) + Number(locReq.amount || 0);
+        if (state.activeAccountKey && state.activeAccountKey.toLowerCase() === String(locReq.sellerEmail || sellerKey).toLowerCase()) {
+          state.seller.payoutBalance = Number(state.seller.payoutBalance || 0) + Number(locReq.amount || 0);
+        }
+      }
+      recordAdminAudit('Seller Payout ' + (approve === false ? 'Rejected' : 'Paid'), reqId, 'Pending (Within 48h)', locReq.status, 'finance');
+      pushAppNotification(`Seller Payout ${locReq.status}`, `Payout request ${reqId} for ₹${locReq.amount} is now ${locReq.status}.`);
+      saveState(); renderSubsection('admin', 20);
+      showToast(approve === false ? `Payout ${reqId} rejected & balance restored.` : `Payout ${reqId} marked Paid!`);
+      return;
+    }
   }
   const sObj = getSellerObjForKey(sellerKey);
   if (sObj) {
@@ -3045,17 +3106,26 @@ async function adminAdjustUserWallet(userKey, delta, note) {
 }
 
 async function adminUpdateOrderStatus(orderId, status) {
+  if (!hasAdminPermission('ops')) return showToast('Permission denied: Operations or Super Admin required.');
   if (srpIsPlatformAdmin && (srpCloudOrders || []).some(o => String(o.id) === String(orderId))) {
     await srpAdminUpdateOrder(orderId, status);
   }
+  let prevStatus = 'Unknown';
+  const applyStatus = (o) => {
+    if (!o) return;
+    prevStatus = o.status || prevStatus;
+    o.status = status;
+    o.statusHistory = o.statusHistory || [];
+    o.statusHistory.unshift({ status, note: 'Admin status override', at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Admin' });
+    if (status === 'Delivered') releaseHeldSellerEarnings(o);
+    if (status === 'Cancelled' || status === 'Payment Rejected') deductSellerEarningsOnRefund(o);
+  };
   if (state.accounts) {
-    Object.values(state.accounts).forEach(acc => {
-      const o = (acc.orders || []).find(x => String(x.id) === String(orderId));
-      if (o) o.status = status;
-    });
+    Object.values(state.accounts).forEach(acc => applyStatus((acc.orders || []).find(x => String(x.id) === String(orderId))));
   }
-  const localOrd = (state.orders || []).find(x => String(x.id) === String(orderId));
-  if (localOrd) localOrd.status = status;
+  applyStatus((state.orders || []).find(x => String(x.id) === String(orderId)));
+  recordAdminAudit('Order Status Override', '#' + orderId, prevStatus, status, 'ops');
+  pushAppNotification(`Order #${orderId} Update`, `Your order status is now: ${status}.`);
   saveState(); renderOrders(); renderSubsection('admin', 6);
   showToast(`Order #${orderId} updated to ${status}`);
 }
@@ -3728,6 +3798,8 @@ function initCheckoutCtx(items) {
   };
   const pinMatch = (checkoutCtx.address || '').match(/\b(\d{6})\b/);
   if (pinMatch) checkoutCtx.pincode = pinMatch[1];
+  const resCheck = reserveStockForCheckout(items);
+  if (!resCheck.ok) return showToast('⚠️ ' + resCheck.msg);
   renderCheckoutModal();
   openModal('checkoutModal');
 }
@@ -4467,10 +4539,18 @@ function submitUpiCheckoutOrder() {
 }
 
 function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
+  for (const ci of checkoutCtx.items) {
+    const avail = getAvailableStock(ci.id, state.activeAccountKey || 'guest');
+    if (avail < ci.qty) {
+      return showToast(`🚫 Stock protection: "${ci.name}" only has ${avail} unit(s) left!`);
+    }
+  }
   checkoutCtx.items.forEach(ci => {
     const p = state.products.find(x => x.id === ci.id);
     if (p) p.stock = Math.max(0, p.stock - ci.qty);
   });
+  clearBuyerStockReservations(checkoutCtx.items);
+  checkLowStockAndAlerts(checkoutCtx.items);
   // Clear purchased items from cart if from cart
   state.cart = state.cart.filter(c => !checkoutCtx.items.some(ci => ci.id === c.id && c.qty === ci.qty));
   const order = {
@@ -4484,6 +4564,9 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
     total: t.grandTotal,
     paymentMethod: payMethodLabel,
     status: statusLabel,
+    reconciliationStatus: statusLabel.includes('Pending') ? 'Pending Verification' : 'Reconciled',
+    sellerFulfillments: buildSellerFulfillments(checkoutCtx.items, statusLabel),
+    statusHistory: [{ status: statusLabel, note: 'Order created & stock locked', at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Customer' }],
     policyType: checkoutCtx.items.some(ci => { const p = state.products.find(x => x.id === ci.id); return p && p.policyType === 'Replacement'; }) ? 'Replacement' : 'Refundable',
     confirmedAt: Date.now(),
     otp: String(Math.floor(1000 + Math.random() * 9000)),
@@ -4492,26 +4575,12 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
     address: `${checkoutCtx.name} (${checkoutCtx.phone}, ${checkoutCtx.email}) — ${checkoutCtx.address}, PIN: ${checkoutCtx.pincode}${checkoutCtx.hasPin ? ` [GPS: ${checkoutCtx.lat.toFixed(5)},${checkoutCtx.lng.toFixed(5)}]` : ''}`,
     linkedDepId
   };
+  if (t.grandTotal >= 15000) flagFraudAlert('High-Value Order Check', `Order #${order.id} for ₹${t.grandTotal} by ${order.customerEmail || 'Guest'}`, order.id);
   state.orders.unshift(order);
   srpPersistOrder(order);
   if(linkedDepId){const payment=state.pendingDeposits.find(x=>x.id===linkedDepId);if(payment)srpPersistPayment(payment,order.id).catch(e=>console.warn('Payment cloud sync skipped:',e&&e.message||e));}
-  // Credit each item's seller payoutBalance (supports multiple sellers)
   const netPool = Math.max(0, t.grandTotal - t.adminCommission);
-  const subTotalBase = Math.max(1, checkoutCtx.items.reduce((s, ci) => s + (ci.price * ci.qty), 0));
-  let creditedAnySeller = false;
-  checkoutCtx.items.forEach(ci => {
-    const prod = state.products.find(x => x.id === ci.id);
-    const sid = prod && prod.sellerId ? prod.sellerId.toLowerCase() : '';
-    const share = Math.round(netPool * ((ci.price * ci.qty) / subTotalBase));
-    if (sid && state.accounts && state.accounts[sid] && state.accounts[sid].seller) {
-      state.accounts[sid].seller.payoutBalance = Number(state.accounts[sid].seller.payoutBalance || 0) + share;
-      creditedAnySeller = true;
-    } else if (sid && state.activeAccountKey && state.activeAccountKey.toLowerCase() === sid) {
-      state.seller.payoutBalance = Number(state.seller.payoutBalance || 0) + share;
-      creditedAnySeller = true;
-    }
-  });
-  if (!creditedAnySeller) state.seller.payoutBalance += netPool;
+  creditSellerEarningsOnOrder(order, checkoutCtx.items, netPool, t.adminCommission);
   pushAppNotification(`Order #${order.id} ${statusLabel}`, `₹${t.grandTotal} • ${order.items.map(i=>i.name).join(', ')} • OTP: ${order.otp}`);
   saveState();
   updateBadges();
@@ -4536,11 +4605,19 @@ function placeOrder(subtotal, discount, extra, commission, total) {
       date: new Date().toLocaleDateString('en-IN')
     });
   }
+  for (const c of state.cart) {
+    const avail = getAvailableStock(c.id, state.activeAccountKey || 'guest');
+    if (avail < c.qty) {
+      const p = state.products.find(x => x.id === c.id);
+      return showToast(`🚫 Stock protection: "${p ? p.name : 'Item'}" only has ${avail} unit(s) left!`);
+    }
+  }
   const items = state.cart.map(c => {
     const p = state.products.find(x => x.id === c.id);
     if (p) p.stock = Math.max(0, p.stock - c.qty);
     return { id: c.id, name: p ? p.name : 'Item', price: p ? p.price : 0, qty: c.qty };
   });
+  checkLowStockAndAlerts(items);
   const addr = state.user.addresses.find(a => a.isDefault) || state.user.addresses[0];
   const order = {
     id: 'SRP-' + Math.floor(10000 + Math.random() * 90000),
@@ -4553,6 +4630,9 @@ function placeOrder(subtotal, discount, extra, commission, total) {
     total,
     paymentMethod: state.cartPrefs.payMethod,
     status: 'Placed',
+    reconciliationStatus: 'Reconciled',
+    sellerFulfillments: buildSellerFulfillments(items, 'Placed'),
+    statusHistory: [{ status: 'Placed', note: 'Cart order placed', at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Customer' }],
     customerEmail: state.activeAccountKey || (state.user && state.user.email) || '',
     customerName: (state.user && state.user.name) || '',
     otp: String(Math.floor(1000 + Math.random() * 9000)),
@@ -4561,18 +4641,8 @@ function placeOrder(subtotal, discount, extra, commission, total) {
   state.orders.unshift(order);
   state.user.coins += Math.max(10, Math.round(total * 0.02));
   const cartNet = Math.max(0, total - commission);
-  const cartSub = Math.max(1, items.reduce((s, ci) => s + (ci.price * ci.qty), 0));
-  let creditedCartSeller = false;
-  items.forEach(ci => {
-    const prod = state.products.find(x => x.id === ci.id);
-    const sid = prod && prod.sellerId ? prod.sellerId.toLowerCase() : '';
-    const share = Math.round(cartNet * ((ci.price * ci.qty) / cartSub));
-    if (sid && state.accounts && state.accounts[sid] && state.accounts[sid].seller) {
-      state.accounts[sid].seller.payoutBalance = Number(state.accounts[sid].seller.payoutBalance || 0) + share;
-      creditedCartSeller = true;
-    }
-  });
-  if (!creditedCartSeller) state.seller.payoutBalance += cartNet;
+  creditSellerEarningsOnOrder(order, items, cartNet, commission);
+  pushAppNotification(`Order #${order.id} Placed`, `₹${total} • OTP: ${order.otp}`);
   state.cart = [];
   saveState();
   updateBadges();
@@ -4604,6 +4674,490 @@ function renderCategories() {
   }).join('');
 }
 
+// ==================== OMS, INVENTORY PROTECTION, FRAUD & AUDIT TRAIL ====================
+function hasAdminPermission(level) {
+  const role = (state.admin && state.admin.adminRole) || 'Super Admin';
+  if (role === 'Super Admin') return true;
+  if (role === 'Operations') return level === 'ops' || level === 'all';
+  if (role === 'Finance') return level === 'finance' || level === 'all';
+  return false;
+}
+
+function recordAdminAudit(action, target, beforeVal, afterVal, level) {
+  state.admin.auditLogs = state.admin.auditLogs || [];
+  state.admin.logs = state.admin.logs || [];
+  const entry = {
+    id: 'AUD-' + Math.floor(10000 + Math.random() * 90000),
+    actor: state.activeAccountKey || 'Admin',
+    role: (state.admin && state.admin.adminRole) || 'Super Admin',
+    level: level || 'ops',
+    action: String(action || ''),
+    target: String(target || ''),
+    before: String(beforeVal ?? ''),
+    after: String(afterVal ?? ''),
+    at: new Date().toLocaleString('en-IN')
+  };
+  state.admin.auditLogs.unshift(entry);
+  if (state.admin.auditLogs.length > 120) state.admin.auditLogs.length = 120;
+  state.admin.logs.unshift(`[${entry.role}] ${entry.action} (${entry.target}): ${entry.before} -> ${entry.after}`);
+}
+
+function releaseExpiredReservations() {
+  state.admin.stockReservations = state.admin.stockReservations || {};
+  const now = Date.now();
+  Object.keys(state.admin.stockReservations).forEach(pid => {
+    state.admin.stockReservations[pid] = (state.admin.stockReservations[pid] || []).filter(r => r && r.expiresAt > now);
+    if (!state.admin.stockReservations[pid].length) delete state.admin.stockReservations[pid];
+  });
+}
+
+function getAvailableStock(prodId, excludeBuyerKey) {
+  releaseExpiredReservations();
+  const p = state.products.find(x => x.id === prodId);
+  if (!p) return 0;
+  const buyer = String(excludeBuyerKey || state.activeAccountKey || 'guest').toLowerCase();
+  const resList = (state.admin.stockReservations && state.admin.stockReservations[prodId]) || [];
+  const lockedQty = resList.filter(r => r.buyer !== buyer).reduce((s, r) => s + Number(r.qty || 0), 0);
+  return Math.max(0, Number(p.stock || 0) - lockedQty);
+}
+
+function reserveStockForCheckout(items) {
+  releaseExpiredReservations();
+  const buyer = String(state.activeAccountKey || 'guest').toLowerCase();
+  for (const ci of (items || [])) {
+    const avail = getAvailableStock(ci.id, buyer);
+    if (avail < Number(ci.qty || 1)) {
+      const p = state.products.find(x => x.id === ci.id);
+      return { ok: false, msg: `${p ? p.name : 'Item'} only has ${avail} unit(s) available right now!` };
+    }
+  }
+  state.admin.stockReservations = state.admin.stockReservations || {};
+  const expiresAt = Date.now() + 10 * 60 * 1000;
+  (items || []).forEach(ci => {
+    const arr = (state.admin.stockReservations[ci.id] || []).filter(r => r.buyer !== buyer);
+    arr.push({ buyer, qty: Number(ci.qty || 1), expiresAt });
+    state.admin.stockReservations[ci.id] = arr;
+  });
+  saveState();
+  return { ok: true };
+}
+
+function clearBuyerStockReservations(items) {
+  const buyer = String(state.activeAccountKey || 'guest').toLowerCase();
+  if (!state.admin.stockReservations) return;
+  (items || []).forEach(ci => {
+    if (state.admin.stockReservations[ci.id]) {
+      state.admin.stockReservations[ci.id] = state.admin.stockReservations[ci.id].filter(r => r.buyer !== buyer);
+    }
+  });
+}
+
+function buildSellerFulfillments(items, initialStatus) {
+  const groups = {};
+  (items || []).forEach(ci => {
+    const p = state.products.find(x => x.id === ci.id);
+    const sid = (p && p.sellerId) ? p.sellerId : 'Platform';
+    if (!groups[sid]) groups[sid] = { sellerKey: sid, items: [], subtotal: 0, status: initialStatus || 'Placed', trackingId: '', updatedAt: new Date().toLocaleString('en-IN') };
+    groups[sid].items.push({ id: ci.id, name: ci.name, qty: ci.qty, price: ci.price });
+    groups[sid].subtotal += Number(ci.price || 0) * Number(ci.qty || 1);
+  });
+  return Object.values(groups);
+}
+
+function creditSellerEarningsOnOrder(order, items, netPool, commissionAmt) {
+  const holdUntilDelivered = state.admin.holdSellerEarningsUntilDelivered !== false;
+  const subTotalBase = Math.max(1, (items || []).reduce((s, ci) => s + (Number(ci.price || 0) * Number(ci.qty || 1)), 0));
+  order.sellerShares = {};
+  let creditedAny = false;
+  (items || []).forEach(ci => {
+    const prod = state.products.find(x => x.id === ci.id);
+    const sid = prod && prod.sellerId ? prod.sellerId.toLowerCase() : '';
+    const grossShare = Math.round(Number(ci.price || 0) * Number(ci.qty || 1));
+    const commShare = Math.round(Number(commissionAmt || 0) * ((ci.price * ci.qty) / subTotalBase));
+    const netShare = Math.max(0, Math.round(Number(netPool || 0) * ((ci.price * ci.qty) / subTotalBase)));
+    const targetKey = sid || 'platform';
+    order.sellerShares[targetKey] = (order.sellerShares[targetKey] || 0) + netShare;
+    const sObj = sid ? getSellerObjForKey(sid) : null;
+    if (sObj) {
+      sObj.grossSales = Number(sObj.grossSales || 0) + grossShare;
+      sObj.totalCommission = Number(sObj.totalCommission || 0) + commShare;
+      if (holdUntilDelivered) sObj.heldBalance = Number(sObj.heldBalance || 0) + netShare;
+      else sObj.payoutBalance = Number(sObj.payoutBalance || 0) + netShare;
+      if (state.activeAccountKey && state.activeAccountKey.toLowerCase() === sid) {
+        state.seller.grossSales = sObj.grossSales;
+        state.seller.totalCommission = sObj.totalCommission;
+        state.seller.heldBalance = sObj.heldBalance;
+        state.seller.payoutBalance = sObj.payoutBalance;
+      }
+      creditedAny = true;
+    }
+  });
+  if (!creditedAny) {
+    state.seller.grossSales = Number(state.seller.grossSales || 0) + subTotalBase;
+    state.seller.totalCommission = Number(state.seller.totalCommission || 0) + Number(commissionAmt || 0);
+    if (holdUntilDelivered) state.seller.heldBalance = Number(state.seller.heldBalance || 0) + Number(netPool || 0);
+    else state.seller.payoutBalance = Number(state.seller.payoutBalance || 0) + Number(netPool || 0);
+  }
+  order.earningsReleased = !holdUntilDelivered;
+}
+
+function releaseHeldSellerEarnings(order) {
+  if (!order || order.earningsReleased) return;
+  const shares = order.sellerShares || {};
+  let releasedAny = false;
+  Object.entries(shares).forEach(([sid, amt]) => {
+    const val = Number(amt || 0);
+    if (val <= 0) return;
+    if (sid !== 'platform') {
+      const sObj = getSellerObjForKey(sid);
+      if (sObj) {
+        const move = Math.min(Number(sObj.heldBalance || 0), val);
+        sObj.heldBalance = Math.max(0, Number(sObj.heldBalance || 0) - move);
+        sObj.payoutBalance = Number(sObj.payoutBalance || 0) + val;
+        if (state.activeAccountKey && state.activeAccountKey.toLowerCase() === sid) {
+          state.seller.heldBalance = sObj.heldBalance;
+          state.seller.payoutBalance = sObj.payoutBalance;
+        }
+        releasedAny = true;
+      }
+    }
+  });
+  if (!releasedAny) {
+    const fallbackNet = Math.max(0, Number(order.total || 0) - Number(order.commission || 0));
+    const move = Math.min(Number(state.seller.heldBalance || 0), fallbackNet);
+    state.seller.heldBalance = Math.max(0, Number(state.seller.heldBalance || 0) - move);
+    state.seller.payoutBalance = Number(state.seller.payoutBalance || 0) + fallbackNet;
+  }
+  order.earningsReleased = true;
+  pushAppNotification(`Seller Earnings Released #${order.id}`, `Order #${order.id} delivered! Earnings moved from Held to Available Payout.`);
+}
+
+function deductSellerEarningsOnRefund(order) {
+  if (!order || order.earningsDeducted) return;
+  const shares = order.sellerShares || {};
+  let deductedAny = false;
+  Object.entries(shares).forEach(([sid, amt]) => {
+    const val = Number(amt || 0);
+    if (val <= 0 || sid === 'platform') return;
+    const sObj = getSellerObjForKey(sid);
+    if (sObj) {
+      sObj.totalDeductions = Number(sObj.totalDeductions || 0) + val;
+      if (!order.earningsReleased && Number(sObj.heldBalance || 0) >= val) {
+        sObj.heldBalance = Number(sObj.heldBalance || 0) - val;
+      } else {
+        sObj.payoutBalance = Math.max(0, Number(sObj.payoutBalance || 0) - val);
+      }
+      if (state.activeAccountKey && state.activeAccountKey.toLowerCase() === sid) {
+        state.seller.totalDeductions = sObj.totalDeductions;
+        state.seller.heldBalance = sObj.heldBalance;
+        state.seller.payoutBalance = sObj.payoutBalance;
+      }
+      deductedAny = true;
+    }
+  });
+  if (!deductedAny) {
+    const val = Math.max(0, Number(order.total || 0) - Number(order.commission || 0));
+    state.seller.totalDeductions = Number(state.seller.totalDeductions || 0) + val;
+    if (!order.earningsReleased && Number(state.seller.heldBalance || 0) >= val) {
+      state.seller.heldBalance = Number(state.seller.heldBalance || 0) - val;
+    } else {
+      state.seller.payoutBalance = Math.max(0, Number(state.seller.payoutBalance || 0) - val);
+    }
+  }
+  order.earningsDeducted = true;
+}
+
+function adminUpdateSellerFulfillment(orderId, sellerKey, newStatus) {
+  if (!hasAdminPermission('ops')) return showToast('Permission denied: Operations or Super Admin required.');
+  const ord = findPlatformOrderById(orderId);
+  if (!ord) return showToast('Order not found');
+  ord.sellerFulfillments = ord.sellerFulfillments || buildSellerFulfillments(ord.items, ord.status);
+  const slice = ord.sellerFulfillments.find(f => f.sellerKey === sellerKey);
+  const oldSliceStatus = slice ? slice.status : ord.status;
+  if (slice) {
+    slice.status = newStatus;
+    slice.updatedAt = new Date().toLocaleString('en-IN');
+  }
+  ord.statusHistory = ord.statusHistory || [];
+  ord.statusHistory.unshift({ status: `${sellerKey}: ${newStatus}`, note: 'Seller-wise fulfilment update', at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Admin' });
+  const allDelivered = ord.sellerFulfillments.every(f => f.status === 'Delivered');
+  if (allDelivered) {
+    ord.status = 'Delivered';
+    releaseHeldSellerEarnings(ord);
+  }
+  recordAdminAudit('Seller Fulfilment Updated', `#${orderId} (${sellerKey})`, oldSliceStatus, newStatus, 'ops');
+  pushAppNotification(`Shipment Update #${orderId}`, `${sellerKey} items marked: ${newStatus}`);
+  saveState();
+  renderOrders();
+  renderSubsection('admin', 6);
+  showToast(`${sellerKey} fulfilment updated to ${newStatus}`);
+}
+
+function checkLowStockAndAlerts(items) {
+  (items || []).forEach(ci => {
+    const p = state.products.find(x => x.id === ci.id);
+    if (!p) return;
+    if (p.stock === 0) {
+      p.outOfStock = true;
+      pushAppNotification('Out of Stock Alert', `"${p.name}" just reached 0 stock and was marked Out of Stock.`);
+      state.admin.logs.unshift(`Auto Out-of-Stock: ${p.name}`);
+    } else if (p.stock <= 5) {
+      pushAppNotification('Low Stock Alert', `"${p.name}" has only ${p.stock} unit(s) left!`);
+      state.admin.logs.unshift(`Low Stock (${p.stock}): ${p.name}`);
+    }
+  });
+}
+
+function downloadStoreBackupJson() {
+  const b = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = 'srp-backup-' + Date.now() + '.json';
+  a.click();
+  showToast('Backup JSON downloaded!');
+}
+
+function flagFraudAlert(type, detail, orderId) {
+  state.admin.fraudAlerts = state.admin.fraudAlerts || [];
+  state.admin.fraudAlerts.unshift({
+    id: 'FRD-' + Math.floor(1000 + Math.random() * 9000),
+    type,
+    detail,
+    orderId: orderId || '',
+    date: new Date().toLocaleString('en-IN')
+  });
+  if (state.admin.fraudAlerts.length > 60) state.admin.fraudAlerts.length = 60;
+}
+
+// ==================== COMPRESSED PDF BILL & INDIA POST TRACKING ====================
+function findPlatformOrderById(orderId) {
+  const idStr = String(orderId);
+  let ord = (state.orders || []).find(x => String(x.id) === idStr);
+  if (!ord && state.accounts) {
+    for (const acc of Object.values(state.accounts)) {
+      ord = (acc.orders || []).find(x => String(x.id) === idStr);
+      if (ord) break;
+    }
+  }
+  if (!ord && Array.isArray(srpCloudOrders)) {
+    ord = srpCloudOrders.find(x => String(x.id) === idStr);
+  }
+  return ord || null;
+}
+
+function getOrderBillRecord(order) {
+  if (!order) return null;
+  state.admin.bills = state.admin.bills || {};
+  const existing = state.admin.bills[order.id];
+  const baseSubtotal = (order.items || []).reduce((s, it) => s + (Number(it.price || 0) * Number(it.qty || 1)), 0) || Number(order.total || 0);
+  if (existing) {
+    const urgentFee = Number(existing.urgentFee || 0);
+    const shippingFee = Number(existing.shippingFee || 0);
+    const discount = Number(existing.discount || 0);
+    const extraAdj = Number(existing.extraAdj || 0);
+    const grandTotal = Math.max(0, Math.round(baseSubtotal + urgentFee + shippingFee + extraAdj - discount));
+    return {
+      orderId: order.id,
+      date: order.date || '',
+      customerName: order.customerName || state.user.name || 'SRP Customer',
+      customerEmail: order.customerEmail || state.activeAccountKey || '',
+      address: order.address || state.user.address || 'India',
+      paymentMethod: order.paymentMethod || 'UPI / Wallet',
+      items: (order.items || []).map(i => ({ n: String(i.name || 'Item').slice(0, 42), q: Number(i.qty || 1), p: Number(i.price || 0) })),
+      subtotal: baseSubtotal,
+      urgentFee,
+      shippingFee,
+      discount,
+      extraAdj,
+      grandTotal,
+      note: existing.note || '',
+      updatedAt: existing.updatedAt || order.date || ''
+    };
+  }
+  const diff = Number(order.total || baseSubtotal) - baseSubtotal;
+  return {
+    orderId: order.id,
+    date: order.date || '',
+    customerName: order.customerName || state.user.name || 'SRP Customer',
+    customerEmail: order.customerEmail || state.activeAccountKey || '',
+    address: order.address || state.user.address || 'India',
+    paymentMethod: order.paymentMethod || 'UPI / Wallet',
+    items: (order.items || []).map(i => ({ n: String(i.name || 'Item').slice(0, 42), q: Number(i.qty || 1), p: Number(i.price || 0) })),
+    subtotal: baseSubtotal,
+    urgentFee: 0,
+    shippingFee: diff > 0 ? diff : 0,
+    discount: diff < 0 ? Math.abs(diff) : 0,
+    extraAdj: 0,
+    grandTotal: Number(order.total || baseSubtotal),
+    note: '',
+    updatedAt: order.date || ''
+  };
+}
+
+function adminSaveBillEdit(orderId) {
+  const ord = findPlatformOrderById(orderId);
+  if (!ord) return showToast('Order not found');
+  const urgentFee = Math.max(0, parseInt((document.getElementById('billUrg_' + orderId) || {}).value || '0', 10) || 0);
+  const shippingFee = Math.max(0, parseInt((document.getElementById('billShip_' + orderId) || {}).value || '0', 10) || 0);
+  const discount = Math.max(0, parseInt((document.getElementById('billDisc_' + orderId) || {}).value || '0', 10) || 0);
+  const extraAdj = parseInt((document.getElementById('billExtra_' + orderId) || {}).value || '0', 10) || 0;
+  const note = ((document.getElementById('billNote_' + orderId) || {}).value || '').trim().slice(0, 120);
+  state.admin.bills = state.admin.bills || {};
+  state.admin.bills[orderId] = {
+    urgentFee,
+    shippingFee,
+    discount,
+    extraAdj,
+    note,
+    updatedAt: new Date().toLocaleString('en-IN')
+  };
+  const bill = getOrderBillRecord(ord);
+  if (bill) {
+    ord.total = bill.grandTotal;
+    ord.urgentFee = urgentFee;
+    if (state.accounts) {
+      Object.values(state.accounts).forEach(acc => {
+        const ao = (acc.orders || []).find(x => String(x.id) === String(orderId));
+        if (ao) { ao.total = bill.grandTotal; ao.urgentFee = urgentFee; }
+      });
+    }
+  }
+  recordAdminAudit('Bill Edited', '#' + orderId, 'Prev Total', `Total ₹${bill ? bill.grandTotal : ord.total} (Urgent ₹${urgentFee})`, 'finance');
+  saveState();
+  renderOrders();
+  renderSubsection('admin', 38);
+  showToast(`Bill #${orderId} updated & saved! Total: ₹${bill ? bill.grandTotal : ord.total}`);
+}
+
+function pdfAsciiSafe(str) {
+  return String(str || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+
+function buildCompactPdfBytes(lines) {
+  const streamLines = ['BT', '/F1 11 Tf', '48 760 Td', '15 TL'];
+  lines.forEach((ln, idx) => {
+    const safe = pdfAsciiSafe(ln).slice(0, 88);
+    if (idx === 0) streamLines.push('/F2 14 Tf (' + safe + ') Tj T* /F1 10 Tf');
+    else streamLines.push('(' + safe + ') Tj T*');
+  });
+  streamLines.push('ET');
+  const stream = streamLines.join('\n');
+  const objs = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>\nendobj\n',
+    `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`,
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+    '6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n'
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  objs.forEach(o => {
+    offsets.push(pdf.length);
+    pdf += o;
+  });
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objs.length; i++) {
+    pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  }
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+  return pdf;
+}
+
+function downloadCompressedBillPdf(orderId) {
+  const ord = findPlatformOrderById(orderId);
+  if (!ord) return showToast('Order not found for PDF bill');
+  const bill = getOrderBillRecord(ord);
+  state.admin.bills = state.admin.bills || {};
+  if (!state.admin.bills[orderId]) {
+    state.admin.bills[orderId] = {
+      urgentFee: bill.urgentFee,
+      shippingFee: bill.shippingFee,
+      discount: bill.discount,
+      extraAdj: bill.extraAdj,
+      note: bill.note,
+      updatedAt: bill.updatedAt || new Date().toLocaleString('en-IN')
+    };
+    saveState();
+  }
+  const gstRate = Number((state.admin && state.admin.gstRate) || 18);
+  const taxable = Math.round(bill.grandTotal / (1 + gstRate / 100));
+  const gstAmt = Math.max(0, bill.grandTotal - taxable);
+  const lines = [
+    'SRP SHOPPING PRO - TAX INVOICE / BILL',
+    '----------------------------------------------------------------',
+    `Invoice / Order ID : #${bill.orderId}    Date: ${bill.date}`,
+    `Customer           : ${bill.customerName} (${bill.customerEmail || 'Guest'})`,
+    `Delivery Address   : ${bill.address}`,
+    `Payment Method     : ${bill.paymentMethod}    Status: ${ord.status || 'Confirmed'}`,
+    ...(ord.trackingId ? [`Courier / Tracking : ${ord.courier || 'India Post'} | ID: ${ord.trackingId}`] : []),
+    '----------------------------------------------------------------',
+    'ITEMS:'
+  ];
+  bill.items.forEach((it, idx) => {
+    lines.push(`${idx + 1}. ${it.n}  x${it.q}  @ Rs.${it.p}  = Rs.${it.p * it.q}`);
+  });
+  lines.push('----------------------------------------------------------------');
+  lines.push(`Items Subtotal     : Rs.${bill.subtotal}`);
+  if (bill.shippingFee > 0) lines.push(`Shipping Fee       : Rs.${bill.shippingFee}`);
+  if (bill.urgentFee > 0) lines.push(`Urgent Delivery Fee: Rs.${bill.urgentFee}`);
+  if (bill.extraAdj !== 0) lines.push(`Admin Adjustment   : Rs.${bill.extraAdj}`);
+  if (bill.discount > 0) lines.push(`Discount           : -Rs.${bill.discount}`);
+  lines.push(`Taxable Value      : Rs.${taxable}  |  GST (${gstRate}% incl.): Rs.${gstAmt}`);
+  lines.push(`GRAND TOTAL        : Rs.${bill.grandTotal}`);
+  if (bill.note) lines.push(`Admin Note         : ${bill.note}`);
+  lines.push('----------------------------------------------------------------');
+  lines.push('Support: srpstudio1@gmail.com | Compressed Digital Invoice');
+
+  const pdfText = buildCompactPdfBytes(lines);
+  const blob = new Blob([pdfText], { type: 'application/pdf' });
+  const kb = (blob.size / 1024).toFixed(1);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SRP-Bill-${bill.orderId}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 1000);
+  showToast(`Compressed PDF Bill downloaded (${kb} KB)!`);
+}
+
+function adminUpdateOrderTracking(orderId) {
+  const courier = ((document.getElementById('admCour_' + orderId) || {}).value || 'India Post (Speed Post)').trim();
+  const trackingId = ((document.getElementById('admTrk_' + orderId) || {}).value || '').trim().toUpperCase();
+  const trackingNote = ((document.getElementById('admTrkNote_' + orderId) || {}).value || '').trim();
+  if (!trackingId) return showToast('Enter India Post / Courier Tracking ID first');
+  const nowStr = new Date().toLocaleString('en-IN');
+  const applyTrk = (o) => {
+    if (!o) return;
+    o.courier = courier;
+    o.trackingId = trackingId;
+    o.trackingNote = trackingNote || `Dispatched via ${courier}`;
+    o.trackingUpdatedAt = nowStr;
+    if (o.status === 'Placed' || o.status === 'Packed' || String(o.status).startsWith('Confirmed')) {
+      o.status = 'Shipped';
+    }
+  };
+  applyTrk((state.orders || []).find(x => String(x.id) === String(orderId)));
+  if (state.accounts) {
+    Object.values(state.accounts).forEach(acc => {
+      applyTrk((acc.orders || []).find(x => String(x.id) === String(orderId)));
+    });
+  }
+  state.admin.logs.unshift(`Tracking updated for #${orderId}: ${courier} (${trackingId})`);
+  saveState();
+  renderOrders();
+  renderSubsection('admin', 6);
+  showToast(`India Post / Courier tracking saved for #${orderId}!`);
+}
+
+function trackIndiaPostOrder(trackingId, courier) {
+  if (trackingId) copyText(trackingId);
+  const url = 'https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx';
+  window.open(url, '_blank', 'noopener');
+  showToast(`Tracking ID ${trackingId} copied! Paste on ${courier || 'India Post'} portal.`);
+}
+
 // ==================== ORDERS VIEW ====================
 function renderOrders() {
   document.getElementById('ordersCountBadge').textContent = `${state.orders.length} Orders`;
@@ -4617,20 +5171,45 @@ function renderOrders() {
     const policy = o.policyType || 'Refundable';
     const hrsElapsed = (Date.now() - (o.confirmedAt || Date.parse(o.date) || Date.now())) / 3600000;
     const hrsLeft = Math.max(0, Math.round(48 - hrsElapsed));
+    const bill = getOrderBillRecord(o);
+    const stepIdx = o.status === 'Delivered' ? 4 : (o.status === 'Shipped' ? 3 : (o.status === 'Packed' ? 2 : 1));
+    const trkHtml = !isCancelled ? `
+      <div class="info-card" style="margin:8px 0;padding:8px 10px;background:rgba(59,130,246,0.06);border-color:rgba(59,130,246,0.28);">
+        <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+          <strong style="font-size:12px;">📮 ${o.courier || 'India Post (Speed Post)'} Tracking</strong>
+          <span class="tag-pill">${o.trackingId ? o.trackingId : 'Awaiting Dispatch'}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0;font-size:10.5px;text-align:center;">
+          <div style="padding:3px;border-radius:6px;background:${stepIdx>=1?'rgba(16,185,129,0.2)':'var(--surface-2)'};">1. Confirmed</div>
+          <div style="padding:3px;border-radius:6px;background:${stepIdx>=2?'rgba(16,185,129,0.2)':'var(--surface-2)'};">2. Packed</div>
+          <div style="padding:3px;border-radius:6px;background:${stepIdx>=3?'rgba(16,185,129,0.2)':'var(--surface-2)'};">3. Shipped</div>
+          <div style="padding:3px;border-radius:6px;background:${stepIdx>=4?'rgba(16,185,129,0.2)':'var(--surface-2)'};">4. Delivered</div>
+        </div>
+        ${o.trackingNote ? `<div class="muted" style="font-size:11px;">📍 ${o.trackingNote} ${o.trackingUpdatedAt ? '(' + o.trackingUpdatedAt + ')' : ''}</div>` : ''}
+        ${o.trackingId ? `<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;"><button class="btn-sm-ghost" onclick="copyText('${escAttr(o.trackingId)}')">Copy ID</button><button class="btn-sm-primary" onclick="trackIndiaPostOrder('${escAttr(o.trackingId)}','${escAttr(o.courier || 'India Post')}')">Track Live on India Post ↗</button></div>` : ''}
+      </div>` : '';
     return `
     <div class="info-card">
-      <div class="row-between">
+      <div class="row-between" style="flex-wrap:wrap;gap:6px;">
         <strong>Order #${o.id}</strong>
-        <span class="tag-pill ${isCancelled ? 'tag-danger' : ''}">${o.status}</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          ${o.reconciliationStatus ? `<span class="tag-pill" style="font-size:10px;">${o.reconciliationStatus === 'Reconciled' ? '✅ ' + o.reconciliationStatus : o.reconciliationStatus}</span>` : ''}
+          <span class="tag-pill ${isCancelled ? 'tag-danger' : ''}">${o.status}</span>
+        </div>
       </div>
       <div class="muted" style="margin:4px 0;">Date: ${o.date} • Pay: ${o.paymentMethod} • OTP: <strong>${o.otp}</strong></div>
       <div class="muted" style="font-size:11px;margin-bottom:4px;">Policy: <b>${policy}</b> ${policy === 'Replacement' && !isCancelled ? `(${hrsLeft > 0 ? hrsLeft + 'h left to cancel' : '48h cancel window closed'})` : ''}</div>
       <div style="margin:6px 0;">
         ${o.items.map(i => `<div style="font-size:12.5px;">• ${i.name} × ${i.qty} (₹${i.price})</div>`).join('')}
+        ${bill && bill.urgentFee > 0 ? `<div class="muted" style="font-size:11.5px;">• Urgent Delivery Fee (Admin): ₹${bill.urgentFee}</div>` : ''}
       </div>
+      ${(o.sellerFulfillments && o.sellerFulfillments.length > 1) ? `<div class="info-card" style="margin:6px 0;padding:6px 8px;font-size:11px;"><strong>🏪 Seller-Wise Fulfilment (${o.sellerFulfillments.length} Sellers)</strong>${o.sellerFulfillments.map(f=>`<div class="row-between" style="margin-top:3px;"><span>${f.sellerKey} (${f.items.length} item)</span><span class="tag-pill">${f.status}</span></div>`).join('')}</div>` : ''}
+      ${(o.statusHistory && o.statusHistory.length) ? `<div class="muted" style="font-size:10.5px;margin:4px 0;">🕒 Latest: ${o.statusHistory[0].status} (${o.statusHistory[0].at})</div>` : ''}
+      ${trkHtml}
       <div class="row-between" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
-        <strong>Total: ₹${o.total.toLocaleString('en-IN')} <span class="muted">(Comm: ₹${o.commission})</span></strong>
+        <strong>Total: ₹${(bill ? bill.grandTotal : o.total).toLocaleString('en-IN')} <span class="muted">(Comm: ₹${o.commission})</span></strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ Bill PDF</button>
           ${!isCancelled && policy !== 'Non-Refundable' ? `<button class="btn-rose" onclick="cancelOrder('${o.id}')">Cancel</button>` : ''}
           ${!isCancelled && policy === 'Non-Refundable' ? `<span class="tag-pill tag-warn">Non-Refundable</span>` : ''}
           ${!isCancelled ? `<button class="btn-sm-primary" onclick="requestOrderReplacement('${o.id}')">Mistake / Replace</button>` : ''}
@@ -4655,6 +5234,9 @@ function cancelOrder(id) {
     }
   }
   o.status = 'Cancelled (Refunded to Wallet)';
+  o.statusHistory = o.statusHistory || [];
+  o.statusHistory.unshift({ status: o.status, note: 'Cancelled by customer', at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Customer' });
+  deductSellerEarningsOnRefund(o);
   if (/wallet|upi/i.test(o.paymentMethod || '')) {
     state.walletBalance += o.total;
     state.walletTransactions.unshift({ id: 'REF-' + Date.now(), type: 'CREDIT', amount: o.total, note: `Refund ${o.id} (${policy})`, date: new Date().toLocaleDateString('en-IN') });
@@ -5803,9 +6385,13 @@ function renderHubOverviewStrips() {
     const kyc = state.seller.kyc || {};
     const myLive = state.products.filter(p => !p.pendingApproval && !p.categoryBlocked && !p.sellerRemoved).length;
     selEl.innerHTML = `
+      <div class="info-card" style="margin-bottom:10px;border-color:rgba(245,158,11,0.45);background:rgba(245,158,11,0.08);">
+        <strong style="font-size:12.5px;">⏱️ Seller Payout Policy (48-Hour Settlement)</strong>
+        <div class="muted" style="font-size:11.5px;margin-top:3px;">When you request a withdrawal of your seller earnings, payouts are processed and credited within <strong>48 hours</strong> of the payout request (not paid immediately upon request).</div>
+      </div>
       <div class="hub-kpi-strip">
         <div class="hub-kpi-card"><div class="k-lbl">Govt KYC Status</div><div class="k-val" style="color:${kyc.verified ? '#34D399' : '#FBBF24'};">${kyc.verified ? '✅ Verified' : (kyc.submitted ? '⏳ Pending' : '🔒 Required')}</div></div>
-        <div class="hub-kpi-card"><div class="k-lbl">Payout Balance</div><div class="k-val">₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Available / Held</div><div class="k-val">₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')} <span class="muted" style="font-size:10px;">(Held: ₹${(state.seller.heldBalance || 0).toLocaleString('en-IN')})</span></div></div>
         <div class="hub-kpi-card"><div class="k-lbl">Live Catalog</div><div class="k-val">${myLive} SKUs</div></div>
         <div class="hub-kpi-card"><div class="k-lbl">Seller Tier</div><div class="k-val">${((state.admin.sellerTiers || {})[(state.activeAccountKey || '').toLowerCase()]) || state.admin.sellerTier || 'Gold'}</div></div>
       </div>`;
@@ -5925,7 +6511,10 @@ function renderAccountSub(panel, idx) {
   } else if (idx === 12) {
     body = state.orders.map(o => `<div class="info-card row-between"><div><strong>Order #${o.id}</strong><div class="muted">${o.items.map(i=>i.name).join(', ')}</div></div><span class="tag-pill">1 Yr Warranty Active</span></div>`).join('') || '<p class="muted">No active warranties.</p>';
   } else if (idx === 13) {
-    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>Invoice #${o.id}</strong><div class="muted">₹${o.total} • ${o.date}</div></div><button class="btn-sm-primary" onclick="const txt='SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${o.total}\\nCustomer: '+state.user.name;copyText(txt);">Copy Invoice</button></div>`).join('');
+    body = (state.orders || []).length ? state.orders.map(o => {
+      const b = getOrderBillRecord(o);
+      return `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>Invoice #${o.id}</strong><div class="muted">Total: ₹${b ? b.grandTotal : o.total} • ${o.date}${b && b.urgentFee > 0 ? ` • Urgent Fee: ₹${b.urgentFee}` : ''}</div></div><div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ Bill PDF</button><button class="btn-sm-ghost" onclick="const txt='SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${b ? b.grandTotal : o.total}\\nCustomer: '+state.user.name;copyText(txt);">Copy</button></div></div>`;
+    }).join('') : '<div class="info-card muted">No orders / invoices yet.</div>';
   } else if (idx === 14) {
     body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} (${o.status})</strong><div class="muted">₹${o.total}</div></div><button class="btn-sm-ghost" onclick="const ord=state.orders.find(x=>x.id==='${o.id}');ord.status='Return Requested';saveState();renderOrders();renderSubsection('account',14);showToast('Return requested for #${o.id}');">Request Return</button></div>`).join('');
   } else if (idx === 16) {
@@ -6136,11 +6725,21 @@ function renderSellerSub(panel, idx) {
       </div>
     `).join('');
   } else if (idx === 6 || idx === 7) {
+    const myEmail = (state.activeAccountKey || '').toLowerCase();
+    const myReqs = (state.admin.sellerPayoutRequests || []).filter(r => !myEmail || (r.sellerEmail || '').toLowerCase() === myEmail);
+    const hasPendingReq = myReqs.some(r => String(r.status).startsWith('Pending'));
     body = `<div class="info-card">
-      <h3>Available Payout: ₹${state.seller.payoutBalance.toLocaleString('en-IN')}</h3>
-      <p class="muted" style="margin:6px 0;">Current Admin Commission Rate: <strong>${state.admin.commissionRate}%</strong> per order.</p>
-      <button class="btn-emerald" onclick="srpRequestSellerPayout()">Request payout to ${state.seller.bankUpi}</button>
-    </div>`;
+      <h3>Seller Earnings &amp; Protection</h3>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:8px 0;font-size:12px;">
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Gross Sales</span><div><strong>₹${(state.seller.grossSales || 0).toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Commission (${state.admin.commissionRate}%)</span><div><strong>-₹${(state.seller.totalCommission || 0).toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Deductions / Refunds</span><div><strong>-₹${(state.seller.totalDeductions || 0).toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Held (Until Delivered)</span><div><strong>₹${(state.seller.heldBalance || 0).toLocaleString('en-IN')}</strong></div></div>
+      </div>
+      <div style="margin:6px 0;font-size:13.5px;"><strong>Net Available for Withdrawal: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</strong></div>
+      <div class="info-card" style="margin:8px 0;border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);font-size:12px;">⏱️ <strong>48-Hour Payout SLA:</strong> Withdrawal requests are settled to your UPI/Bank within <strong>48 hours</strong> of request submission (not instant). Earnings are held until orders reach <strong>Delivered</strong>.</div>
+      <button class="btn-emerald" ${hasPendingReq ? 'disabled style="opacity:0.6;"' : ''} onclick="srpRequestSellerPayout()">${hasPendingReq ? '⏳ Pending 48h Payout Request Active' : `Request Payout to ${state.seller.bankUpi || 'Saved UPI'} (Within 48h)`}</button>
+    </div>` + (myReqs.length ? myReqs.slice(0, 6).map(r => `<div class="info-card row-between"><div><strong>${r.id} • ₹${r.amount}</strong><div class="muted">${r.date} • UPI: ${r.upiId || 'Saved'}</div></div><span class="tag-pill ${r.status === 'Paid' ? '' : (r.status === 'Rejected' ? 'tag-danger' : 'tag-warn')}">${r.status}</span></div>`).join('') : '');
   } else if (idx === 31) {
     body = `<div class="info-card row-between"><span>Store Holiday Mode</span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>`;
   } else if (idx === 2) {
@@ -6208,7 +6807,7 @@ function renderSellerSub(panel, idx) {
   } else if (idx === 28 || idx === 29 || idx === 30) {
     body = `<div class="info-card"><strong>${title}</strong><input id="selAct_${idx}" placeholder="Enter buyer phone / staff email / support issue..." style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('selAct_${idx}').value.trim();if(v){state.admin.logs.unshift('${title}: '+v);saveState();renderSubsection('seller',${idx});showToast('${title} saved!');}">Save Record</button></div>`;
   } else if (idx === 34) {
-    body = `<div class="info-card"><h3>Instant Payout Balance: ₹${state.seller.payoutBalance.toLocaleString('en-IN')}</h3><button class="btn-emerald" style="margin-top:8px;" onclick="if(state.seller.payoutBalance>0){const amt=state.seller.payoutBalance;state.seller.payoutBalance=0;state.admin.logs.unshift('Instant payout ₹'+amt+' to '+state.seller.bankUpi);saveState();renderSubsection('seller',34);showToast('Instant payout ₹'+amt+' initiated!');}else{showToast('No balance to withdraw');}">Withdraw Instantly</button></div>`;
+    body = `<div class="info-card"><h3>Available Earnings: ₹${state.seller.payoutBalance.toLocaleString('en-IN')}</h3><p class="muted" style="margin:6px 0;">⏱️ Withdrawal requests are processed by Admin and credited within <strong>48 hours</strong> of your request (not instant).</p><button class="btn-emerald" style="margin-top:6px;" onclick="srpRequestSellerPayout().then(()=>renderSubsection('seller',34))">Request Withdrawal (Within 48h)</button></div>`;
   } else if (idx === 21) {
     body = `
       <div class="info-card">
@@ -6516,13 +7115,23 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 5) {
     body = renderGalleryPublisherForm(true);
   } else if (idx === 6) {
-    body = `<p class="muted" style="margin-bottom:8px;">All ${allOrders.length} orders across all customers &amp; sellers.</p>` +
+    body = `<p class="muted" style="margin-bottom:8px;">All ${allOrders.length} orders across all customers &amp; sellers (with India Post Tracking).</p>` +
       (allOrders.length ? allOrders.map(o => {
         const sellersInOrd = [...new Set((o.items || []).map(it => {
           const p = state.products.find(x => x.id === it.id);
           return (p && p.sellerId) || 'Platform';
         }))].join(', ');
-        return `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission || 0})</strong><div class="muted">Customer: ${o.customerName || o.customerEmail || 'Guest'} • Seller: ${sellersInOrd}</div><div class="muted">${o.status} • OTP: ${o.otp || 'N/A'}</div></div><select style="width:auto;" onchange="adminUpdateOrderStatus('${o.id}',this.value)">${['Pending Payment Verification','Confirmed (UPI Paid)','Confirmed (Wallet Paid)','Placed','Packed','Shipped','Delivered','Cancelled','Payment Rejected','Return Requested'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`;
+        return `<div class="info-card"><div class="row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission || 0})</strong><div class="muted">Customer: ${o.customerName || o.customerEmail || 'Guest'} • Seller: ${sellersInOrd}</div><div class="muted">${o.status} • OTP: ${o.otp || 'N/A'}</div></div><select style="width:auto;" onchange="adminUpdateOrderStatus('${o.id}',this.value)">${['Pending Payment Verification','Confirmed (UPI Paid)','Confirmed (Wallet Paid)','Placed','Packed','Shipped','Delivered','Cancelled','Payment Rejected','Return Requested'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+            <select id="admCour_${escAttr(o.id)}">${['India Post (Speed Post)','India Post (Registered Parcel)','SRP Express','BlueDart','Delhivery'].map(c=>`<option ${(o.courier||'India Post (Speed Post)')===c?'selected':''}>${c}</option>`).join('')}</select>
+            <input id="admTrk_${escAttr(o.id)}" value="${escAttr(o.trackingId || '')}" placeholder="India Post Tracking ID (e.g. EJ123456789IN)" />
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <input id="admTrkNote_${escAttr(o.id)}" value="${escAttr(o.trackingNote || '')}" placeholder="Shipment checkpoint (e.g. Dispatched Jaipur NSH)" style="flex:1;" />
+            <button class="btn-sm-primary" onclick="adminUpdateOrderTracking('${escAttr(o.id)}')">Save Tracking</button>
+          </div>
+          ${(o.sellerFulfillments && o.sellerFulfillments.length) ? `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border);font-size:11px;"><strong>Seller-Wise Fulfilment:</strong>${o.sellerFulfillments.map(f=>`<div class="row-between" style="margin-top:4px;"><span>${f.sellerKey} (₹${f.subtotal})</span><select style="width:auto;padding:3px 6px;font-size:11px;" onchange="adminUpdateSellerFulfillment('${escAttr(o.id)}','${escAttr(f.sellerKey)}',this.value)">${['Placed','Confirmed','Packed','Shipped','Delivered','Cancelled'].map(st=>`<option ${f.status===st?'selected':''}>${st}</option>`).join('')}</select></div>`).join('')}</div>` : ''}
+        </div>`;
       }).join('') : '<p class="muted">No orders placed yet.</p>');
   } else if (idx === 7) {
     body = `<p class="muted" style="margin-bottom:8px;">All ${allUsers.length} registered users &amp; sellers.</p>` +
@@ -6544,8 +7153,11 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 14) {
     const used = state.usedUtrs || [];
     const blocked = (state.admin && state.admin.duplicateUtrLogs) || [];
-    body = `<div class="info-card"><strong>🔒 Locked Used UTRs: ${used.length} • Blocked Reuse: ${blocked.length}</strong>${used.length?`<div class="muted" style="margin-top:6px;word-break:break-all;">${used.join(', ')}</div>`:''}</div>` +
-      blocked.map(b => `<div class="info-card"><strong>🚫 ${b.utr}</strong><div class="muted">₹${b.attemptedAmount} • ${b.date}</div></div>`).join('');
+    const fraudAlerts = (state.admin && state.admin.fraudAlerts) || [];
+    const reconciledCnt = allOrders.filter(o => o.reconciliationStatus === 'Reconciled').length;
+    body = `<div class="info-card"><strong>🛡️ Payment Reconciliation &amp; Fraud Protection</strong><div class="muted" style="margin-top:4px;">Reconciled Orders: <b>${reconciledCnt}/${allOrders.length}</b> • Locked UTRs: <b>${used.length}</b> • Blocked Reuse: <b>${blocked.length}</b> • Fraud Alerts: <b>${fraudAlerts.length}</b></div>${used.length?`<div class="muted" style="margin-top:6px;word-break:break-all;">${used.join(', ')}</div>`:''}</div>` +
+      fraudAlerts.map(f => `<div class="info-card" style="border-color:rgba(244,63,94,0.4);"><strong>🚨 ${f.type}</strong><div class="muted">${f.detail} • ${f.date}</div></div>`).join('') +
+      blocked.map(b => `<div class="info-card"><strong>🚫 Duplicate UTR: ${b.utr}</strong><div class="muted">₹${b.attemptedAmount} • ${b.date}</div></div>`).join('');
   } else if (idx === 15) {
     body = `<p class="muted" style="margin-bottom:8px;">All ${allOrders.length} customer orders across the platform.</p>` +
       (allOrders.length ? allOrders.map(o => `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total} (${o.status})</strong><div class="muted">Customer: ${o.customerName || o.customerEmail || 'Guest'}</div></div>${o.status === 'Refunded to Wallet' || o.status === 'Cancelled' ? `<span class="tag-pill">${o.status}</span>` : `<button class="btn-rose" onclick="adminRefundOrderToCustomer('${o.id}')">Refund to Customer Wallet</button>`}</div>`).join('') : '<p class="muted">No orders yet.</p>');
@@ -6558,11 +7170,19 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 18) {
     body = `<label class="muted">Gemini API Key</label><input type="password" id="admGemKey" value="${state.admin.geminiApiKey}" placeholder="Paste AIza... Gemini API key" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.geminiApiKey=document.getElementById('admGemKey').value.trim();saveState();showToast('Gemini AI config saved');">Save Gemini Key</button>`;
   } else if (idx === 19) {
-    body = `<div class="info-card"><label class="muted">New Admin Password</label><input type="password" id="admNewPass" placeholder="Enter new password" /><button class="btn-primary" style="margin-top:8px;" onclick="const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;saveState();showToast('Admin password changed');}">Update Password</button></div>` +
+    const curRole = (state.admin && state.admin.adminRole) || 'Super Admin';
+    const holdOn = state.admin.holdSellerEarningsUntilDelivered !== false;
+    body = `<div class="info-card"><strong>🔐 Admin Permission Level &amp; Seller Earnings Guard</strong>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">${['Super Admin','Operations','Finance'].map(r=>`<button class="${curRole===r?'btn-sm-primary':'btn-sm-ghost'}" onclick="const prev=state.admin.adminRole;state.admin.adminRole='${r}';recordAdminAudit('Admin Role Changed','Permission Level',prev,'${r}','security');saveState();renderSubsection('admin',19);showToast('Admin role set to ${r}');">${r}</button>`).join('')}</div>
+      <div class="row-between" style="margin-top:10px;"><span>Hold Seller Earnings Until Delivered</span><button class="btn-sm-primary" onclick="state.admin.holdSellerEarningsUntilDelivered=!${holdOn};recordAdminAudit('Hold Earnings Toggle','Seller Payout Guard',${holdOn},!${holdOn},'finance');saveState();renderSubsection('admin',19);">${holdOn?'ON (Protected)':'OFF'}</button></div>
+    </div>
+    <div class="info-card"><label class="muted">New Admin Password</label><input type="password" id="admNewPass" placeholder="Enter new password" /><button class="btn-primary" style="margin-top:8px;" onclick="if(!hasAdminPermission('security'))return showToast('Super Admin required');const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;recordAdminAudit('Admin Password Updated','Security','****','****','security');saveState();showToast('Admin password changed');}">Update Password</button></div>` +
       (srpIsPlatformAdmin ? `<div class="info-card"><strong>Authorized Platform Admins (${srpCloudAdminEmails.length})</strong><input id="srpAdminEmailInput" type="email" placeholder="Administrator email address" style="margin-top:8px;" /><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-emerald" onclick="srpAdminManageEmail(document.getElementById('srpAdminEmailInput').value.trim(),'add')">Add Admin</button><button class="btn-rose" onclick="srpAdminManageEmail(document.getElementById('srpAdminEmailInput').value.trim(),'remove')">Remove Admin</button></div>${srpCloudAdminEmails.map(e => `<div class="row-between" style="margin-top:6px;"><span>${e}</span><span class="tag-pill">Authorized</span></div>`).join('')}</div>` : '');
   } else if (idx === 20) {
     const cloudReqs = srpCloudPayoutRequests || [];
-    body = `<p class="muted" style="margin-bottom:8px;">All ${allSellers.length} sellers &amp; ${cloudReqs.length} payout requests.</p>` +
+    const localReqs = (state.admin && state.admin.sellerPayoutRequests) || [];
+    body = `<p class="muted" style="margin-bottom:8px;">All ${allSellers.length} sellers • ${cloudReqs.length + localReqs.length} payout requests (48h SLA).</p>` +
+      localReqs.map(r => `<div class="info-card"><strong>₹${r.amount} • ${r.storeName} (${r.sellerEmail})</strong><div class="muted">${r.id} • UPI: ${r.upiId || 'N/A'} • ${r.date} • <b>${r.status}</b></div>${String(r.status).startsWith('Pending') ? `<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" onclick="adminSettleSellerPayout('${escAttr(r.sellerEmail)}','${escAttr(r.id)}',true)">Mark Paid</button><button class="btn-rose" onclick="adminSettleSellerPayout('${escAttr(r.sellerEmail)}','${escAttr(r.id)}',false)">Reject</button></div>` : ''}</div>`).join('') +
       cloudReqs.map(r => {
         const u = allUsers.find(x => x.userId === r.seller_id) || {};
         return `<div class="info-card"><strong>₹${r.amount} • ${u.email || r.seller_id}</strong><div class="muted">${r.request_id} • ${r.status}</div>${r.status === 'Pending Admin Review' ? `<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" onclick="adminSettleSellerPayout('${escAttr(u.email || r.seller_id)}','${r.request_id}',true)">Mark Paid</button><button class="btn-rose" onclick="adminSettleSellerPayout('${escAttr(u.email || r.seller_id)}','${r.request_id}',false)">Reject</button></div>` : ''}</div>`;
@@ -6588,9 +7208,11 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 24) {
     body = `<div class="info-card row-between"><span>Maintenance Mode</span><button class="btn-sm-primary" onclick="state.admin.maintenanceMode=!state.admin.maintenanceMode;saveState();renderSubsection('admin',24);">${state.admin.maintenanceMode?'ON':'OFF'}</button></div>`;
   } else if (idx === 25) {
-    body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state))">Copy Full Store Backup JSON</button><textarea id="admImportJson" rows="3" placeholder="Paste Backup JSON to restore..." style="margin-top:8px;"></textarea><button class="btn-sm-primary" style="margin-top:6px;" onclick="try{const d=JSON.parse(document.getElementById('admImportJson').value);state=Object.assign({},DEFAULT_STATE,d);saveState();renderHomeProducts();showToast('Backup restored!');}catch(e){showToast('Invalid JSON');}">Restore Backup</button>`;
+    body = `<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-primary" onclick="copyText(JSON.stringify(state))">Copy Full Store Backup JSON</button><button class="btn-emerald" onclick="downloadStoreBackupJson()">⬇ Download Backup (.json)</button></div><textarea id="admImportJson" rows="3" placeholder="Paste Backup JSON to restore..." style="margin-top:8px;"></textarea><button class="btn-sm-primary" style="margin-top:6px;" onclick="try{const d=JSON.parse(document.getElementById('admImportJson').value);state=Object.assign({},DEFAULT_STATE,d);recordAdminAudit('Store Backup Restored','Platform State','Previous','Restored JSON','security');saveState();renderHomeProducts();showToast('Backup restored!');}catch(e){showToast('Invalid JSON');}">Restore Backup</button>`;
   } else if (idx === 26) {
-    body = state.admin.logs.slice(0, 15).map(l => `<div class="info-card muted">${l}</div>`).join('') || '<p class="muted">No audit logs yet.</p>';
+    const audits = (state.admin && state.admin.auditLogs) || [];
+    body = (audits.length ? audits.slice(0, 20).map(a => `<div class="info-card"><strong>${a.action} • ${a.target}</strong><div class="muted" style="font-size:11px;">By: ${a.actor} (${a.role}) • ${a.at}</div><div class="muted" style="font-size:11px;margin-top:2px;">Before: <code>${escAttr(a.before)}</code> → After: <code>${escAttr(a.after)}</code></div></div>`).join('') : '') +
+      state.admin.logs.slice(0, 15).map(l => `<div class="info-card muted">${l}</div>`).join('') || '<p class="muted">No audit logs yet.</p>';
   } else if (idx === 27) {
     body = `<button class="btn-rose" onclick="localStorage.removeItem('${STORAGE_KEY}');state=JSON.parse(JSON.stringify(DEFAULT_STATE));state.admin.password='SRP2026';saveState();renderHomeProducts();showToast('Platform reset to defaults');">Reset All Platform Data</button>`;
   } else if (idx === 28) {
@@ -6640,7 +7262,27 @@ function renderAdminSub(panel, idx) {
     const top = [...state.products].sort((a,b) => (b.reviewsCount||0) - (a.reviewsCount||0)).slice(0, 12);
     body = top.map((p, i) => `<div class="info-card row-between"><div><span>#${i+1} ${p.name}</span><div class="muted" style="font-size:11px;">Seller: ${p.sellerId || 'Platform'}</div></div><span class="tag-pill">${p.reviewsCount} sold/rev • ${p.rating}★</span></div>`).join('');
   } else if (idx === 38) {
-    body = allOrders.length ? allOrders.map(o => `<div class="info-card row-between"><div><span>Invoice #${o.id} (₹${o.total})</span><div class="muted" style="font-size:11px;">${o.customerName || o.customerEmail || 'Customer'} • ${o.date || ''}</div></div><button class="btn-sm-primary" onclick="copyText('SRP SHOPPING GST INVOICE\nOrder: ${o.id}\nCustomer: ${escAttr(o.customerEmail || 'Guest')}\nDate: ${o.date}\nTotal: Rs.${o.total}\nAddress: ${escAttr(o.address || '')}')">Copy GST Invoice</button></div>`).join('') : '<p class="muted">No orders yet.</p>';
+    const savedBillsCount = Object.keys((state.admin && state.admin.bills) || {}).length;
+    body = `<p class="muted" style="margin-bottom:8px;">Compressed Bill Records (${savedBillsCount} saved) — Edit Urgent Delivery / Shipping / Discount anytime; user's PDF updates automatically.</p>` +
+      (allOrders.length ? allOrders.map(o => {
+        const b = getOrderBillRecord(o);
+        return `<div class="info-card">
+          <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+            <div><strong>Bill #${o.id} • ₹${b ? b.grandTotal : o.total}</strong><div class="muted" style="font-size:11px;">${o.customerName || o.customerEmail || 'Customer'} • ${o.date || ''}</div></div>
+            <div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ PDF</button><button class="btn-sm-ghost" onclick="copyText('SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nTotal: Rs.${b ? b.grandTotal : o.total}')">Copy</button></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;">
+            <div><label class="muted" style="font-size:10px;">Urgent Deliv (₹)</label><input id="billUrg_${escAttr(o.id)}" type="number" value="${b ? b.urgentFee : 0}" /></div>
+            <div><label class="muted" style="font-size:10px;">Shipping (₹)</label><input id="billShip_${escAttr(o.id)}" type="number" value="${b ? b.shippingFee : 0}" /></div>
+            <div><label class="muted" style="font-size:10px;">Discount (₹)</label><input id="billDisc_${escAttr(o.id)}" type="number" value="${b ? b.discount : 0}" /></div>
+            <div><label class="muted" style="font-size:10px;">Extra Adj (₹)</label><input id="billExtra_${escAttr(o.id)}" type="number" value="${b ? b.extraAdj : 0}" /></div>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <input id="billNote_${escAttr(o.id)}" value="${escAttr(b ? b.note : '')}" placeholder="Bill note (e.g. Urgent Same-Day Delivery Added)" style="flex:1;" />
+            <button class="btn-sm-primary" onclick="adminSaveBillEdit('${escAttr(o.id)}')">Save Bill</button>
+          </div>
+        </div>`;
+      }).join('') : '<p class="muted">No orders yet.</p>');
   } else if (idx === 39) {
     body = `<div class="info-card"><strong>Multi-User Wallet Credit / Debit (${allUsers.length} Users)</strong><select id="admWalletTarget" style="margin-top:8px;">${allUsers.length ? allUsers.map(u=>`<option value="${escAttr(u.key)}">${u.name} (${u.email}) — ₹${u.walletBalance}</option>`).join('') : '<option value="">No registered users yet</option>'}</select><input id="admManAmt" type="number" min="1" placeholder="Amount (₹)" style="margin-top:8px;" /><input id="admManNote" placeholder="Reason" style="margin-top:6px;" /><div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" style="flex:1;" onclick="adminAdjustUserWallet(document.getElementById('admWalletTarget').value,Math.abs(Number(document.getElementById('admManAmt').value)),document.getElementById('admManNote').value)">+ Credit Wallet</button><button class="btn-rose" style="flex:1;" onclick="adminAdjustUserWallet(document.getElementById('admWalletTarget').value,-Math.abs(Number(document.getElementById('admManAmt').value)),document.getElementById('admManNote').value)">− Debit Wallet</button></div></div>`;
   } else if (idx === 40) {
@@ -6794,6 +7436,27 @@ function openHelpRefundForm() {
   if (box) box.style.display = 'block';
 }
 
+function openHelpTicketForm() {
+  const box = document.getElementById('helpTicketBox');
+  if (box) box.style.display = 'block';
+}
+
+function submitHelpQuickTicket() {
+  const subj = (document.getElementById('htSubject').value || '').trim();
+  const msg = (document.getElementById('htMessage').value || '').trim();
+  if (!subj) return showToast('Enter a ticket subject or Order ID');
+  const t = { id: 'TKT-' + Math.floor(1000 + Math.random() * 9000), subject: subj + (msg ? ' — ' + msg : ''), status: 'Open', date: new Date().toLocaleDateString('en-IN') };
+  state.user.tickets = state.user.tickets || [];
+  state.user.tickets.unshift(t);
+  saveState();
+  document.getElementById('helpTicketBox').style.display = 'none';
+  document.getElementById('htSubject').value = '';
+  document.getElementById('htMessage').value = '';
+  aiHistory.push({ role: 'bot', text: `🎫 Ticket #${t.id} created ("${subj}"). Our team & Admin can now see it in Support Tickets.` });
+  renderAiChat();
+  showToast(`Ticket #${t.id} submitted!`);
+}
+
 async function submitHelpRefundRequest() {
   const amt = parseInt(document.getElementById('hrfAmt').value || '0', 10);
   const upi = (document.getElementById('hrfUpi').value || '').trim();
@@ -6862,7 +7525,27 @@ async function sendAiChat() {
       reply = `⚖️ SRP Shopping Legal & Compliance: 1) Complies with **Consumer Protection Act 2019** & **E-Commerce Rules 2020**. 2) All sellers undergo **Govt KYC** (PAN, GSTIN, Aadhaar last 4, Address) & category checks. 3) Prices include **18% GST** (download invoice in Account). 4) Wallet-paid orders refund strictly to Wallet. For formal legal or grievance notices, write to **${grEmail}**.`;
     } else if (lower.includes('replace') || lower.includes('mistake') || lower.includes('defect') || lower.includes('wrong')) {
       reply = `🔄 Instant Replacement Solution: Go to **Orders** and tap **"Mistake / Replace"** on your order. If the item is **in stock**, a free replacement is dispatched immediately with a new OTP. If it is **out of stock**, the full amount is automatically refunded to your **SRP Wallet**!`;
-    } else if (lower.includes('cancel') || lower.includes('order') || lower.includes('track') || lower.includes('48')) {
+    } else if (lower.includes('bill') || lower.includes('invoice') || lower.includes('pdf')) {
+      const latest = state.orders[0];
+      if (latest) {
+        const b = getOrderBillRecord(latest);
+        reply = `🧾 Compressed Bill PDF: Latest Order #${latest.id} total is ₹${b ? b.grandTotal : latest.total}${b && b.urgentFee > 0 ? ` (includes ₹${b.urgentFee} Urgent Delivery)` : ''}. <button class="btn-emerald" style="margin-top:6px;padding:4px 10px;font-size:11px;" onclick="downloadCompressedBillPdf('${escAttr(latest.id)}')">⬇ Download Bill PDF</button>`;
+      } else {
+        reply = `🧾 Once you place an order, you can download its compressed GST Bill PDF anytime from **Orders** or **Account #14 (GST Invoices)**.`;
+      }
+    } else if (lower.includes('ticket') || lower.includes('complaint') || lower.includes('agent') || lower.includes('support')) {
+      openHelpTicketForm();
+      reply = `🎫 I've opened the **Raise Support Ticket** form above—submit your Order ID & issue to reach Admin directly, or write to ${grEmail}.`;
+    } else if (lower.includes('seller') || lower.includes('payout') || lower.includes('48 hour')) {
+      reply = `🏪 Seller Payout Policy: Whenever you request a payout of your seller earnings, it is processed and paid within **48 hours** of the request (not instant). Check your status anytime in **Seller → Feature #7**.`;
+    } else if (lower.includes('indiapost') || lower.includes('india post') || lower.includes('track') || lower.includes('shipment')) {
+      const latest = state.orders[0];
+      if (latest && latest.trackingId) {
+        reply = `📮 Shipment Tracking for #${latest.id}: **${latest.courier || 'India Post'}** • Tracking ID: **${latest.trackingId}** • Status: **${latest.status}**${latest.trackingNote ? ' (' + latest.trackingNote + ')' : ''}. <button class="btn-sm-primary" style="margin-top:6px;padding:4px 10px;font-size:11px;" onclick="trackIndiaPostOrder('${escAttr(latest.trackingId)}','${escAttr(latest.courier || 'India Post')}')">Track Live on India Post ↗</button>`;
+      } else {
+        reply = `📮 Order Tracking: ${latest ? `Latest Order #${latest.id} is **${latest.status}** (OTP: ${latest.otp}). ` : ''}Once Admin updates your India Post Tracking ID, you can track it live directly from **Orders**.`;
+      }
+    } else if (lower.includes('cancel') || lower.includes('order') || lower.includes('48')) {
       const latest = state.orders[0];
       reply = `📦 Order Help: ${latest ? `Latest Order #${latest.id} is **${latest.status}** (OTP: ${latest.otp}). ` : ''}Refundable items can be cancelled anytime before delivery for an instant **SRP Wallet** refund. Replacement-only items can be cancelled within **48 hours** of order confirmation.`;
     } else if (lower.includes('3-photo') || lower.includes('qr') || lower.includes('screenshot') || lower.includes('utr')) {
