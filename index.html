@@ -2087,7 +2087,15 @@ async function srpHydrateCloudAccount(session){
  try{
   const email=(au.email||'').toLowerCase(),pendingRole=localStorage.getItem('srp_pending_auth_role')||'user';
   let pr=await c.from('srp_profiles').select('*').eq('user_id',au.id).maybeSingle();if(pr.error)throw pr.error;
-  if(!pr.data){const ins=await c.from('srp_profiles').insert({user_id:au.id,email,role:pendingRole==='seller'?'seller':'user',full_name:(au.user_metadata&&(au.user_metadata.full_name||au.user_metadata.name))||email.split('@')[0],phone:''}).select('*').single();if(ins.error)throw ins.error;pr={data:ins.data};}
+  if(!pr.data){
+   const seed={user_id:au.id,email,role:pendingRole==='seller'?'seller':'user',full_name:(au.user_metadata&&(au.user_metadata.full_name||au.user_metadata.name))||email.split('@')[0],phone:''};
+   const ins=await c.from('srp_profiles').insert(seed).select('*').single();
+   if(ins.error&&ins.error.code==='23505'){
+    // Another tab/device completed first-login profile creation concurrently.
+    pr=await c.from('srp_profiles').select('*').eq('user_id',au.id).maybeSingle();
+    if(pr.error||!pr.data)throw ins.error;
+   }else if(ins.error)throw ins.error;else pr={data:ins.data};
+  }
   const profile=pr.data;if(profile.account_status!=='active'){await c.auth.signOut({scope:'local'});throw new Error(profile.account_status==='suspended'?'Your account is suspended by SRP Admin.':'Your account is temporarily removed by SRP Admin.');}
   state.user=Object.assign({},state.user,{email,name:profile.full_name||state.user.name||email.split('@')[0],phone:profile.phone||state.user.phone||'',role:profile.role,needsReapproval:!!profile.needs_reapproval,reapprovalRequested:!!profile.reapproval_requested,coins:Number(profile.loyalty_coins||state.user.coins||0)});
   const sr=await c.from('srp_seller_profiles').select('*').eq('user_id',au.id).maybeSingle();if(sr.error)throw sr.error;
@@ -2111,8 +2119,20 @@ async function srpPersistAccountCloud(){
  const c=srpCloudClient();if(!c||!state.activeAccountKey||srpCloudHydrating||srpCloudSyncBusy)return;
  const {data:{user},error:ue}=await c.auth.getUser();if(ue||!user)return;srpCloudSyncBusy=true;
  try{
-  const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),full_name:state.user.name||'',phone:state.user.phone||'',profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
-  const p=await c.from('srp_profiles').upsert(profile,{onConflict:'user_id'});if(p.error)throw p.error;
+  const profile={full_name:state.user.name||'',phone:state.user.phone||'',profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
+  // The profile is created during authenticated hydration. Update only the
+  // explicitly granted profile columns; avoid ON CONFLICT requiring INSERT
+  // privileges for updated_at and causing every later cloud save to abort.
+  let p=await c.from('srp_profiles').update(profile).eq('user_id',user.id).select('user_id').maybeSingle();
+  if(p.error)throw p.error;
+  if(!p.data){
+   const seed={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),role:state.user.role==='seller'?'seller':'user',full_name:profile.full_name,phone:profile.phone,profile_data:profile.profile_data};
+   const ins=await c.from('srp_profiles').insert(seed).select('user_id').single();
+   if(ins.error&&ins.error.code==='23505'){
+    const retry=await c.from('srp_profiles').update(profile).eq('user_id',user.id);
+    if(retry.error)throw retry.error;
+   }else if(ins.error)throw ins.error;
+  }
   if(state.user.needsReapproval&&state.user.reapprovalRequested){const rr=await c.rpc('srp_request_user_reapproval');if(rr.error)throw rr.error;}
   if(state.user.role==='seller'){const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)throw roleRes.error;const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
   const u=await c.from('srp_user_state').upsert({user_id:user.id,state_data:srpAccountSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(u.error)throw u.error;
