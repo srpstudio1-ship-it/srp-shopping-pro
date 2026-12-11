@@ -2055,21 +2055,23 @@ function renderAuthModal() {
   `;
 }
 
+const SRP_SUPABASE_URL = 'https://ayuyqupozmbvbbzvfuze.supabase.co';
+const SRP_SUPABASE_KEY = 'sb_publishable_ffbOiFU_mJvOEGAJ_BKiDQ_YpFxkPUO';
+const srpSupabase = (window.supabase && typeof window.supabase.createClient === 'function')
+  ? window.supabase.createClient(SRP_SUPABASE_URL, SRP_SUPABASE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: 'implicit'
+      },
+      // Keep the project publishable key on every Supabase HTTP request.
+      global: { headers: { apikey: SRP_SUPABASE_KEY } }
+    })
+  : null;
+
 function getSrpSupabaseClient() {
-  if (window.srpSupabaseClient) return window.srpSupabaseClient;
-  if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
-  const supaUrl = (state.admin && state.admin.supabaseUrl) || 'https://ayuyqupozmbvbbzvfuze.supabase.co';
-  const supaKey = (state.admin && state.admin.supabaseAnonKey) || 'sb_publishable_ffbOiFU_mJvOEGAJ_BKiDQ_YpFxkPUO';
-  if (!supaUrl || !supaKey) return null;
-  window.srpSupabaseClient = window.supabase.createClient(supaUrl.replace(/\/$/, ''), supaKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-      flowType: 'implicit'
-    }
-  });
-  return window.srpSupabaseClient;
+  return srpSupabase;
 }
 
 async function applySupabaseSession(session) {
@@ -3460,7 +3462,9 @@ async function runMultiPassOcrForFile(file, expectedAmt) {
 
 function summarizeMultiProofs(items, expectedAmt) {
   const seenUtrs = new Set();
-  let sumTotal = 0;
+  const seenImages = new Set();
+  let sumPaise = 0;
+  let allAmountsFound = items.length > 0;
   let allPayeeOk = items.length > 0;
   let anyFailed = false;
   let anyUtrUsed = false;
@@ -3469,26 +3473,59 @@ function summarizeMultiProofs(items, expectedAmt) {
   let offlineFallback = false;
 
   items.forEach(it => {
-    const r = it.ocrReport;
-    if (!r) return;
+    const r = it && it.ocrReport;
+    if (!r) {
+      allAmountsFound = false;
+      allPayeeOk = false;
+      allUtrFound = false;
+      return;
+    }
+
     if (r.offlineFallback) offlineFallback = true;
     if (r.isFailed) anyFailed = true;
     if (!r.payeeMatched) allPayeeOk = false;
+
     const u = r.detectedUtr ? normalizeUtr(r.detectedUtr) : '';
     if (!u || u.length < 8) allUtrFound = false;
     if (r.utrUsed) anyUtrUsed = true;
-    if (u && seenUtrs.has(u)) {
+
+    const imageKey = it.dataUrl || it.fileHash || '';
+    const duplicateUtr = !!u && seenUtrs.has(u);
+    const duplicateImage = !!imageKey && seenImages.has(imageKey);
+    if (duplicateUtr || duplicateImage) {
       anyDupInBatch = true;
       it.dupInBatch = true;
-    } else {
-      it.dupInBatch = false;
-      if (u) seenUtrs.add(u);
-      sumTotal += (r.bestAmount || 0);
+      return;
     }
+
+    it.dupInBatch = false;
+    if (u) seenUtrs.add(u);
+    if (imageKey) seenImages.add(imageKey);
+
+    const amount = Number(r.bestAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || r.ambiguous) {
+      allAmountsFound = false;
+      return;
+    }
+    sumPaise += Math.round(amount * 100);
   });
 
-  const sumMatched = items.length > 0 && (sumTotal === expectedAmt || (items.length === 1 && items[0].ocrReport && items[0].ocrReport.amountMatched));
-  return { sumTotal, expectedAmt, sumMatched, allPayeeOk, anyFailed, anyUtrUsed, anyDupInBatch, allUtrFound, offlineFallback };
+  const sumTotal = Math.round(sumPaise) / 100;
+  const expectedPaise = Math.round(Number(expectedAmt) * 100);
+  const sumMatched = items.length > 0 && allAmountsFound && sumPaise === expectedPaise;
+
+  return {
+    sumTotal,
+    expectedAmt,
+    sumMatched,
+    allAmountsFound,
+    allPayeeOk,
+    anyFailed,
+    anyUtrUsed,
+    anyDupInBatch,
+    allUtrFound,
+    offlineFallback
+  };
 }
 
 async function handleCheckoutScreenshotSelect(input, expectedAmt) {
@@ -4153,53 +4190,94 @@ function compressAndPreprocessImage(file) {
 }
 
 function extractUpiAmounts(rawText, expectedAmt) {
-  const cleaned = rawText
-    .replace(/,/g, '')
-    .replace(/['"‘“\|•·]/g, '')
-    .replace(/([₹RsINR\s])[1Il][Oo](\b|\.00)/g, '$110$2')
-    .replace(/(\d+)\.00\b/g, '$1')
-    .replace(/(\d+)\s*\/-/g, '$1');
-  const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const expStr = String(expectedAmt);
-  const candidates = [];
-  let exactMatched = false;
+  const lines = String(rawText || '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(line => line.replace(/[,|•·]/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
 
-  const ctxRegex = /(?:₹|rs\.?|inr|paid|sent|debited|amount|total|payment\s*of)\s*[:\-]?\s*(\d{1,6}(?:\s\d{1,3})?)\b/gi;
-  let m;
-  while ((m = ctxRegex.exec(cleaned)) !== null) {
-    const val = parseInt(m[1].replace(/\s+/g, ''), 10);
-    if (val >= 1 && val <= 100000) candidates.push(val);
-    if (val === expectedAmt) exactMatched = true;
+  const candidateMap = new Map();
+  const moneyPattern = /(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)/g;
+  const currencyPattern = /(?:₹|rs\.?|inr)\s*[:\-]?\s*(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)/gi;
+  const paymentLabelPattern = /(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount|amount)\s*(?:is|of|:|-)?/i;
+  const strongPaymentPattern = /(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount)/i;
+  const excludedPattern = /\b(?:utr|transaction\s*id|txn\s*id|reference|ref(?:erence)?\s*(?:no|number|id)|mobile|phone|account|ifsc|date|time|balance|cashback|reward|points|gst|fee|charges|limit)\b/i;
+
+  function parseMoney(token) {
+    const compact = String(token || '').replace(/[\s,]/g, '');
+    if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(compact)) return 0;
+    const value = Number(compact);
+    return Number.isFinite(value) && value > 0 && value <= 100000 ? Math.round(value * 100) / 100 : 0;
   }
 
-  const exactTokenRe = new RegExp(`(?:^|[^\\d])${expStr}(?:\\.00)?(?:$|[^\\d])`);
-  const rupeeMisreadRe = new RegExp(`(?:^|\\s)[2347FRST\\?\\*te¥£\\$§z]${expStr}(?:\\.00)?(?:\\s|$)`, 'i');
+  function recordAmount(token, score, source) {
+    const value = parseMoney(token);
+    if (!value) return;
+    const key = value.toFixed(2);
+    const prior = candidateMap.get(key);
+    if (!prior || score > prior.score) candidateMap.set(key, { value, score, source });
+  }
 
-  for (const line of lines) {
-    let stripped = line
-      .replace(/\+91\s*\d{10}/g, ' ')
-      .replace(/\b91\d{10}\b/g, ' ')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const context = [lines[i - 1] || '', line, lines[i + 1] || ''].join(' ');
+    const hasStrongPaymentLabel = strongPaymentPattern.test(context);
+    const hasPaymentLabel = paymentLabelPattern.test(context);
+    const isExcludedOnly = excludedPattern.test(line) && !hasStrongPaymentLabel;
+
+    // Strip phone numbers, UTR-sized digit runs, dates and times before reading
+    // unlabelled amounts. The currency-marked path still reads the actual amount.
+    const safeLine = line
+      .replace(/\+?91[\s-]*[6-9]\d{9}\b/g, ' ')
+      .replace(/\b[6-9]\d{9}\b/g, ' ')
       .replace(/\b\d{10,12}\b/g, ' ')
-      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
-      .replace(/\b202[4-9]\b/g, ' ');
-    // Collapse spaced digits on short hero-amount lines (e.g. "₹ 1 0" -> "₹ 10")
-    if (stripped.trim().length <= 14) {
-      stripped = stripped.replace(/(\d)\s+(\d)/g, '$1$2');
+      .replace(/\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:am|pm)?\b/gi, ' ')
+      .replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, ' ')
+      .replace(/\b20\d{2}\b/g, ' ');
+
+    let match;
+    currencyPattern.lastIndex = 0;
+    while ((match = currencyPattern.exec(line)) !== null) {
+      const prefix = line.slice(Math.max(0, match.index - 30), match.index);
+      const nearby = prefix + ' ' + line.slice(match.index, currencyPattern.lastIndex + 20);
+      let score = 60;
+      if (strongPaymentPattern.test(context)) score += 100;
+      else if (hasPaymentLabel) score += 60;
+      if (/amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid/i.test(context)) score += 25;
+      if (excludedPattern.test(nearby) && !strongPaymentPattern.test(context)) score -= 80;
+      recordAmount(match[1], score, line);
     }
-    if (exactTokenRe.test(stripped)) {
-      exactMatched = true;
-      if (!candidates.includes(expectedAmt)) candidates.push(expectedAmt);
-    }
-    const isPaymentContext = /(paid|sent|completed|success|successful|debited|subhash|okaxis|upi|paytm|phonepe|gpay|google\s*pay)/i.test(line) || stripped.trim().length <= 16;
-    if (isPaymentContext && rupeeMisreadRe.test(stripped)) {
-      exactMatched = true;
-      if (!candidates.includes(expectedAmt)) candidates.push(expectedAmt);
+
+    // Labels such as "Paid", "Amount", or "Transaction amount" sometimes
+    // have the number on the same line without a readable ₹/Rs symbol.
+    if (!isExcludedOnly) {
+      const labelMatch = safeLine.match(/(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount|amount)\s*(?:is|of|:|-)?\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)/i);
+      if (labelMatch) {
+        const label = labelMatch[0];
+        const score = /amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid/i.test(label) ? 150 : 110;
+        recordAmount(labelMatch[1], score, line);
+      }
+
+      // A stand-alone currency amount may be on the line immediately after
+      // "Paid" / "Amount". Do not treat arbitrary digits as payment amounts.
+      if (hasPaymentLabel && !/[\u20B9]|(?:rs\.?|inr)\s*\d/i.test(line)) {
+        const standalone = safeLine.match(moneyPattern);
+        if (standalone) recordAmount(standalone[0], hasStrongPaymentLabel ? 105 : 75, line);
+      }
     }
   }
 
-  const primaryMismatch = !exactMatched && candidates.length > 0 ? candidates[0] : null;
-  const bestAmount = exactMatched ? expectedAmt : (candidates.length > 0 ? candidates[0] : 0);
-  return { exactMatched, bestAmount, detectedAmounts: [...new Set(candidates)], primaryMismatch };
+  const ranked = [...candidateMap.values()].sort((a, b) => b.score - a.score);
+  const topScore = ranked.length ? ranked[0].score : 0;
+  const topValues = [...new Set(ranked.filter(item => item.score === topScore).map(item => item.value))];
+  const ambiguous = topValues.length > 1;
+  const bestAmount = !ambiguous && topValues.length === 1 ? topValues[0] : 0;
+  const expected = Number(expectedAmt);
+  const exactMatched = bestAmount > 0 && Math.round(bestAmount * 100) === Math.round(expected * 100);
+  const detectedAmounts = ranked.map(item => item.value);
+  const primaryMismatch = bestAmount > 0 && !exactMatched ? bestAmount : null;
+
+  return { exactMatched, bestAmount, detectedAmounts, primaryMismatch, ambiguous };
 }
 
 function extractUpiUtr(rawText) {
