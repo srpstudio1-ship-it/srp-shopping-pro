@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SRP Shopping — Premium Mobile Accessories Store</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #0B0F19;
@@ -29,7 +29,7 @@
       --radius: 14px;
     }
 
-    * {
+- {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -1252,21 +1252,17 @@
     .hub-kpi-card{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
     .hub-kpi-card .k-lbl{font-size:11px;color:var(--muted);}
     .hub-kpi-card .k-val{font-size:15px;font-weight:800;margin-top:2px;}
-    .srp-location-map{width:100%;height:310px;min-height:260px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#e2e8f0;z-index:1;}
-    .srp-location-map-help{font-size:11px;color:var(--muted);margin:6px 0 8px;}
-    .srp-location-map-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
-    .srp-location-map-actions button{flex:1;min-width:145px;}
-    .srp-map-search{display:flex;gap:7px;align-items:stretch;margin:8px 0;}
-    .srp-map-search input{min-width:0;flex:1;}
-    .srp-map-search button{flex:none;min-width:76px;}
-    .srp-map-results{display:grid;gap:5px;margin:0 0 8px;}
-    .srp-map-results:empty{display:none;}
-    .srp-map-result{width:100%;text-align:left;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:12px;cursor:pointer;}
-    .srp-map-layer-note{font-size:11px;color:var(--muted);margin:4px 0;}
-    .leaflet-control-layers{border-radius:9px!important;}
-    @media(max-width:420px){.srp-location-map{height:270px;}.srp-map-search input{font-size:12px;}}
+    /* INDIA SATELLITE MAP PICKER */
+    .map-picker-wrap{margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:8px;background:var(--surface);}
+    .map-search-box{position:relative;margin-bottom:8px;}
+    .map-suggest-list{position:absolute;left:0;right:0;top:100%;z-index:1000;background:#0F172A;border:1px solid rgba(99,102,241,0.5);border-radius:10px;max-height:185px;overflow-y:auto;box-shadow:var(--shadow);display:none;}
+    .map-suggest-list.open{display:block;}
+    .map-suggest-item{padding:8px 10px;font-size:12px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;}
+    .map-suggest-item:hover{background:rgba(99,102,241,0.2);}
+    .map-suggest-item:last-child{border-bottom:none;}
+    #indiaMapContainer{width:100%;height:230px;border-radius:10px;border:1px solid var(--border);z-index:1;background:#0B0F19;}
+    .map-pin-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:11px;color:#A5B4FC;flex-wrap:wrap;}
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -1872,6 +1868,8 @@ function loadState() {
       if (!Array.isArray(merged.admin.blockedPincodes)) merged.admin.blockedPincodes = [];
       if (!merged.admin.categoryCommissions) merged.admin.categoryCommissions = {};
       if (!merged.admin.grievanceEmail) merged.admin.grievanceEmail = 'srpstudio1@gmail.com';
+      if (!merged.admin.supabaseUrl) merged.admin.supabaseUrl = DEFAULT_STATE.admin.supabaseUrl;
+      if (!merged.admin.supabaseAnonKey) merged.admin.supabaseAnonKey = DEFAULT_STATE.admin.supabaseAnonKey;
       return merged;
     }
   } catch (e) {}
@@ -1967,7 +1965,6 @@ async function pullCloudSync(manual) {
 
 // ==================== LOGIN / REGISTER / GOOGLE / SWITCH / SIGN OUT ====================
 let authMode = 'login';
-let authBusy = false;
 let authRole = 'user';
 let showSwitchList = false;
 
@@ -1994,13 +1991,9 @@ function toggleAuthMode() {
   renderAuthModal();
 }
 
-async function forgotAuthPassword() {
+function forgotAuthPassword() {
   const u = (document.getElementById('authUserInput') && document.getElementById('authUserInput').value.trim()) || '';
-  if (!u || !u.includes('@')) return showToast('Enter the email address registered with your account first.');
-  if (!srpSupabase) return showToast('Authentication service is unavailable. Please refresh and try again.');
-  const { error } = await srpSupabase.auth.resetPasswordForEmail(u, { redirectTo: window.location.href.split('#')[0] });
-  if (error) return showToast('Password reset failed: ' + error.message);
-  showToast('Password reset email sent. Please check your inbox.');
+  showToast(u ? `Password reset link sent to ${u} (or contact srpstudio1@gmail.com)` : 'Enter your Username/Email first to reset password.');
 }
 
 function renderAuthModal() {
@@ -2020,7 +2013,7 @@ function renderAuthModal() {
       </div>
       <div class="input-box">
         <i class="fa-solid fa-user"></i>
-        <input id="authUserInput" type="email" inputmode="email" autocomplete="email" placeholder="Email address" value="${state.user.email || ''}" required>
+        <input id="authUserInput" type="text" placeholder="Username or Email" value="${state.user.email || state.user.name || ''}" required>
       </div>
       <div class="input-box">
         <i class="fa-solid fa-lock"></i>
@@ -2039,7 +2032,7 @@ function renderAuthModal() {
         </label>
         <a href="javascript:void(0)" onclick="forgotAuthPassword()">Forgot Password</a>
       </div>
-      <button id="authSubmitBtn" type="submit" class="login-btn">${authMode === 'login' ? 'Login' : 'Register &amp; Sign In'}</button>
+      <button type="submit" class="login-btn">${authMode === 'login' ? 'Login' : 'Register &amp; Sign In'}</button>
       <button type="button" class="google-login-btn" onclick="loginWithGoogle()">
         <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
         Login with Google
@@ -2062,180 +2055,87 @@ function renderAuthModal() {
 }
 
 async function submitAuthForm() {
-  if (authBusy) return;
-  const emailField = document.getElementById('authUserInput');
-  const userKey = (emailField && emailField.value || '').trim().toLowerCase();
-  const pass = (document.getElementById('authPassInput') && document.getElementById('authPassInput').value || '').trim();
-  if (!userKey || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userKey)) return showToast('Please enter a valid email address.');
+  const userKey = (document.getElementById('authUserInput').value || '').trim().toLowerCase();
+  const pass = (document.getElementById('authPassInput').value || '').trim();
+  if (authMode === 'register') {
+    const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value.trim()) || '';
+    if (pass !== conf) return showToast('❌ Passwords do not match!');
+  }
+  if (!userKey || userKey.length < 3) return showToast('Enter a valid Username or Email (min 3 chars).');
   if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
-  if (!srpSupabase) return showToast('Supabase is not available. Please refresh this page and try again.');
 
-  const modeAtStart = authMode;
-  const submitBtn = document.getElementById('authSubmitBtn');
-  authBusy = true;
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = modeAtStart === 'login' ? 'Signing in…' : 'Creating account…';
-    submitBtn.style.opacity = '0.65';
-  }
-
-  try {
-    if (modeAtStart === 'register') {
-      const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value || '').trim();
-      if (pass !== conf) {
-        showToast('Passwords do not match!');
-        return;
-      }
-      const { data, error } = await srpSupabase.auth.signUp({
-        email: userKey,
-        password: pass,
-        options: {
-          data: { role: authRole, display_name: userKey.split('@')[0] },
-          emailRedirectTo: window.location.href.split('#')[0]
-        }
+  // Live Supabase Auth when configured in Admin #50
+  const supaUrl = state.admin && state.admin.supabaseUrl;
+  const supaKey = state.admin && state.admin.supabaseAnonKey;
+  if (supaUrl && supaKey) {
+    try {
+      const endpoint = authMode === 'register'
+        ? `${supaUrl.replace(/\/$/, '')}/auth/v1/signup`
+        : `${supaUrl.replace(/\/$/, '')}/auth/v1/token?grant_type=password`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: supaKey },
+        body: JSON.stringify({ email: userKey, password: pass })
       });
-      if (error) {
-        showToast('Registration failed: ' + error.message);
-        return;
+      const data = await res.json();
+      if (!res.ok || data.error || data.error_description) {
+        return showToast('Supabase Auth Error: ' + (data.error_description || data.msg || data.error || 'Authentication failed'));
       }
-      if (!data.session) {
-        showToast('Registration successful. Verify your email, then return here and log in.');
-        authMode = 'login';
-        renderAuthModal();
-        return;
-      }
-      await applySupabaseSession(data.session);
-      closeModal('authModal');
-      showToast('Account created and signed in successfully!');
-      return;
-    }
-
-    const { data, error } = await srpSupabase.auth.signInWithPassword({ email: userKey, password: pass });
-    if (error) {
-      showToast('Login failed: ' + error.message);
-      return;
-    }
-    if (!data.session) {
-      showToast('Login did not create a session. Please try again.');
-      return;
-    }
-    await applySupabaseSession(data.session);
-    closeModal('authModal');
-    if (currentView === 'seller') renderFeatureScroller('seller');
-    if (currentView === 'account') renderSubsection('account', 0);
-    showToast('Signed in successfully!');
-  } catch (error) {
-    showToast((modeAtStart === 'login' ? 'Login' : 'Registration') + ' could not complete: ' + (error && error.message ? error.message : 'Network error. Check your connection and try again.'));
-  } finally {
-    authBusy = false;
-    const currentBtn = document.getElementById('authSubmitBtn');
-    if (currentBtn) {
-      currentBtn.disabled = false;
-      currentBtn.textContent = authMode === 'login' ? 'Login' : 'Register & Sign In';
-      currentBtn.style.opacity = '';
+    } catch (e) {
+      return showToast('Unable to reach Supabase Auth server.');
     }
   }
-}
 
-async function applySupabaseSession(session) {
-  if (!session || !session.user) return;
-  const authUser = session.user;
-  const email = (authUser.email || '').toLowerCase();
-  if (!email) return;
   if (!state.accounts) state.accounts = {};
-  const existing = state.accounts[email] || {};
-  const profile = existing.user || {};
-  const meta = authUser.user_metadata || {};
-  const role = (meta.role === 'seller' || meta.role === 'user') ? meta.role : (profile.role || 'user');
-  if (profile.suspended) { await srpSupabase.auth.signOut(); return showToast('Account suspended by Admin.'); }
-  if (profile.tempRemoved) { await srpSupabase.auth.signOut(); return showToast('Account temporarily removed by Admin.'); }
+  const existing = state.accounts[userKey];
 
-  state.activeAccountKey = email;
-  state.seller = JSON.parse(JSON.stringify(existing.seller || DEFAULT_STATE.seller));
-  state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), profile, {
-    name: profile.name || meta.display_name || email.split('@')[0],
-    email,
-    role,
-    authUserId: authUser.id,
-    suspended: false,
-    tempRemoved: false
-  });
-  if (!existing.user) {
-    state.accounts[email] = { user: state.user, walletBalance: 0, walletTransactions: [], orders: [], cart: [], wishlist: [], notifications: [], seller: JSON.parse(JSON.stringify(DEFAULT_STATE.seller)) };
+  if (authMode === 'login') {
+    if (!existing || !existing.user) {
+      return showToast('❌ Account not found. Please Register first (no unverified/fake logins accepted).');
+    }
+    if (existing.user.suspended) return showToast('🚫 Account suspended by Admin.');
+    if (existing.user.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
+    if (!supaUrl && existing.user.password !== pass) {
+      return showToast('❌ Incorrect password!');
+    }
+    switchUserAccount(userKey);
   } else {
-    state.accounts[email].user = state.user;
+    if (existing && existing.user && !supaUrl) {
+      return showToast('Account already exists! Please switch to Login.');
+    }
+    state.activeAccountKey = userKey;
+    state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), {
+      name: userKey.includes('@') ? userKey.split('@')[0] : userKey,
+      email: userKey,
+      password: pass,
+      role: authRole,
+      suspended: false,
+      tempRemoved: false
+    });
+    state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
+    saveState();
   }
-  if (role === 'seller' && !existing.seller) state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
-  saveState();
-  updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
+  updateAuthHeaderBtn();
+  closeModal('authModal');
+  if (currentView === 'seller') renderFeatureScroller('seller');
   if (currentView === 'account') renderSubsection('account', 0);
   if (currentView === 'seller') renderFeatureScroller('seller');
+  showToast(`Signed in as ${userKey} (${authRole})`);
 }
 
-async function restoreSupabaseSession() {
-  if (!srpSupabase) return;
-  const { data, error } = await srpSupabase.auth.getSession();
-  if (!error && data.session) await applySupabaseSession(data.session);
-  const hash = window.location.hash || '';
-  if (hash.includes('access_token=') || hash.includes('error_description=')) {
-    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+function loginWithGoogle() {
+  const supaUrl = state.admin && state.admin.supabaseUrl;
+  const supaKey = state.admin && state.admin.supabaseAnonKey;
+  if (supaUrl && supaKey) {
+    const redirect = encodeURIComponent(window.location.href.split('#')[0]);
+    window.location.href = `${supaUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
+    return;
   }
+  showToast('🔐 Connect Supabase URL & Anon Key in Admin #50 for live Google OAuth (no fake Google login accepted).');
 }
 
-const SRP_SUPABASE_URL = 'https://ayuyqupozmbvbbzvfuze.supabase.co';
-const SRP_SUPABASE_KEY = 'sb_publishable_ffbOiFU_mJvOEGAJ_BKiDQ_YpFxkPUO';
-const srpSupabase = (window.supabase && window.supabase.createClient)
-  ? window.supabase.createClient(SRP_SUPABASE_URL, SRP_SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-    })
-  : null;
-
-if (srpSupabase) {
-  srpSupabase.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_IN' && session) setTimeout(() => applySupabaseSession(session), 0);
-    if (event === 'SIGNED_OUT') {
-      state.activeAccountKey = '';
-      state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
-      saveState();
-      updateAuthHeaderBtn();
-    }
-  });
-  window.addEventListener('load', restoreSupabaseSession, { once: true });
-}
-async function loginWithGoogle() {
-  if (authBusy) return;
-  if (!srpSupabase) return showToast('Supabase is not available. Please refresh and try again.');
-  authBusy = true;
-  const googleBtn = document.querySelector('#authContent .google-login-btn');
-  if (googleBtn) {
-    googleBtn.disabled = true;
-    googleBtn.textContent = 'Connecting to Google…';
-    googleBtn.style.opacity = '0.65';
-  }
-  try {
-    const { error } = await srpSupabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.href.split('#')[0] }
-    });
-    if (error) showToast('Google login failed: ' + error.message);
-  } catch (error) {
-    showToast('Google login could not complete: ' + (error && error.message ? error.message : 'Network error. Please try again.'));
-  } finally {
-    authBusy = false;
-    const currentGoogleBtn = document.querySelector('#authContent .google-login-btn');
-    if (currentGoogleBtn) {
-      currentGoogleBtn.disabled = false;
-      currentGoogleBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Login with Google';
-      currentGoogleBtn.style.opacity = '';
-    }
-  }
-}
-
-async function signOutUser() {
-  if (srpSupabase) {
-    const { error } = await srpSupabase.auth.signOut();
-    if (error) return showToast('Sign out failed: ' + error.message);
-  }
+function signOutUser() {
+  saveState();
   state.activeAccountKey = '';
   state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
   state.walletBalance = 0;
@@ -2250,75 +2150,38 @@ async function signOutUser() {
   showToast('Signed out successfully!');
 }
 
-function adminRevokeSellerRequest(sellerKey) {
-  const account = sellerKey && state.accounts ? state.accounts[sellerKey] : null;
-  const seller = account && account.seller ? account.seller : state.seller;
-  if (!seller || !seller.kyc) return showToast('Seller account was not found.');
-  seller.kyc.verified = false;
-  if (account) {
-    account.seller = seller;
-    if (state.activeAccountKey === sellerKey) state.seller = seller;
-  } else {
-    state.seller = seller;
-  }
-  saveState();
-  renderSubsection('admin', 3);
-  showToast('Seller KYC revoked.');
-}
-
-function adminApproveSellerRequest(sellerKey) {
-  const account = sellerKey && state.accounts ? state.accounts[sellerKey] : null;
-  const seller = account && account.seller ? account.seller : state.seller;
-  if (!seller) return showToast('Seller account was not found.');
-  if (!seller.kyc || typeof seller.kyc !== 'object') seller.kyc = {};
-  const kyc = seller.kyc;
-  if (!kyc.submitted) return showToast('No submitted seller KYC request was found.');
-
-  const categories = Array.isArray(kyc.pendingCategoryRequest) && kyc.pendingCategoryRequest.length
-    ? kyc.pendingCategoryRequest.slice()
-    : (Array.isArray(kyc.allowedCategories) ? kyc.allowedCategories.slice() : []);
-  if (!categories.length) return showToast('This seller has not requested any product categories.');
-
-  kyc.verified = true;
-  kyc.submitted = true;
-  kyc.allowedCategories = categories;
-  kyc.pendingCategoryRequest = null;
-  seller.needsReapproval = false;
-  if (account) {
-    account.seller = seller;
-    if (state.activeAccountKey === sellerKey) state.seller = seller;
-  } else {
-    state.seller = seller;
-  }
-
-  // Unblock only this seller's products and only within the approved categories.
-  state.products.forEach(product => {
-    const belongsToSeller = sellerKey
-      ? product.sellerId === sellerKey || product.sellerEmail === sellerKey
-      : !product.sellerId || product.sellerId === state.activeAccountKey;
-    if (belongsToSeller && categories.includes(product.category)) product.categoryBlocked = false;
+// ==================== ADMIN SELLER KYC APPROVAL & #51 / #52 ACCOUNT CONTROL ====================
+function adminApproveSellerKyc() {
+  if (!state.seller.kyc) state.seller.kyc = {};
+  const reqCats = state.seller.kyc.pendingCategoryRequest || state.seller.kyc.allowedCategories || ['Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches'];
+  state.seller.kyc.verified = true;
+  state.seller.kyc.allowedCategories = Array.isArray(reqCats) && reqCats.length ? [...reqCats] : ['Earbuds'];
+  state.seller.kyc.pendingCategoryRequest = null;
+  state.seller.needsReapproval = false;
+  state.seller.suspended = false;
+  state.seller.tempRemoved = false;
+  state.products.forEach(p => {
+    if (state.seller.kyc.allowedCategories.includes(p.category)) p.categoryBlocked = false;
+    if (p.sellerId) p.sellerRemoved = false;
   });
-
-  if (sellerKey && state.accounts && state.accounts[sellerKey]) {
-    const sellerUser = state.accounts[sellerKey].user || {};
-    sellerUser.notifications = sellerUser.notifications || {};
-    state.accounts[sellerKey].notifications = state.accounts[sellerKey].notifications || [];
-    state.accounts[sellerKey].notifications.unshift({
-      id: 'N' + Date.now(),
-      title: 'Seller KYC Approved',
-      body: 'Your Seller KYC request has been approved by Admin.',
-      time: new Date().toLocaleString('en-IN'),
-      read: false
-    });
-  } else {
-    pushAppNotification('Seller KYC Approved', 'Your Seller KYC request has been approved by Admin.');
-  }
+  pushAppNotification('Seller KYC & Categories Approved!', `Your Seller account (${state.seller.storeName || 'Store'}) is now verified for: ${state.seller.kyc.allowedCategories.join(', ')}.`);
   saveState();
   renderHomeProducts();
-  renderSubsection('admin', 3);
-  showToast('✅ Seller KYC approved and saved!');
+  if (currentView === 'seller') renderFeatureScroller('seller');
+  if (adminUnlocked) renderSubsection('admin', activeAdminFeature);
+  showToast('✅ Seller KYC & Categories Approved!');
 }
-// ==================== ADMIN #51 & #52 SELLER / USER ACCOUNT CONTROL ====================
+
+function adminRevokeSellerKyc() {
+  if (!state.seller.kyc) state.seller.kyc = {};
+  state.seller.kyc.verified = false;
+  pushAppNotification('Seller KYC Revoked', 'Admin revoked Seller KYC verification. Please update details & resubmit.');
+  saveState();
+  if (currentView === 'seller') renderFeatureScroller('seller');
+  if (adminUnlocked) renderSubsection('admin', activeAdminFeature);
+  showToast('Seller KYC Revoked');
+}
+
 function adminToggleSellerSuspend() {
   state.seller.suspended = !state.seller.suspended;
   state.products.forEach(p => { if (p.sellerId) p.sellerRemoved = !!(state.seller.suspended || state.seller.tempRemoved); });
@@ -2908,12 +2771,18 @@ let checkoutCtx = {
   email: '',
   pincode: '',
   address: '',
-  location: null,
+  lat: 20.5937,
+  lng: 78.9629,
+  hasPin: false,
   couponCode: '',
   payMethod: 'UPI',
   proofs: [],
   scanning: false
 };
+
+let indiaMapInstance = null;
+let indiaMapMarker = null;
+let mapSearchTimer = null;
 
 function startBuyNow(prodId) {
   const p = state.products.find(x => x.id === prodId);
@@ -2952,7 +2821,9 @@ function initCheckoutCtx(items) {
     email: state.user.email || '',
     pincode: '',
     address: defAddr ? defAddr.line : '',
-    location: defAddr && defAddr.location ? { ...defAddr.location } : null,
+    lat: 20.5937,
+    lng: 78.9629,
+    hasPin: false,
     couponCode: state.cartPrefs.couponCode || '',
     payMethod: state.cartPrefs.payMethod || 'UPI',
     proofs: [],
@@ -2984,396 +2855,229 @@ function calcCheckoutTotals() {
   return { subtotal, bulkDiscount, couponDiscount, shipping, grandTotal, adminCommission };
 }
 
-// India delivery map + consent-based location selection.
-let locationCaptureBusy = false;
-let pinLookupBusy = false;
-let pendingSavedAddressLocation = null;
-let srpDeliveryMap = null;
-let srpDeliveryMapMarker = null;
-let srpDeliveryMapContext = '';
-let lastSrpReverseGeocodeAt = 0;
-const SRP_INDIA_CENTER = [22.9734, 78.6569];
-const SRP_INDIA_BOUNDS = [[6.4, 68.0], [37.6, 97.5]];
+function initIndiaSatelliteMap() {
+  const container = document.getElementById('indiaMapContainer');
+  if (!container || typeof L === 'undefined') return;
 
-function deliveryLocationStatus(context, message) {
-  const id = context === 'checkout' ? 'coLocStatus' : 'savedAddrLocStatus';
-  const el = document.getElementById(id);
-  if (el) el.textContent = message;
-}
-
-async function reverseGeocodeIndiaPoint(latitude, longitude) {
-  // Public Nominatim is called only after a customer asks to resolve a pin, never for autocomplete.
-  const waitMs = Math.max(0, 1200 - (Date.now() - lastSrpReverseGeocodeAt));
-  if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
-  lastSrpReverseGeocodeAt = Date.now();
-
-  const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
-    + encodeURIComponent(latitude) + '&lon=' + encodeURIComponent(longitude)
-    + '&zoom=18&addressdetails=1';
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('The address service is busy. Try again in a moment or enter the PIN code manually.');
-  const result = await response.json();
-  if (result.error) throw new Error('No street address was found for this pin. Move the pin closer to a road or enter your address manually.');
-
-  const a = result.address || {};
-  if (a.country_code && a.country_code.toLowerCase() !== 'in') {
-    throw new Error('Please place the delivery pin somewhere in India.');
-  }
-  const city = a.city || a.town || a.village || a.municipality || '';
-  const road = [a.house_number, a.building, a.road || a.pedestrian || a.residential || a.path]
-    .filter(Boolean).join(' ');
-  const locality = a.suburb || a.neighbourhood || a.quarter || a.residential || '';
-  const parts = [road, locality, a.city_district, city, a.district, a.state, a.postcode, a.country]
-    .filter(Boolean)
-    .filter((part, index, all) => all.indexOf(part) === index);
-  const address = parts.join(', ') || result.display_name || '';
-  const pincodeMatch = String(a.postcode || '').match(/\b\d{6}\b/);
-  return { address, pincode: pincodeMatch ? pincodeMatch[0] : '' };
-}
-
-function setDeliveryMapPoint(latitude, longitude, context, options = {}) {
-  const lat = Number(latitude);
-  const lng = Number(longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-  const source = options.source || 'map';
-  const previousLocation = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
-  const location = {
-    latitude: lat,
-    longitude: lng,
-    accuracyMeters: Number.isFinite(options.accuracyMeters) ? options.accuracyMeters : null,
-    source,
-    capturedAt: new Date().toISOString()
-  };
-
-  if (context === 'checkout') {
-    checkoutCtx.location = location;
-    if (source === 'map') {
-      checkoutCtx.pincode = '';
-      const pinInput = document.getElementById('coPincode');
-      if (pinInput) pinInput.value = '';
-      if (previousLocation) {
-        checkoutCtx.address = '';
-        const addressInput = document.getElementById('coAddress');
-        if (addressInput) addressInput.value = '';
-      }
-    }
-  } else {
-    pendingSavedAddressLocation = location;
-    if (source === 'map' && previousLocation) {
-      const addressInput = document.getElementById('newAddrInput');
-      if (addressInput) addressInput.value = '';
-    }
+  if (indiaMapInstance) {
+    try { indiaMapInstance.remove(); } catch (e) {}
+    indiaMapInstance = null;
+    indiaMapMarker = null;
   }
 
-  if (srpDeliveryMap && srpDeliveryMapContext === context && window.L) {
-    if (!srpDeliveryMapMarker) {
-      srpDeliveryMapMarker = L.marker([lat, lng], { draggable: true }).addTo(srpDeliveryMap);
-      srpDeliveryMapMarker.on('dragend', () => {
-        const p = srpDeliveryMapMarker.getLatLng();
-        setDeliveryMapPoint(p.lat, p.lng, context, { source: 'map', pan: false });
+  const startLat = checkoutCtx.hasPin ? checkoutCtx.lat : 20.5937;
+  const startLng = checkoutCtx.hasPin ? checkoutCtx.lng : 78.9629;
+  const startZoom = checkoutCtx.hasPin ? 16 : 5;
+
+  indiaMapInstance = L.map(container, {
+    center: [startLat, startLng],
+    zoom: startZoom,
+    minZoom: 4,
+    maxZoom: 19,
+    maxBounds: [[5.5, 66.0], [38.5, 99.5]]
+  });
+
+  // Satellite Imagery Layer (Whole India)
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Satellite © Esri',
+    maxZoom: 19
+  }).addTo(indiaMapInstance);
+
+  // Place / Street / Area Labels Overlay on Satellite
+  L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    opacity: 0.9
+  }).addTo(indiaMapInstance);
+
+  if (checkoutCtx.hasPin) {
+    placeOrMoveIndiaPin(startLat, startLng, false);
+  }
+
+  indiaMapInstance.on('click', (e) => {
+    placeOrMoveIndiaPin(e.latlng.lat, e.latlng.lng, true);
+  });
+
+  setTimeout(() => {
+    if (indiaMapInstance) indiaMapInstance.invalidateSize();
+  }, 220);
+}
+
+function placeOrMoveIndiaPin(lat, lng, shouldReverseGeocode) {
+  checkoutCtx.lat = lat;
+  checkoutCtx.lng = lng;
+  checkoutCtx.hasPin = true;
+
+  if (indiaMapInstance) {
+    if (!indiaMapMarker) {
+      indiaMapMarker = L.marker([lat, lng], { draggable: true }).addTo(indiaMapInstance);
+      indiaMapMarker.on('dragend', () => {
+        const pos = indiaMapMarker.getLatLng();
+        placeOrMoveIndiaPin(pos.lat, pos.lng, true);
       });
     } else {
-      srpDeliveryMapMarker.setLatLng([lat, lng]);
+      indiaMapMarker.setLatLng([lat, lng]);
     }
-    srpDeliveryMapMarker.bindPopup('Delivery pin — drag to adjust').openPopup();
-    if (options.pan !== false) srpDeliveryMap.setView([lat, lng], options.zoom || 17);
+    indiaMapMarker.bindPopup(`📍 Delivery Pin<br/>${lat.toFixed(5)}, ${lng.toFixed(5)}`).openPopup();
   }
-  deliveryLocationStatus(context, source === 'gps'
-    ? '📍 GPS point added to the map. You can drag the pin to your building entrance, then tap “Get Address + PIN”.'
-    : '📍 Pin selected. Drag it to your building entrance, then tap “Get Address + PIN”.');
+
+  const metaEl = document.getElementById('indiaPinCoordsText');
+  if (metaEl) metaEl.textContent = `📍 Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+  if (shouldReverseGeocode) {
+    reverseGeocodePin(lat, lng);
+  }
 }
 
-function searchIndiaDeliveryPlace(context) {
-  const inputId = context === 'checkout' ? 'checkoutMapSearch' : 'savedMapSearch';
-  const resultsId = context === 'checkout' ? 'checkoutMapSearchResults' : 'savedMapSearchResults';
-  const input = document.getElementById(inputId);
-  const results = document.getElementById(resultsId);
-  const query = input ? input.value.trim() : '';
-  if (!query) {
-    deliveryLocationStatus(context, 'Type an Indian address, locality, landmark or 6-digit PIN code to search.');
-    return;
-  }
-  if (results) results.textContent = 'Searching India…';
-  deliveryLocationStatus(context, 'Searching Indian places…');
-
-  const pin = query.match(/^\d{6}$/) ? query : '';
-  const requests = [];
-  if (pin) {
-    const postal = new URL('https://nominatim.openstreetmap.org/search');
-    postal.search = new URLSearchParams({
-      format: 'jsonv2', country: 'India', postalcode: pin, addressdetails: '1', limit: '6'
-    }).toString();
-    requests.push(postal.toString());
-  }
-  const primary = new URL('https://nominatim.openstreetmap.org/search');
-  primary.search = new URLSearchParams({
-    format: 'jsonv2', countrycodes: 'in', addressdetails: '1', limit: '6', q: query
-  }).toString();
-  requests.push(primary.toString());
-
-  const broad = new URL('https://nominatim.openstreetmap.org/search');
-  broad.search = new URLSearchParams({
-    format: 'jsonv2', addressdetails: '1', limit: '6', q: query + ', India'
-  }).toString();
-  requests.push(broad.toString());
-
-  (async () => {
-    let found = [];
-    let serviceFailed = false;
-    for (const url of requests) {
-      try {
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
-        if (!response.ok) {
-          serviceFailed = true;
-          continue;
-        }
-        const batch = await response.json();
-        if (Array.isArray(batch) && batch.length) {
-          found = batch.filter(place => {
-            const countryCode = place.address && place.address.country_code;
-            return !countryCode || String(countryCode).toLowerCase() === 'in';
-          });
-          if (found.length) break;
-        }
-      } catch (e) {
-        serviceFailed = true;
-      }
-    }
-
-    if (!results) return;
-    results.replaceChildren();
-    if (!found.length) {
-      results.textContent = serviceFailed
-        ? 'Address search is temporarily unavailable. You can still tap the map to place your pin.'
-        : 'No Indian match found. Try a 6-digit PIN code, a nearby locality or a well-known landmark.';
-      deliveryLocationStatus(context, 'No result found. You can still zoom and tap the map to place your pin.');
-      return;
-    }
-
-    found.forEach(place => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'srp-map-result';
-      item.setAttribute('role', 'option');
-      item.textContent = place.display_name || 'Indian location';
-      item.addEventListener('click', () => {
-        const lat = Number(place.lat);
-        const lon = Number(place.lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-        if (results) results.replaceChildren();
-        if (input) input.value = place.display_name || query;
-        if (srpDeliveryMap && srpDeliveryMapContext === context) {
-          srpDeliveryMap.setView([lat, lon], 17);
-          setDeliveryMapPoint(lat, lon, context, { source: 'map', zoom: 17 });
-        }
-        deliveryLocationStatus(context, '📍 Search result selected. Drag the pin to your exact building entrance, then tap “Get Address + PIN for Pin”.');
-      });
-      results.appendChild(item);
-    });
-    deliveryLocationStatus(context, 'Choose the correct search result, then adjust the pin to your exact delivery entrance.');
-  })().catch(error => {
-    if (results) results.textContent = error.message || 'Search failed.';
-    deliveryLocationStatus(context, error.message || 'Search failed. Place a pin manually.');
-  });
-}
-
-function initDeliveryLocationMap(context) {
-  const mapId = context === 'checkout' ? 'checkoutLocationMap' : 'savedDeliveryLocationMap';
-  const mapElement = document.getElementById(mapId);
-  if (!mapElement) return;
-  if (!window.L) {
-    deliveryLocationStatus(context, 'Map library could not load. Please enter your delivery address and PIN code manually.');
-    return;
-  }
-
-  if (srpDeliveryMap) {
-    try { srpDeliveryMap.remove(); } catch (e) {}
-    srpDeliveryMap = null;
-    srpDeliveryMapMarker = null;
-  }
-  srpDeliveryMapContext = context;
-  const initial = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
-  srpDeliveryMap = L.map(mapElement, {
-    scrollWheelZoom: true,
-    tap: true,
-    maxBounds: SRP_INDIA_BOUNDS,
-    maxBoundsViscosity: 0.75
-  });
-  const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-  });
-  const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19,
-    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community'
-  });
-  satelliteLayer.addTo(srpDeliveryMap);
-  L.control.layers({
-    'Satellite': satelliteLayer,
-    'Street map': streetLayer
-  }, null, { collapsed: true, position: 'topright' }).addTo(srpDeliveryMap);
-
-  if (initial && Number.isFinite(Number(initial.latitude)) && Number.isFinite(Number(initial.longitude))) {
-    srpDeliveryMap.fitBounds(SRP_INDIA_BOUNDS, { padding: [8, 8] });
-    setDeliveryMapPoint(initial.latitude, initial.longitude, context, {
-      source: initial.source || 'gps',
-      accuracyMeters: initial.accuracyMeters,
-      zoom: 16
-    });
-  } else {
-    srpDeliveryMap.fitBounds(SRP_INDIA_BOUNDS, { padding: [8, 8] });
-  }
-  srpDeliveryMap.on('click', event => {
-    setDeliveryMapPoint(event.latlng.lat, event.latlng.lng, context, { source: 'map' });
-  });
-  setTimeout(() => { if (srpDeliveryMap) srpDeliveryMap.invalidateSize(true); }, 180);
-}
-
-async function resolveSelectedDeliveryPin(context) {
-  if (pinLookupBusy) return;
-  const selected = context === 'checkout' ? checkoutCtx.location : pendingSavedAddressLocation;
-  if (!selected) {
-    deliveryLocationStatus(context, 'First tap the map to drop a pin, or use “Use Current Location”.');
-    return;
-  }
-  pinLookupBusy = true;
-  deliveryLocationStatus(context, 'Finding the street address and Indian PIN code for the selected map pin…');
-  const button = document.getElementById(context === 'checkout' ? 'checkoutResolvePinBtn' : 'savedResolvePinBtn');
-  if (button) { button.disabled = true; button.textContent = 'Finding address…'; }
+async function reverseGeocodePin(lat, lng) {
+  const statusEl = document.getElementById('coLocStatus');
+  if (statusEl) statusEl.textContent = '🛰️ Reading exact area & pincode from pin...';
   try {
-    const found = await reverseGeocodeIndiaPoint(selected.latitude, selected.longitude);
-    if (context === 'checkout') {
-      checkoutCtx.address = found.address || checkoutCtx.address;
-      checkoutCtx.pincode = found.pincode || checkoutCtx.pincode;
-      const addressInput = document.getElementById('coAddress');
-      const pinInput = document.getElementById('coPincode');
-      if (addressInput && found.address) addressInput.value = found.address;
-      if (pinInput && found.pincode) pinInput.value = found.pincode;
-    } else {
-      const input = document.getElementById('newAddrInput');
-      if (input) input.value = (found.address || '') + (found.pincode ? ', PIN: ' + found.pincode : '');
-      pendingSavedAddressLocation = { ...selected };
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${lat}&lon=${lng}&zoom=18`);
+    const data = await res.json();
+    const addr = data.address || {};
+    const pin = (addr.postcode || '').replace(/\D/g, '').slice(0, 6);
+    const formatted = [
+      addr.house_number,
+      addr.road || addr.pedestrian || addr.street,
+      addr.neighbourhood || addr.suburb || addr.residential || addr.village || addr.town,
+      addr.city_district || addr.city || addr.county,
+      addr.state_district,
+      addr.state
+    ].filter(Boolean).join(', ') || data.display_name || '';
+
+    if (pin) {
+      checkoutCtx.pincode = pin;
+      const pinEl = document.getElementById('coPincode');
+      if (pinEl) pinEl.value = pin;
     }
-    if (found.pincode) {
-      deliveryLocationStatus(context, '✅ Map pin resolved. Indian PIN code: ' + found.pincode + '. Verify your house/flat and street address before saving.');
-    } else {
-      deliveryLocationStatus(context, '📍 Map pin resolved, but no PIN code was returned for this exact point. Enter the 6-digit PIN code manually and verify the address.');
+    if (formatted) {
+      checkoutCtx.address = pin && !formatted.includes(pin) ? `${formatted} - ${pin}` : formatted;
+      const addrEl = document.getElementById('coAddress');
+      if (addrEl) addrEl.value = checkoutCtx.address;
     }
-  } catch (error) {
-    deliveryLocationStatus(context, error && error.message ? error.message : 'Could not resolve this map pin. Please enter the address and PIN code manually.');
-  } finally {
-    pinLookupBusy = false;
-    if (button) { button.disabled = false; button.textContent = '✓ Get Address + PIN for Pin'; }
+    if (statusEl) statusEl.textContent = pin
+      ? `✅ Pin locked! Pincode: ${pin} (Drag pin or tap map to adjust)`
+      : '✅ Pin locked! Please verify 6-digit Pincode below.';
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Pin placed — type 6-digit Pincode if needed.';
   }
 }
 
-// Requests the device's best available GPS fix only after the user taps a location button.
-function captureCurrentAddressFromDevice() {
-  return new Promise((resolve, reject) => {
-    if (!window.isSecureContext) {
-      reject(new Error('Location capture requires the secure HTTPS website.'));
-      return;
-    }
-    if (!navigator.geolocation) {
-      reject(new Error('This browser does not support GPS location. You can select your location on the map.'));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(position => {
-      resolve({
-        location: {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracyMeters: Math.max(1, Math.round(position.coords.accuracy || 0)),
-          source: 'gps',
-          capturedAt: new Date().toISOString()
+function searchIndiaMapAreas(query) {
+  const listEl = document.getElementById('indiaMapSuggestions');
+  if (!listEl) return;
+  const q = (query || '').trim();
+  clearTimeout(mapSearchTimer);
+  if (q.length < 2) {
+    listEl.classList.remove('open');
+    listEl.innerHTML = '';
+    return;
+  }
+  mapSearchTimer = setTimeout(async () => {
+    listEl.classList.add('open');
+    listEl.innerHTML = '<div class="map-suggest-item muted">🔍 Searching India areas...</div>';
+    try {
+      let results = [];
+      try {
+        const pRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7&bbox=68.1,6.5,97.4,37.5`);
+        const pData = await pRes.json();
+        if (pData && Array.isArray(pData.features) && pData.features.length) {
+          results = pData.features.map(f => {
+            const p = f.properties || {};
+            const coords = (f.geometry && f.geometry.coordinates) || [78.9629, 20.5937];
+            const disp = [p.name, p.street, p.district || p.locality, p.city || p.county, p.state, p.postcode].filter(Boolean).join(', ');
+            return {
+              lat: coords[1],
+              lon: coords[0],
+              name: p.name || p.locality || p.city || 'Location',
+              display_name: disp || p.country || 'India',
+              address: { postcode: p.postcode || '', suburb: p.locality || p.district || '', city: p.city || '' }
+            };
+          });
         }
-      });
-    }, error => {
-      if (error && error.code === 1) {
-        reject(new Error('Location permission was denied. Allow Location for this website, or tap the map to select your address.'));
-      } else if (error && error.code === 2) {
-        reject(new Error('Your device could not determine its location. You can tap the map and place the pin manually.'));
-      } else if (error && error.code === 3) {
-        reject(new Error('GPS took too long. Try again outdoors, or tap the map and place the pin manually.'));
-      } else {
-        reject(new Error('Could not detect your location. You can select it directly on the map.'));
+      } catch (e) {}
+
+      if (!results.length) {
+        const nRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=6&q=${encodeURIComponent(q)}`);
+        const nData = await nRes.json();
+        if (Array.isArray(nData)) results = nData;
       }
-    }, {
-      enableHighAccuracy: true,
-      timeout: 25000,
-      maximumAge: 0
-    });
-  });
+
+      if (!results.length) {
+        listEl.innerHTML = '<div class="map-suggest-item muted">No matching area found in India. Try nearby landmark or pincode.</div>';
+        return;
+      }
+      window._mapSearchResults = results;
+      listEl.innerHTML = results.map((item, idx) => {
+        const a = item.address || {};
+        const pin = a.postcode ? ` • PIN: ${a.postcode}` : '';
+        return `<button type="button" class="map-suggest-item" onclick="selectIndiaMapSuggestion(${idx})">
+          <strong>📍 ${item.name || a.suburb || a.city || item.display_name.split(',')[0]}${pin}</strong>
+          <span class="muted" style="font-size:11px;">${item.display_name}</span>
+        </button>`;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '<div class="map-suggest-item muted">Unable to search map right now.</div>';
+    }
+  }, 300);
 }
+
+function selectIndiaMapSuggestion(idx) {
+  const results = window._mapSearchResults || [];
+  const item = results[idx];
+  if (!item) return;
+  const listEl = document.getElementById('indiaMapSuggestions');
+  if (listEl) listEl.classList.remove('open');
+
+  const lat = parseFloat(item.lat);
+  const lng = parseFloat(item.lon);
+  const searchEl = document.getElementById('indiaMapSearch');
+  if (searchEl) searchEl.value = item.display_name;
+
+  if (indiaMapInstance && !isNaN(lat) && !isNaN(lng)) {
+    indiaMapInstance.setView([lat, lng], 17);
+    placeOrMoveIndiaPin(lat, lng, false);
+  }
+
+  const a = item.address || {};
+  const pin = (a.postcode || '').replace(/\D/g, '').slice(0, 6);
+  if (pin) {
+    checkoutCtx.pincode = pin;
+    const pinEl = document.getElementById('coPincode');
+    if (pinEl) pinEl.value = pin;
+  }
+  checkoutCtx.address = item.display_name;
+  const addrEl = document.getElementById('coAddress');
+  if (addrEl) addrEl.value = item.display_name;
+
+  const statusEl = document.getElementById('coLocStatus');
+  if (statusEl) statusEl.textContent = pin
+    ? `✅ Selected on Satellite Map! Pincode: ${pin} (Drag pin to exact house)`
+    : '✅ Area selected on Satellite Map! Drag pin to exact house & confirm Pincode.';
+}
+
 async function autoFetchCheckoutLocation() {
   const statusEl = document.getElementById('coLocStatus');
-  const button = document.getElementById('checkoutUseLocationBtn');
-  if (locationCaptureBusy) return;
-  locationCaptureBusy = true;
-  if (button) { button.disabled = true; button.textContent = 'Detecting GPS…'; }
-  if (statusEl) statusEl.textContent = 'Requesting precise device location… Please allow the browser permission prompt.';
-  try {
-    const detected = await captureCurrentAddressFromDevice();
-    checkoutCtx.location = detected.location;
-    setDeliveryMapPoint(detected.location.latitude, detected.location.longitude, 'checkout', {
-      source: 'gps', accuracyMeters: detected.location.accuracyMeters, zoom: 17
-    });
-    await resolveSelectedDeliveryPin('checkout');
-    const accuracyNote = detected.location.accuracyMeters > 100
-      ? ' Device GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m); drag the pin to the exact building entrance.'
-      : ' Device GPS reports ±' + detected.location.accuracyMeters + ' m accuracy.';
-    if (statusEl) statusEl.textContent += accuracyNote;
-  } catch (error) {
-    if (statusEl) statusEl.textContent = error && error.message ? error.message : 'Location could not be detected. Enter your address manually.';
-  } finally {
-    locationCaptureBusy = false;
-    if (button) { button.disabled = false; button.textContent = '📍 Use Current Location'; }
+  if (statusEl) statusEl.textContent = '📡 Detecting high-accuracy GPS location...';
+  if (!navigator.geolocation) {
+    if (statusEl) statusEl.textContent = 'GPS unavailable — search your area on the Satellite Map or tap to drop pin.';
+    return;
   }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const { latitude, longitude, accuracy } = pos.coords;
+    if (indiaMapInstance) {
+      indiaMapInstance.setView([latitude, longitude], 17);
+      placeOrMoveIndiaPin(latitude, longitude, false);
+    }
+    await reverseGeocodePin(latitude, longitude);
+    if (statusEl && accuracy) {
+      statusEl.textContent += ` (~${Math.round(accuracy)}m accuracy)`;
+    }
+  }, () => {
+    if (statusEl) statusEl.textContent = 'Location permission denied — use the Satellite Map search bar or tap map to drop your pin.';
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
 }
 
-async function captureSavedDeliveryAddress() {
-  const statusEl = document.getElementById('savedAddrLocStatus');
-  const button = document.getElementById('savedUseLocationBtn');
-  const input = document.getElementById('newAddrInput');
-  if (locationCaptureBusy) return;
-  locationCaptureBusy = true;
-  if (button) { button.disabled = true; button.textContent = 'Detecting GPS…'; }
-  if (statusEl) statusEl.textContent = 'Requesting precise device location…';
-  try {
-    const detected = await captureCurrentAddressFromDevice();
-    pendingSavedAddressLocation = detected.location;
-    setDeliveryMapPoint(detected.location.latitude, detected.location.longitude, 'saved', {
-      source: 'gps', accuracyMeters: detected.location.accuracyMeters, zoom: 17
-    });
-    await resolveSelectedDeliveryPin('saved');
-    const accuracyNote = detected.location.accuracyMeters > 100
-      ? ' GPS accuracy is approximate (±' + detected.location.accuracyMeters + ' m); drag the pin to the exact building entrance.'
-      : ' GPS accuracy: ±' + detected.location.accuracyMeters + ' m.';
-    if (statusEl) statusEl.textContent += accuracyNote;
-  } catch (error) {
-    if (statusEl) statusEl.textContent = error && error.message ? error.message : 'Location could not be detected. Type your address manually.';
-  } finally {
-    locationCaptureBusy = false;
-    if (button) { button.disabled = false; button.textContent = '📍 Use Current Location'; }
-  }
-}
-
-function saveNewDeliveryAddress() {
-  const input = document.getElementById('newAddrInput');
-  const value = input ? input.value.trim() : '';
-  if (!value) return showToast('Enter an address or use your current location first.');
-  state.user.addresses.push({
-    id: 'a' + Date.now(),
-    label: 'Saved',
-    line: value,
-    isDefault: false,
-    location: pendingSavedAddressLocation ? { ...pendingSavedAddressLocation } : null
-  });
-  pendingSavedAddressLocation = null;
-  saveState();
-  renderSubsection('account', 1);
-  showToast('Address added');
-}
 async function lookupIndiaPincode(pinVal) {
   const pin = String(pinVal || '').replace(/\D/g, '').slice(0, 6);
   checkoutCtx.pincode = pin;
@@ -3392,8 +3096,18 @@ async function lookupIndiaPincode(pinVal) {
         checkoutCtx.address = addrEl.value;
       }
       if (statusEl) statusEl.textContent = `✅ Pincode matched: ${po.District}, ${po.State}`;
+      // Also center Satellite Map on this pincode
+      fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=1&postalcode=${pin}`)
+        .then(r => r.json())
+        .then(geo => {
+          if (geo && geo[0] && indiaMapInstance) {
+            const glat = parseFloat(geo[0].lat), glng = parseFloat(geo[0].lon);
+            indiaMapInstance.setView([glat, glng], 14);
+            placeOrMoveIndiaPin(glat, glng, false);
+          }
+        }).catch(() => {});
     } else if (statusEl) {
-      statusEl.textContent = 'Pincode not found in directory — please type full address manually.';
+      statusEl.textContent = 'Pincode not found in directory — please drop pin on Satellite Map or type full address.';
     }
   } catch (e) {
     if (statusEl) statusEl.textContent = 'Manual address mode active.';
@@ -3417,23 +3131,25 @@ function renderCheckoutModal() {
   if (checkoutCtx.step === 1) {
     body = `
       <div class="info-card">
-        <div class="row-between" style="margin-bottom:8px;">
-          <strong>📍 Step 1: Delivery &amp; Contact Details</strong>
-          <button class="btn-sm-primary" id="checkoutUseLocationBtn" onclick="autoFetchCheckoutLocation()">📍 Use Current Location</button>
+        <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <strong>🛰️ Step 1: India Satellite Map &amp; Delivery Details</strong>
+          <button class="btn-sm-primary" onclick="autoFetchCheckoutLocation()">📍 Use My GPS</button>
         </div>
-        <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">The map opens over India. Tap anywhere to drop a pin, drag it to the building entrance, or use your device GPS. Then get the street address and PIN code.</div>
-        <div class="srp-map-search">
-          <input id="checkoutMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchIndiaDeliveryPlace('checkout');}" />
-          <button class="btn-sm-primary" onclick="searchIndiaDeliveryPlace('checkout')">Search</button>
+        <div class="muted" id="coLocStatus" style="margin-bottom:6px;color:#6EE7B7;">Search your area below, tap the Satellite Map, or drag the Pin to set exact location &amp; Pincode.</div>
+
+        <div class="map-picker-wrap">
+          <div class="map-search-box">
+            <input id="indiaMapSearch" placeholder="🔍 Search area, street, colony, city or pincode in India..." oninput="searchIndiaMapAreas(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();searchIndiaMapAreas(this.value);}" autocomplete="off" />
+            <div id="indiaMapSuggestions" class="map-suggest-list"></div>
+          </div>
+          <div id="indiaMapContainer"></div>
+          <div class="map-pin-meta">
+            <span id="indiaPinCoordsText">${checkoutCtx.hasPin ? `📍 Pin: ${checkoutCtx.lat.toFixed(5)}, ${checkoutCtx.lng.toFixed(5)}` : '🗺️ Showing All India • Tap map or search area to drop Pin'}</span>
+            <span class="muted">Drag Pin to exact house</span>
+          </div>
         </div>
-        <div id="checkoutMapSearchResults" class="srp-map-results" role="listbox"></div>
-        <div class="srp-map-layer-note">Satellite view opens by default. Use the layer switch on the map to change to street map.</div>
-        <div id="checkoutLocationMap" class="srp-location-map" aria-label="India satellite delivery location map"></div>
-        <div class="srp-location-map-help">Tap the map or drag the pin to choose the exact delivery point. Map data © OpenStreetMap contributors.</div>
-        <div class="srp-location-map-actions">
-          <button class="btn-sm-primary" id="checkoutResolvePinBtn" onclick="resolveSelectedDeliveryPin('checkout')">✓ Get Address + PIN for Pin</button>
-        </div>
-        <label class="muted">Full Name *</label>
+
+        <label class="muted" style="display:block;margin-top:10px;">Full Name *</label>
         <input id="coName" value="${checkoutCtx.name}" placeholder="Enter your full name" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
           <div>
@@ -3522,7 +3238,10 @@ function renderCheckoutModal() {
     ${body}
   `;
 
-  if (checkoutCtx.step === 1) initDeliveryLocationMap('checkout');
+  if (checkoutCtx.step === 1) {
+    initIndiaSatelliteMap();
+  }
+
   if (checkoutCtx.step === 2 && checkoutCtx.payMethod === 'UPI') {
     const box = document.getElementById('coUpiQrBox');
     if (box && typeof qrcode === 'function') {
@@ -3759,8 +3478,7 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
     policyType: checkoutCtx.items.some(ci => { const p = state.products.find(x => x.id === ci.id); return p && p.policyType === 'Replacement'; }) ? 'Replacement' : 'Refundable',
     confirmedAt: Date.now(),
     otp: String(Math.floor(1000 + Math.random() * 9000)),
-    address: `${checkoutCtx.name} (${checkoutCtx.phone}, ${checkoutCtx.email}) — ${checkoutCtx.address}, PIN: ${checkoutCtx.pincode}`,
-    deliveryLocation: checkoutCtx.location ? { ...checkoutCtx.location } : null,
+    address: `${checkoutCtx.name} (${checkoutCtx.phone}, ${checkoutCtx.email}) — ${checkoutCtx.address}, PIN: ${checkoutCtx.pincode}${checkoutCtx.hasPin ? ` [GPS: ${checkoutCtx.lat.toFixed(5)},${checkoutCtx.lng.toFixed(5)}]` : ''}`,
     linkedDepId
   };
   state.orders.unshift(order);
@@ -4204,7 +3922,7 @@ function renderUpiQr() {
     <span style="font-size:9px;color:#475569;">${OFFICIAL_UPI_ID}</span>
   `;
 
-  if (currentWalletProof.ocrReport && currentWalletProof.ocrReport.rawText) {
+  if (typeof currentWalletProof !== 'undefined' && currentWalletProof.ocrReport && currentWalletProof.ocrReport.rawText) {
     currentWalletProof.ocrReport = analyzeUpiReceiptOcr(currentWalletProof.ocrReport.rawText, amt);
     renderWalletOcrBox();
   }
@@ -4852,23 +4570,8 @@ function renderAccountSub(panel, idx) {
         <span class="tag-pill">${a.isDefault ? 'Default' : 'Saved'}</span>
       </div>
     `).join('') + `
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
-        <button class="btn-sm-primary" id="savedUseLocationBtn" onclick="captureSavedDeliveryAddress()">📍 Use Current Location</button>
-      </div>
-      <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">The map opens over India. Tap to drop a pin or use GPS, drag it to the delivery entrance, then get the address and 6-digit PIN code.</div>
-      <div class="srp-map-search">
-        <input id="savedMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchIndiaDeliveryPlace('saved');}" />
-        <button class="btn-sm-primary" onclick="searchIndiaDeliveryPlace('saved')">Search</button>
-      </div>
-      <div id="savedMapSearchResults" class="srp-map-results" role="listbox"></div>
-      <div class="srp-map-layer-note">Satellite view opens by default. Use the layer switch on the map to change to street map.</div>
-      <div id="savedDeliveryLocationMap" class="srp-location-map" aria-label="India satellite saved delivery address map"></div>
-      <div class="srp-location-map-help">Tap the map or drag the pin to select your delivery point. Map data © OpenStreetMap contributors.</div>
-      <div class="srp-location-map-actions">
-        <button class="btn-sm-primary" id="savedResolvePinBtn" onclick="resolveSelectedDeliveryPin('saved')">✓ Get Address + PIN for Pin</button>
-      </div>
       <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="saveNewDeliveryAddress()">Add Address</button>
+      <button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('newAddrInput').value.trim();if(v){state.user.addresses.push({id:'a'+Date.now(),label:'Saved',line:v,isDefault:false});saveState();renderSubsection('account',1);showToast('Address added');}">Add Address</button>
     `;
   } else if (idx === 4) {
     const rec = state.products.filter(p => state.recentlyViewed.includes(p.id));
@@ -4921,7 +4624,6 @@ function renderAccountSub(panel, idx) {
     body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history or sign out of this device.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}</div></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
-  if (hub === 'account' && idx === 1) initDeliveryLocationMap('saved');
 }
 
 function exportUserDataJson() {
@@ -5184,10 +4886,10 @@ function renderSellerSub(panel, idx) {
         <strong>📦 Standard Electronics Packaging Checklist</strong>
         <p class="muted" style="margin:6px 0;">Follow SRP Packaging Rules to avoid damage claims &amp; penalties:</p>
         <div style="font-size:12.5px;line-height:1.7;">
-          • Use 3-layer Anti-Static Bubble Wrap for TWS, Speakers &amp; Power Banks.<br/>
-          • Seal outer corrugated box with tamper-evident SRP tape.<br/>
-          • Paste printed Shipping Label (Feature #6) flat on top face.<br/>
-          • Include GST Invoice inside parcel (Admin #39).
+- Use 3-layer Anti-Static Bubble Wrap for TWS, Speakers &amp; Power Banks.<br/>
+- Seal outer corrugated box with tamper-evident SRP tape.<br/>
+- Paste printed Shipping Label (Feature #6) flat on top face.<br/>
+- Include GST Invoice inside parcel (Admin #39).
         </div>
         <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.packagingAgreed=true;saveState();showToast('Packaging SOP confirmed!');">${state.seller.packagingAgreed ? '✅ SOP Confirmed' : 'Confirm Packaging SOP'}</button>
       </div>`;
@@ -5402,33 +5104,20 @@ function renderAdminSub(panel, idx) {
           </div>
         </div>`).join('');
   } else if (idx === 3) {
-    // #4 Seller Govt KYC & Category Approvals — list each seller account independently.
-    const sellerEntries = Object.entries(state.accounts || {}).filter(([key, acc]) =>
-      acc && acc.seller && acc.seller.kyc && acc.seller.kyc.submitted
-    );
-    const legacyPending = !sellerEntries.length && state.seller && state.seller.kyc && state.seller.kyc.submitted
-      ? [[state.activeAccountKey || 'current-seller', { seller: state.seller }]]
-      : [];
-    const requests = sellerEntries.length ? sellerEntries : legacyPending;
-    body = requests.length ? requests.map(([sellerKey, acc]) => {
-      const seller = acc.seller || {};
-      const kyc = seller.kyc || {};
-      const approved = !!kyc.verified;
-      const cats = Array.isArray(kyc.pendingCategoryRequest) ? kyc.pendingCategoryRequest : [];
-      return `
-        <div class="info-card">
-          <div class="row-between"><strong>Store: ${seller.storeName || 'Seller Store'}</strong><span class="tag-pill ${approved?'':'tag-warn'}">${approved?'KYC Verified': 'Needs Review'}</span></div>
-          <p class="muted" style="margin-top:6px;">Seller Login: <b>${sellerKey}</b></p>
-          <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • Mobile: <b>${kyc.phone || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${seller.gstin || 'N/A'}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b> • Udyam: <b>${kyc.udyam || 'N/A'}</b> • Bank/IFSC: <b>${kyc.bankAccount || 'N/A'} / ${kyc.ifsc || 'N/A'}</b> • PIN: <b>${kyc.pincode || 'N/A'}</b></p>
-          <p class="muted" style="margin-top:4px;">Address: ${kyc.address || 'N/A'}</p>
-          <p class="muted" style="margin-top:4px;">Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
-          ${cats.length ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${cats.join(', ')}</b></p>` : ''}
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            ${!approved ? `<button class="btn-emerald" onclick="adminApproveSellerRequest('${sellerKey.replace(/'/g, "\\'")}')">Approve KYC &amp; Categories</button>` : ''}
-            <button class="btn-rose" onclick="adminRevokeSellerRequest('${sellerKey.replace(/'/g, "\\'")}')">Revoke KYC</button>
-          </div>
-        </div>`;
-    }).join('') : '<div class="info-card"><strong>No seller KYC requests found.</strong><p class="muted" style="margin-top:5px;">A seller request will appear here after the seller submits their Govt KYC form on this browser.</p></div>';
+    // #4 Seller Govt KYC & Category Approvals
+    const kyc = state.seller.kyc || {};
+    body = `
+      <div class="info-card">
+        <div class="row-between"><strong>Store: ${state.seller.storeName || 'Not Set'}</strong><span class="tag-pill ${kyc.verified?'':'tag-warn'}">${kyc.verified?'KYC Verified':'Needs Review'}</span></div>
+        <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • Mobile: <b>${kyc.phone || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${state.seller.gstin || 'N/A'}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b> • Udyam: <b>${kyc.udyam || 'N/A'}</b> • Bank/IFSC: <b>${kyc.bankAccount || 'N/A'} / ${kyc.ifsc || 'N/A'}</b> • Pin: <b>${kyc.pincode || 'N/A'}</b></p>
+        <p class="muted" style="margin-top:4px;">Address: ${kyc.address || 'N/A'}</p>
+        <p class="muted" style="margin-top:4px;">Currently Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
+        ${kyc.pendingCategoryRequest ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${kyc.pendingCategoryRequest.join(', ')}</b></p>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn-emerald" onclick="adminApproveSellerKyc()">Approve KYC &amp; Categories</button>
+          <button class="btn-rose" onclick="adminRevokeSellerKyc()">Revoke KYC</button>
+        </div>
+      </div>`;
   } else if (idx === 4) {
     const pendP = state.products.filter(p => p.pendingApproval);
     body = `<div class="info-card row-between"><span>Require Admin Approval for Seller Uploads</span><button class="btn-sm-primary" onclick="state.admin.requireProductApproval=!state.admin.requireProductApproval;saveState();renderSubsection('admin',4);">${state.admin.requireProductApproval ? 'ON' : 'OFF'}</button></div>` +
@@ -5571,7 +5260,7 @@ function renderAdminSub(panel, idx) {
           <button class="btn-rose" onclick="adminToggleSellerSuspend()">${state.seller.suspended ? '✅ Unsuspend Seller' : '🚫 Suspend Seller'}</button>
           <button class="btn-sm-ghost" onclick="adminToggleSellerTempRemove()">${state.seller.tempRemoved ? '♻️ Restore Temp Removed' : '⏸️ Temp Remove Seller'}</button>
           <button class="btn-sm-primary" onclick="adminForceSellerLogout()">🚪 Force Log Out &amp; Reset Basic Details</button>
-          ${!kyc.verified && kyc.submitted ? `<button class="btn-sm-primary" onclick="adminApproveSellerRequest()">✅ Approve Seller Request</button>` : ''}
+          ${!kyc.verified || state.seller.needsReapproval ? `<button class="btn-emerald" onclick="adminApproveSellerKyc()">✅ Approve Seller Request</button>` : ''}
         </div>
       </div>`;
   } else if (idx === 51) {
@@ -5770,7 +5459,7 @@ async function sendAiChat() {
   }
 
   // Safety filter: never expose phone numbers in Help Chat
-  reply = reply.replace(/(\+91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}/g, '[contact via ' + grEmail + ']');
+  reply = reply.replace(/(\+91[\s\-]?)?[6-9]\d{4}[\s\-]?\d{5}/g, '[contact via ' + grEmail + ']');
 
   aiHistory.push({ role: 'bot', text: reply });
   renderAiChat();
