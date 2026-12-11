@@ -4529,6 +4529,8 @@ function extractTopRupeeAmount(rawText) {
   for (const item of ocrLines) {
     const rawLine = String(item.text || '').trim();
     if (!rawLine || /\b(?:balance|utr|transaction|reference|date|time|phone|account|paid|sent|debited)\\b/i.test(rawLine)) continue;
+    const lineIndex = lines.indexOf(rawLine);
+    if (lineIndex > 0 && balanceLabelRe.test(lines[lineIndex - 1])) continue;
     const cleaned = rawLine.replace(/(?:₹|rs\.?|inr)/ig, '').replace(/[₹,:=]/g, ' ').trim();
     const m = cleaned.match(/^([0-9OoIl|]{1,3}(?:[, ]?[0-9OoIl|]{2,3})*|[0-9OoIl|]{1,6})(?:\.([0-9OoIl|]{1,2}))?$/);
     if (!m) continue;
