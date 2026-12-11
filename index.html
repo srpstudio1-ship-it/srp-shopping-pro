@@ -2093,6 +2093,7 @@ async function srpHydrateCloudAccount(session){
   if(sr.data){const d=sr.data;state.seller=Object.assign({},state.seller,{storeName:d.store_name,gstin:d.gstin,bankUpi:d.bank_upi,holidayMode:d.holiday_mode,payoutBalance:Number(d.payout_balance||0),suspended:d.suspended,tempRemoved:d.temp_removed,needsReapproval:d.needs_reapproval,kyc:Object.assign({},state.seller.kyc||{},d.kyc_data||{},{verified:d.verified,allowedCategories:d.allowed_categories||[],pendingCategoryRequest:d.pending_category_request||null})});}
   const ur=await c.from('srp_user_state').select('state_data').eq('user_id',au.id).maybeSingle();if(ur.error)throw ur.error;
   if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.walletBalance=Number(profile.wallet_balance||0);const wt=await c.from('srp_wallet_transactions').select('*').eq('user_id',au.id).order('created_at',{ascending:false});if(wt.error)throw wt.error;state.walletTransactions=(wt.data||[]).map(x=>({id:x.id,type:x.transaction_type,amount:Number(x.amount),note:x.note,date:new Date(x.created_at).toLocaleDateString('en-IN'),utr:x.reference}));state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role});}
+  const customerOrders=await c.from('srp_orders').select('order_id,order_data,status').eq('customer_id',au.id).order('created_at',{ascending:false});if(customerOrders.error)throw customerOrders.error;state.orders=(customerOrders.data||[]).map(row=>Object.assign({},row.order_data||{},{id:row.order_id,status:row.status}));
   if(state.user.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.sellerOrders=Array.isArray(so.data)?so.data:[];}
   const ownPayments=await c.from('srp_payments').select('payment_id,status').eq('user_id',au.id);if(ownPayments.error)throw ownPayments.error;(ownPayments.data||[]).forEach(row=>{const d=state.pendingDeposits.find(x=>x.id===row.payment_id);if(d)d.status=row.status;});
   const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
@@ -2139,6 +2140,7 @@ async function srpAdminUserAction(userId,action){
  const {error}=await c.rpc('srp_admin_user_action',{p_user_id:userId,p_action:action});if(error)return showToast('User action failed: '+error.message);
  await srpAdminLoadDirectory();showToast('User updated in shared database.');renderSubsection('admin',51);
 }
+async function srpAdminPersistProduct(product){const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return;const {error}=await c.rpc('srp_admin_update_product',{p_product_id:product.id,p_product_data:product,p_approved:!product.pendingApproval});if(error)showToast('Admin product publish failed: '+error.message);}
 async function srpPersistProduct(product){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {data:{user}}=await c.auth.getUser();if(!user)return;
  const {error}=await c.rpc('srp_seller_save_product',{p_product_id:product.id,p_product_data:product});if(error)showToast('Product cloud save failed: '+error.message);
@@ -4752,7 +4754,7 @@ function openRawProofPreview(dataUrl, title) {
 }
 
 function openDepositProofPreview(depId) {
-  const d = state.pendingDeposits.find(x => x.id === depId);
+  const d = state.pendingDeposits.find(x => x.id === depId) || (srpCloudPayments || []).find(x => x.id === depId);
   if (!d) return;
   const r = d.ocrReport;
   const ocrLine = r ? `
@@ -5221,6 +5223,7 @@ function publishGalleryProduct(isAdminDirect) {
   state.seller.draftGalleryPhotos = [];
   saveState();
   if (!isAdminDirect && publishedProduct) srpPersistProduct(publishedProduct);
+  else if (isAdminDirect && publishedProduct) srpAdminPersistProduct(publishedProduct);
   renderHomeProducts();
   if (!catAllowed) {
     pushAppNotification('Seller Category Mismatch Detected', `"${name}" (${cat}) is hidden because your Govt KYC only approves: ${(kyc.allowedCategories||[]).join(', ')}. Request Admin to add ${cat}.`);
