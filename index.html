@@ -2135,6 +2135,13 @@ async function srpPersistProduct(product){
 async function srpPersistOrder(order){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {error}=await c.rpc('srp_create_order',{p_order_id:order.id,p_order_data:order});if(error)showToast('Order cloud sync failed: '+error.message);
 }
+async function srpAdminAdjustWallet(email,amount,note){
+ const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+ const target=srpCloudUsers.find(x=>x.email===email);if(!target)return showToast('Select a registered user.');
+ const {data,error}=await c.rpc('srp_admin_adjust_wallet',{p_user_id:target.user_id,p_amount:Number(amount),p_note:note||'Admin adjustment'});
+ if(error)return showToast('Wallet adjustment failed: '+error.message);
+ await srpAdminLoadDirectory();showToast('Wallet adjusted. New balance: ₹'+data);renderSubsection('admin',39);
+}
 async function srpPersistPayment(dep,orderId){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {data:{user}}=await c.auth.getUser();if(!user)return;
  const {error}=await c.from('srp_payments').upsert({payment_id:dep.id,user_id:user.id,order_id:orderId||null,amount:dep.amount,utrs:dep.utrs||[],status:dep.status,payment_data:dep,updated_at:new Date().toISOString()},{onConflict:'payment_id'});if(error)showToast('Payment cloud sync failed: '+error.message);
@@ -5186,6 +5193,7 @@ function saveSellerKycAndRequest() {
   state.seller.storeName = storeName;
   state.seller.gstin = gstin;
   state.seller.bankUpi = bankUpi;
+  state.user.role = 'seller';
   state.seller.kyc = {
     verified: false,
     submitted: true,
@@ -5194,6 +5202,7 @@ function saveSellerKycAndRequest() {
     pendingCategoryRequest: chosen
   };
   saveState();
+  srpPersistAccountCloud();
   renderSubsection('seller', 17);
   showToast('All Govt KYC details & categories sent to Admin for approval!');
 }
@@ -5435,6 +5444,10 @@ function approveUtrDeposit(depId, approve) {
     showToast(`UTR ${normUtr} rejected`);
   }
   saveState();
+  if (srpIsPlatformAdmin) {
+    const c=srpCloudClient();
+    if(c){ c.from('srp_payments').update({status:d.status,payment_data:d,updated_at:new Date().toISOString()}).eq('payment_id',d.id).then(({error})=>{if(error)showToast('Payment status cloud update failed: '+error.message);}); }
+  }
   updateAdminTabBadge();
   renderSubsection('admin', 1);
   if (currentView === 'wallet') renderWallet();
