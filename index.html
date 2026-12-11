@@ -3095,47 +3095,86 @@ function searchIndiaDeliveryPlace(context) {
   }
   if (results) results.textContent = 'Searching India…';
   deliveryLocationStatus(context, 'Searching Indian places…');
-  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&addressdetails=1&limit=6&q='
-    + encodeURIComponent(query);
-  fetch(url, { headers: { Accept: 'application/json' } })
-    .then(response => {
-      if (!response.ok) throw new Error('Address search is temporarily unavailable. Try again or place the pin manually.');
-      return response.json();
-    })
-    .then(found => {
-      if (!results) return;
-      results.replaceChildren();
-      if (!Array.isArray(found) || !found.length) {
-        results.textContent = 'No Indian match found. Try a nearby area, landmark or PIN code.';
-        deliveryLocationStatus(context, 'No result found. You can still zoom and tap the map to place your pin.');
-        return;
+
+  const pin = query.match(/^\d{6}$/) ? query : '';
+  const requests = [];
+  if (pin) {
+    const postal = new URL('https://nominatim.openstreetmap.org/search');
+    postal.search = new URLSearchParams({
+      format: 'jsonv2', country: 'India', postalcode: pin, addressdetails: '1', limit: '6'
+    }).toString();
+    requests.push(postal.toString());
+  }
+  const primary = new URL('https://nominatim.openstreetmap.org/search');
+  primary.search = new URLSearchParams({
+    format: 'jsonv2', countrycodes: 'in', addressdetails: '1', limit: '6', q: query
+  }).toString();
+  requests.push(primary.toString());
+
+  const broad = new URL('https://nominatim.openstreetmap.org/search');
+  broad.search = new URLSearchParams({
+    format: 'jsonv2', addressdetails: '1', limit: '6', q: query + ', India'
+  }).toString();
+  requests.push(broad.toString());
+
+  (async () => {
+    let found = [];
+    let serviceFailed = false;
+    for (const url of requests) {
+      try {
+        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!response.ok) {
+          serviceFailed = true;
+          continue;
+        }
+        const batch = await response.json();
+        if (Array.isArray(batch) && batch.length) {
+          found = batch.filter(place => {
+            const countryCode = place.address && place.address.country_code;
+            return !countryCode || String(countryCode).toLowerCase() === 'in';
+          });
+          if (found.length) break;
+        }
+      } catch (e) {
+        serviceFailed = true;
       }
-      found.forEach(place => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'srp-map-result';
-        item.setAttribute('role', 'option');
-        item.textContent = place.display_name || 'Indian location';
-        item.addEventListener('click', () => {
-          const lat = Number(place.lat);
-          const lon = Number(place.lon);
-          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-          if (results) results.replaceChildren();
-          if (input) input.value = place.display_name || query;
-          if (srpDeliveryMap && srpDeliveryMapContext === context) {
-            srpDeliveryMap.setView([lat, lon], 17);
-            setDeliveryMapPoint(lat, lon, context, { source: 'map', zoom: 17 });
-          }
-          deliveryLocationStatus(context, '📍 Search result selected. Drag the pin to your exact building entrance, then tap “Get Address + PIN for Pin”.');
-        });
-        results.appendChild(item);
+    }
+
+    if (!results) return;
+    results.replaceChildren();
+    if (!found.length) {
+      results.textContent = serviceFailed
+        ? 'Address search is temporarily unavailable. You can still tap the map to place your pin.'
+        : 'No Indian match found. Try a 6-digit PIN code, a nearby locality or a well-known landmark.';
+      deliveryLocationStatus(context, 'No result found. You can still zoom and tap the map to place your pin.');
+      return;
+    }
+
+    found.forEach(place => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'srp-map-result';
+      item.setAttribute('role', 'option');
+      item.textContent = place.display_name || 'Indian location';
+      item.addEventListener('click', () => {
+        const lat = Number(place.lat);
+        const lon = Number(place.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        if (results) results.replaceChildren();
+        if (input) input.value = place.display_name || query;
+        if (srpDeliveryMap && srpDeliveryMapContext === context) {
+          srpDeliveryMap.setView([lat, lon], 17);
+          setDeliveryMapPoint(lat, lon, context, { source: 'map', zoom: 17 });
+        }
+        deliveryLocationStatus(context, '📍 Search result selected. Drag the pin to your exact building entrance, then tap “Get Address + PIN for Pin”.');
       });
-      deliveryLocationStatus(context, 'Choose the correct search result, then adjust the pin to your exact delivery entrance.');
-    })
-    .catch(error => {
-      if (results) results.textContent = error.message || 'Search failed.';
-      deliveryLocationStatus(context, error.message || 'Search failed. Place a pin manually.');
+      results.appendChild(item);
     });
+    deliveryLocationStatus(context, 'Choose the correct search result, then adjust the pin to your exact delivery entrance.');
+  })().catch(error => {
+    if (results) results.textContent = error.message || 'Search failed.';
+    deliveryLocationStatus(context, error.message || 'Search failed. Place a pin manually.');
+  });
 }
 
 function initDeliveryLocationMap(context) {
