@@ -2096,6 +2096,7 @@ async function srpHydrateCloudAccount(session){
   if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.walletBalance=Number(profile.wallet_balance||0);const wt=await c.from('srp_wallet_transactions').select('*').eq('user_id',au.id).order('created_at',{ascending:false});if(wt.error)throw wt.error;state.walletTransactions=(wt.data||[]).map(x=>({id:x.id,type:x.transaction_type,amount:Number(x.amount),note:x.note,date:new Date(x.created_at).toLocaleDateString('en-IN'),utr:x.reference}));state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role});}
   const customerOrders=await c.from('srp_orders').select('order_id,order_data,status').eq('customer_id',au.id).order('created_at',{ascending:false});if(customerOrders.error)throw customerOrders.error;state.orders=(customerOrders.data||[]).map(row=>Object.assign({},row.order_data||{},{id:row.order_id,status:row.status}));
   if(state.user.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.sellerOrders=Array.isArray(so.data)?so.data:[];}
+  const cloudNotifs=await c.from('srp_notifications').select('payload,created_at').eq('user_id',au.id).order('created_at',{ascending:false}).limit(100);if(cloudNotifs.error)throw cloudNotifs.error;if(cloudNotifs.data&&cloudNotifs.data.length)state.notifications=cloudNotifs.data.map(x=>x.payload||{});
   const ownPayments=await c.from('srp_payments').select('payment_id,status').eq('user_id',au.id);if(ownPayments.error)throw ownPayments.error;(ownPayments.data||[]).forEach(row=>{const d=state.pendingDeposits.find(x=>x.id===row.payment_id);if(d)d.status=row.status;});
   const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
   (products.data||[]).forEach(row=>{const p=Object.assign({},row.product_data||{},{pendingApproval:!row.is_approved,sellerRemoved:!row.is_visible});const i=state.products.findIndex(x=>x.id===row.id);if(i>=0)state.products[i]=Object.assign({},state.products[i],p);else state.products.push(p);});
@@ -2109,8 +2110,9 @@ async function srpPersistAccountCloud(){
  const c=srpCloudClient();if(!c||!state.activeAccountKey||srpCloudHydrating||srpCloudSyncBusy)return;
  const {data:{user},error:ue}=await c.auth.getUser();if(ue||!user)return;srpCloudSyncBusy=true;
  try{
-  const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),full_name:state.user.name||'',phone:state.user.phone||'',needs_reapproval:!!state.user.needsReapproval,reapproval_requested:!!state.user.reapprovalRequested,profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
+  const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),full_name:state.user.name||'',phone:state.user.phone||'',profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
   const p=await c.from('srp_profiles').upsert(profile,{onConflict:'user_id'});if(p.error)throw p.error;
+  if(state.user.needsReapproval&&state.user.reapprovalRequested){const rr=await c.rpc('srp_request_user_reapproval');if(rr.error)throw rr.error;}
   if(state.user.role==='seller'){const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)throw roleRes.error;const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
   const u=await c.from('srp_user_state').upsert({user_id:user.id,state_data:srpAccountSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(u.error)throw u.error;
   if(state.user.role==='seller'){for(const product of state.products.filter(p=>p.sellerId===state.activeAccountKey))await srpPersistProduct(product);for(const order of (state.sellerOrders||[]).filter(o=>['Packed','Shipped','Delivered'].includes(o.status)))await srpSellerUpdateOrderStatus(order.id,order.status,true);}
@@ -3071,6 +3073,7 @@ function pushAppNotification(title, body) {
     read: false
   });
   state.notifications = state.notifications.slice(0, 30);
+  if(state.activeAccountKey){const c=srpCloudClient();if(c)c.auth.getUser().then(({data})=>{if(data&&data.user)c.from('srp_notifications').insert({notification_id:'N-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),user_id:data.user.id,payload:{id:'N-'+Date.now(),title,body,time:new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),read:false}}).then(()=>{});});}
   saveState();
   updateNotifBadge();
 }
@@ -3092,7 +3095,7 @@ function openNotifModal() {
         <span class="muted">${list.filter(n => !n.read).length} unread alerts</span>
       </div>
       <div style="display:flex;gap:6px;">
-        <button class="btn-sm-ghost" onclick="state.notifications.forEach(n=>n.read=true);saveState();updateNotifBadge();openNotifModal();">Mark All Read</button>
+        <button class="btn-sm-ghost" onclick="state.notifications.forEach(n=>n.read=true);const c=srpCloudClient();if(c)c.rpc('srp_mark_notifications_read');saveState();updateNotifBadge();openNotifModal();">Mark All Read</button>
         <button class="close-btn" onclick="closeModal('notifModal')">✕</button>
       </div>
     </div>
