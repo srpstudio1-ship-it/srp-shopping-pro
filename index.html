@@ -2255,8 +2255,12 @@ function adminRevokeSellerRequest(sellerKey) {
   const seller = account && account.seller ? account.seller : state.seller;
   if (!seller || !seller.kyc) return showToast('Seller account was not found.');
   seller.kyc.verified = false;
-  if (account) account.seller = seller;
-  else state.seller = seller;
+  if (account) {
+    account.seller = seller;
+    if (state.activeAccountKey === sellerKey) state.seller = seller;
+  } else {
+    state.seller = seller;
+  }
   saveState();
   renderSubsection('admin', 3);
   showToast('Seller KYC revoked.');
@@ -2280,8 +2284,12 @@ function adminApproveSellerRequest(sellerKey) {
   kyc.allowedCategories = categories;
   kyc.pendingCategoryRequest = null;
   seller.needsReapproval = false;
-  if (account) account.seller = seller;
-  else state.seller = seller;
+  if (account) {
+    account.seller = seller;
+    if (state.activeAccountKey === sellerKey) state.seller = seller;
+  } else {
+    state.seller = seller;
+  }
 
   // Unblock only this seller's products and only within the approved categories.
   state.products.forEach(product => {
