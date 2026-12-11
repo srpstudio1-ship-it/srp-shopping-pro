@@ -2176,9 +2176,16 @@ async function srpSellerUpdateOrderStatus(orderId,status,quiet){
  if(c&&state.activeAccountKey){
   try{const {error}=await c.rpc('srp_seller_update_order_status',{p_order_id:orderId,p_status:status});if(error)console.warn('Seller order cloud sync:',error.message);}catch(e){console.warn('Seller order cloud sync:',e);}
  }
- const o=(state.sellerOrders||[]).find(x=>String(x.id)===String(orderId));if(o)o.status=status;
- if(state.accounts){Object.values(state.accounts).forEach(acc=>{const ao=(acc.orders||[]).find(x=>String(x.id)===String(orderId));if(ao)ao.status=status;});}
- const lo=(state.orders||[]).find(x=>String(x.id)===String(orderId));if(lo)lo.status=status;
+ const updObj = (ord) => {
+  if (!ord) return;
+  ord.status = status;
+  ord.statusHistory = ord.statusHistory || [];
+  ord.statusHistory.unshift({ status, note: 'Seller fulfilment update', at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Seller' });
+  if (status === 'Delivered') releaseHeldSellerEarnings(ord);
+ };
+ updObj((state.sellerOrders || []).find(x => String(x.id) === String(orderId)));
+ if (state.accounts) { Object.values(state.accounts).forEach(acc => updObj((acc.orders || []).find(x => String(x.id) === String(orderId)))); }
+ updObj((state.orders || []).find(x => String(x.id) === String(orderId)));
  saveState();
  if(!quiet){showToast('Seller order marked '+status);renderSubsection('seller',status==='Packed'?5:4);}
 }
@@ -5122,6 +5129,51 @@ function downloadCompressedBillPdf(orderId) {
   showToast(`Compressed PDF Bill downloaded (${kb} KB)!`);
 }
 
+
+function generateShippingLabelPdf(orderId) {
+  const ord = findPlatformOrderById(orderId);
+  if (!ord) return showToast('Order not found for shipping label');
+  const sellerName = (state.seller && state.seller.storeName) || 'SRP Shopping Pro Store';
+  const sellerAddr = (state.seller && state.seller.kyc && state.seller.kyc.address) || 'Jaipur, Rajasthan';
+  const sellerPin = (state.seller && state.seller.kyc && state.seller.kyc.pincode) || '302021';
+  const sellerGstin = (state.seller && state.seller.gstin) || 'Unregistered';
+  const courier = ord.courier || 'India Post (Speed Post)';
+  const tracking = ord.trackingId || ('SRP-LBL-' + String(ord.id).replace(/[^A-Z0-9]/gi, ''));
+  const lines = [
+    'SRP SHOPPING PRO - SHIPPING LABEL',
+    '================================================================',
+    `COURIER : ${courier}    TRACKING : ${tracking}`,
+    `ORDER   : #${ord.id}    DATE : ${ord.date || ''}    OTP : ${ord.otp || 'N/A'}`,
+    '----------------------------------------------------------------',
+    'FROM (SELLER):',
+    `  ${sellerName} (GSTIN: ${sellerGstin})`,
+    `  ${sellerAddr} - PIN ${sellerPin}`,
+    '----------------------------------------------------------------',
+    'SHIP TO (CUSTOMER):',
+    `  ${ord.customerName || 'Customer'} (${ord.customerEmail || ''})`,
+    `  ${ord.address || 'India'}`,
+    '----------------------------------------------------------------',
+    `PAYMENT : ${ord.paymentMethod || 'Prepaid'}    TOTAL : Rs.${ord.total || 0}`,
+    'ITEMS IN PARCEL:'
+  ];
+  (ord.items || []).forEach((it, i) => {
+    lines.push(`  ${i + 1}. ${String(it.name || 'Item').slice(0, 44)}  x${it.qty || 1}`);
+  });
+  lines.push('================================================================');
+  lines.push('Handle with care - Electronics | Support: srpstudio1@gmail.com');
+
+  const pdfText = buildCompactPdfBytes(lines);
+  const blob = new Blob([pdfText], { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SRP-Shipping-Label-${ord.id}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch (e) {} }, 1000);
+  srpSellerUpdateOrderStatus(ord.id, 'Packed');
+  showToast(`Shipping Label PDF downloaded (${(blob.size / 1024).toFixed(1)} KB) & Order #${ord.id} marked Packed!`);
+}
+
 function adminUpdateOrderTracking(orderId) {
   const courier = ((document.getElementById('admCour_' + orderId) || {}).value || 'India Post (Speed Post)').trim();
   const trackingId = ((document.getElementById('admTrk_' + orderId) || {}).value || '').trim().toUpperCase();
@@ -6748,7 +6800,14 @@ function renderSellerSub(panel, idx) {
   } else if (idx === 3) {
     body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){state.products.find(x=>x.id==='${p.id}').price=v;saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}">Save</button></div></div>`).join('');
   } else if (idx === 4 || idx === 5) {
-    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address}</div></div><button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${o.id}','${idx===4?'Shipped':'Packed'}');">${idx===4?'Mark Shipped':'Generate Label'}</button></div>`).join('');
+    const myKey = String(state.activeAccountKey || '').toLowerCase();
+    const allPlatform = getAllPlatformOrders();
+    const sellerOrds = allPlatform.filter(o => !myKey || (o.items || []).some(it => {
+      const p = state.products.find(x => x.id === it.id);
+      return !p || !p.sellerId || p.sellerId.toLowerCase() === myKey;
+    }));
+    const listOrds = sellerOrds.length ? sellerOrds : allPlatform;
+    body = listOrds.length ? listOrds.map(o => `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address || 'India'}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;">${idx === 5 ? `<button class="btn-emerald" onclick="generateShippingLabelPdf('${escAttr(o.id)}')">⬇ Generate Label PDF</button>` : `<button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Shipped')">Mark Shipped</button><button class="btn-emerald" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Delivered')">Mark Delivered</button>`}</div></div>`).join('') : '<div class="info-card muted">No customer orders to pack or ship yet.</div>';
   } else if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
     const gmv = state.orders.reduce((s, o) => s + o.total, 0);
     const tcs = Math.round(gmv * 0.01);
