@@ -1641,7 +1641,8 @@
   </div>
 </div>
 
-<script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
 // ==================== CORE STATE & STORAGE ====================
 const STORAGE_KEY = 'srp_shopping_v1';
 
@@ -1835,8 +1836,8 @@ const DEFAULT_STATE = {
     failedAdminLogins: 0,
     grievanceEmail: 'srpstudio1@gmail.com',
     cloudSyncUrl: '',
-    supabaseUrl: '',
-    supabaseAnonKey: ''
+    supabaseUrl: 'https://ayuyqupozmbvbbzvfuze.supabase.co',
+    supabaseAnonKey: 'sb_publishable_ffbOiFU_mJvOEGAJ_BKiDQ_YpFxkPUO'
   },
   cartPrefs: {
     couponCode: '',
@@ -2054,87 +2055,197 @@ function renderAuthModal() {
   `;
 }
 
-async function submitAuthForm() {
-  const userKey = (document.getElementById('authUserInput').value || '').trim().toLowerCase();
-  const pass = (document.getElementById('authPassInput').value || '').trim();
-  if (authMode === 'register') {
-    const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value.trim()) || '';
-    if (pass !== conf) return showToast('❌ Passwords do not match!');
-  }
-  if (!userKey || userKey.length < 3) return showToast('Enter a valid Username or Email (min 3 chars).');
-  if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
-
-  // Live Supabase Auth when configured in Admin #50
-  const supaUrl = state.admin && state.admin.supabaseUrl;
-  const supaKey = state.admin && state.admin.supabaseAnonKey;
-  if (supaUrl && supaKey) {
-    try {
-      const endpoint = authMode === 'register'
-        ? `${supaUrl.replace(/\/$/, '')}/auth/v1/signup`
-        : `${supaUrl.replace(/\/$/, '')}/auth/v1/token?grant_type=password`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: supaKey },
-        body: JSON.stringify({ email: userKey, password: pass })
-      });
-      const data = await res.json();
-      if (!res.ok || data.error || data.error_description) {
-        return showToast('Supabase Auth Error: ' + (data.error_description || data.msg || data.error || 'Authentication failed'));
-      }
-    } catch (e) {
-      return showToast('Unable to reach Supabase Auth server.');
+function getSrpSupabaseClient() {
+  if (window.srpSupabaseClient) return window.srpSupabaseClient;
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
+  const supaUrl = (state.admin && state.admin.supabaseUrl) || 'https://ayuyqupozmbvbbzvfuze.supabase.co';
+  const supaKey = (state.admin && state.admin.supabaseAnonKey) || 'sb_publishable_ffbOiFU_mJvOEGAJ_BKiDQ_YpFxkPUO';
+  if (!supaUrl || !supaKey) return null;
+  window.srpSupabaseClient = window.supabase.createClient(supaUrl.replace(/\/$/, ''), supaKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'implicit'
     }
-  }
+  });
+  return window.srpSupabaseClient;
+}
+
+async function applySupabaseSession(session) {
+  const authUser = session && session.user;
+  const email = authUser && authUser.email ? authUser.email.trim().toLowerCase() : '';
+  if (!email) return false;
 
   if (!state.accounts) state.accounts = {};
-  const existing = state.accounts[userKey];
+  if (state.activeAccountKey && state.activeAccountKey !== email) saveState();
 
-  if (authMode === 'login') {
-    if (!existing || !existing.user) {
-      return showToast('❌ Account not found. Please Register first (no unverified/fake logins accepted).');
-    }
-    if (existing.user.suspended) return showToast('🚫 Account suspended by Admin.');
-    if (existing.user.tempRemoved) return showToast('⏸️ Account temporarily removed by Admin.');
-    if (!supaUrl && existing.user.password !== pass) {
-      return showToast('❌ Incorrect password!');
-    }
-    switchUserAccount(userKey);
-  } else {
-    if (existing && existing.user && !supaUrl) {
-      return showToast('Account already exists! Please switch to Login.');
-    }
-    state.activeAccountKey = userKey;
-    state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), {
-      name: userKey.includes('@') ? userKey.split('@')[0] : userKey,
-      email: userKey,
-      password: pass,
-      role: authRole,
-      suspended: false,
-      tempRemoved: false
+  const saved = state.accounts[email] || null;
+  const isSameAccount = state.activeAccountKey === email;
+  const defaultUser = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
+  const metadata = authUser.user_metadata || {};
+  const pendingRole = localStorage.getItem('srp_pending_auth_role') || '';
+  state.activeAccountKey = email;
+
+  if (!isSameAccount) {
+    state.user = Object.assign(defaultUser, saved && saved.user ? saved.user : {}, {
+      email,
+      name: metadata.full_name || metadata.name || (saved && saved.user && saved.user.name) || email.split('@')[0],
+      role: (saved && saved.user && saved.user.role) || metadata.role || pendingRole || 'user',
+      password: ''
     });
-    state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
-    saveState();
+    state.walletBalance = saved && Number.isFinite(saved.walletBalance) ? saved.walletBalance : 0;
+    state.walletTransactions = saved && Array.isArray(saved.walletTransactions) ? saved.walletTransactions : [];
+    state.orders = saved && Array.isArray(saved.orders) ? saved.orders : [];
+    state.cart = saved && Array.isArray(saved.cart) ? saved.cart : [];
+    state.wishlist = saved && Array.isArray(saved.wishlist) ? saved.wishlist : [];
+    state.notifications = saved && Array.isArray(saved.notifications) ? saved.notifications : JSON.parse(JSON.stringify(DEFAULT_STATE.notifications));
+    state.seller = saved && saved.seller ? saved.seller : JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
+  } else {
+    state.user.email = email;
+    state.user.name = metadata.full_name || metadata.name || state.user.name || email.split('@')[0];
+    if (!state.user.role) state.user.role = metadata.role || pendingRole || 'user';
+    state.user.password = '';
   }
+
+  localStorage.removeItem('srp_pending_auth_role');
+  saveState();
+  updateBadges();
+  updateNotifBadge();
   updateAuthHeaderBtn();
-  closeModal('authModal');
-  if (currentView === 'seller') renderFeatureScroller('seller');
   if (currentView === 'account') renderSubsection('account', 0);
   if (currentView === 'seller') renderFeatureScroller('seller');
-  showToast(`Signed in as ${userKey} (${authRole})`);
+  return true;
 }
 
-function loginWithGoogle() {
-  const supaUrl = state.admin && state.admin.supabaseUrl;
-  const supaKey = state.admin && state.admin.supabaseAnonKey;
-  if (supaUrl && supaKey) {
-    const redirect = encodeURIComponent(window.location.href.split('#')[0]);
-    window.location.href = `${supaUrl.replace(/\/$/, '')}/auth/v1/authorize?provider=google&redirect_to=${redirect}`;
+function initSrpSupabaseAuth() {
+  const client = getSrpSupabaseClient();
+  if (!client) {
+    console.error('SRP Supabase client could not be initialized. Check the Supabase CDN connection.');
     return;
   }
-  showToast('🔐 Connect Supabase URL & Anon Key in Admin #50 for live Google OAuth (no fake Google login accepted).');
+
+  client.auth.onAuthStateChange((event, session) => {
+    if (session && ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) {
+      // Defer app-state writes so they never run inside Supabase's auth callback lock.
+      Promise.resolve().then(() => applySupabaseSession(session));
+    }
+  });
+
+  client.auth.getSession().then(async ({ data, error }) => {
+    if (error) {
+      console.warn('Supabase session restore failed:', error.message);
+      if (/refresh token|invalid grant/i.test(error.message || '')) {
+        await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      }
+      return;
+    }
+    if (data && data.session) await applySupabaseSession(data.session);
+  }).catch(error => console.warn('Supabase session initialization failed:', error));
 }
 
-function signOutUser() {
+async function forgotAuthPassword() {
+  const input = document.getElementById('authUserInput');
+  const email = input ? input.value.trim().toLowerCase() : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return showToast('Enter your registered email address first.');
+  }
+  const client = getSrpSupabaseClient();
+  if (!client) return showToast('Login service is unavailable. Refresh and try again.');
+  const { error } = await client.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname
+  });
+  if (error) return showToast('Password reset error: ' + error.message);
+  showToast('Password reset email sent. Check your inbox.');
+}
+
+async function submitAuthForm() {
+  const input = document.getElementById('authUserInput');
+  const passwordInput = document.getElementById('authPassInput');
+  const userKey = (input && input.value || '').trim().toLowerCase();
+  const pass = (passwordInput && passwordInput.value || '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userKey)) {
+    return showToast('Enter a valid email address to sign in.');
+  }
+  if (!pass || pass.length < 6) return showToast('Password must be at least 6 characters.');
+
+  if (authMode === 'register') {
+    const conf = (document.getElementById('authPassConfirm') && document.getElementById('authPassConfirm').value) || '';
+    if (pass !== conf) return showToast('❌ Passwords do not match!');
+  }
+
+  const client = getSrpSupabaseClient();
+  if (!client) return showToast('Login service is unavailable. Refresh the page and try again.');
+
+  const submitButton = document.querySelector('#authContent .login-btn');
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = authMode === 'login' ? 'Signing in…' : 'Creating account…';
+  }
+
+  try {
+    if (authMode === 'register') {
+      const { data, error } = await client.auth.signUp({
+        email: userKey,
+        password: pass,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname,
+          data: { role: authRole }
+        }
+      });
+      if (error) return showToast('Registration error: ' + error.message);
+      if (data && data.session) {
+        await applySupabaseSession(data.session);
+        closeModal('authModal');
+        showToast('Account created and signed in successfully.');
+      } else {
+        showToast('Account created. Please confirm your email using the link we sent, then log in.');
+      }
+      return;
+    }
+
+    const { data, error } = await client.auth.signInWithPassword({ email: userKey, password: pass });
+    if (error) return showToast('Login failed: ' + error.message);
+    if (!data || !data.session) return showToast('Login did not return a session. Please try again.');
+    const existing = state.accounts && state.accounts[userKey];
+    if (existing && existing.user && (existing.user.suspended || existing.user.tempRemoved)) {
+      await client.auth.signOut({ scope: 'local' });
+      return showToast(existing.user.suspended ? '🚫 Account suspended by Admin.' : '⏸️ Account temporarily removed by Admin.');
+    }
+    await applySupabaseSession(data.session);
+    closeModal('authModal');
+    showToast('Signed in successfully as ' + userKey);
+  } catch (error) {
+    showToast('Login service error: ' + (error && error.message ? error.message : 'Please try again.'));
+  } finally {
+    if (submitButton && submitButton.isConnected) {
+      submitButton.disabled = false;
+      submitButton.textContent = authMode === 'login' ? 'Login' : 'Register & Sign In';
+    }
+  }
+}
+
+async function loginWithGoogle() {
+  const client = getSrpSupabaseClient();
+  if (!client) return showToast('Login service is unavailable. Refresh the page and try again.');
+  localStorage.setItem('srp_pending_auth_role', authRole);
+  const redirectTo = window.location.origin + window.location.pathname + window.location.search;
+  const { error } = await client.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo }
+  });
+  if (error) {
+    localStorage.removeItem('srp_pending_auth_role');
+    showToast('Google login error: ' + error.message);
+  }
+}
+
+async function signOutUser() {
+  const client = getSrpSupabaseClient();
+  if (client) {
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) showToast('Sign out warning: ' + error.message);
+  }
   saveState();
   state.activeAccountKey = '';
   state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
@@ -2143,6 +2254,7 @@ function signOutUser() {
   state.orders = [];
   state.cart = [];
   state.wishlist = [];
+  state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
   saveState();
   updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
   if (currentView === 'account') renderSubsection('account', 0);
@@ -5506,6 +5618,7 @@ clearBtn.addEventListener('click', () => {
 document.getElementById('filterCatSelect').innerHTML = ['All', 'Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches']
   .map(c => `<option value="${c}">${c}</option>`).join('');
 
+initSrpSupabaseAuth();
 updateBadges();
 renderHomeProducts();
 updateNotifBadge();
