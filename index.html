@@ -2117,8 +2117,16 @@ async function srpPersistAccountCloud(){
 }
 async function srpAdminLoadDirectory(){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return;
- const [u,s,p]=await Promise.all([c.from('srp_profiles').select('*').order('created_at',{ascending:false}),c.from('srp_seller_profiles').select('*').order('updated_at',{ascending:false}),c.from('srp_payments').select('*').order('created_at',{ascending:false})]);
- if(u.error)throw u.error;if(s.error)throw s.error;if(p.error)throw p.error;srpCloudUsers=u.data||[];srpCloudSellers=s.data||[];srpCloudPayments=p.data||[];
+ const [u,s,p,o]=await Promise.all([c.from('srp_profiles').select('*').order('created_at',{ascending:false}),c.from('srp_seller_profiles').select('*').order('updated_at',{ascending:false}),c.from('srp_payments').select('*').order('created_at',{ascending:false}),c.from('srp_orders').select('*').order('created_at',{ascending:false})]);
+ if(u.error)throw u.error;if(s.error)throw s.error;if(p.error)throw p.error;if(o.error)throw o.error;
+ srpCloudUsers=u.data||[];srpCloudSellers=s.data||[];srpCloudOrders=o.data||[];
+ srpCloudPayments=await Promise.all((p.data||[]).map(async row=>{
+  const d=Object.assign({},row.payment_data||{},{id:row.payment_id,status:row.status,amount:Number(row.amount),orderId:row.order_id});
+  const paths=d.proofPaths||[];const urls=[];
+  for(const path of paths){const signed=await c.storage.from('srp-payment-proofs').createSignedUrl(path,1800);if(!signed.error&&signed.data)urls.push(signed.data.signedUrl);}
+  if(urls.length){d.screenshots=urls;d.screenshotDataUrl=urls[0];}
+  return d;
+ }));
 }
 async function srpAdminSellerAction(userId,action,categories){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
@@ -2166,9 +2174,26 @@ async function srpAdminAdjustWallet(email,amount,note){
  await srpAdminLoadDirectory();showToast('Wallet adjusted. New balance: ₹'+data);renderSubsection('admin',39);
 }
 async function srpPersistPayment(dep,orderId){
- const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {data:{user}}=await c.auth.getUser();if(!user)return;
- const {error}=await c.from('srp_payments').upsert({payment_id:dep.id,user_id:user.id,order_id:orderId||null,amount:dep.amount,utrs:dep.utrs||[],status:dep.status,payment_data:dep,updated_at:new Date().toISOString()},{onConflict:'payment_id'});if(error)showToast('Payment cloud sync failed: '+error.message);
- for(const utr of (dep.utrs||[])){const r=await c.from('srp_payment_utrs').upsert({utr:normalizeUtr(utr),payment_id:dep.id,user_id:user.id},{onConflict:'utr'});if(r.error&&!/duplicate|unique/i.test(r.error.message))console.warn('UTR sync:',r.error.message);}
+ const c=srpCloudClient();if(!c||!state.activeAccountKey)return;
+ const {data:{user}}=await c.auth.getUser();if(!user)return;
+ const proofData=(dep.screenshots&&dep.screenshots.length?dep.screenshots:(dep.screenshotDataUrl?[dep.screenshotDataUrl]:[]));
+ const proofPaths=[];
+ for(let i=0;i<proofData.length;i++){
+  const src=proofData[i];if(!src||!String(src).startsWith('data:image/'))continue;
+  const blob=await (await fetch(src)).blob();
+  const ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':'jpg';
+  const path=user.id+'/'+dep.id+'/'+i+'.'+ext;
+  const up=await c.storage.from('srp-payment-proofs').upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:true});
+  if(up.error)throw up.error;proofPaths.push(path);
+ }
+ const safeData=Object.assign({},dep,{proofPaths});
+ delete safeData.screenshots;delete safeData.screenshotDataUrl;
+ const {error}=await c.from('srp_payments').insert({payment_id:dep.id,user_id:user.id,order_id:orderId||null,amount:dep.amount,utrs:dep.utrs||[],status:dep.status,payment_data:safeData});
+ if(error)throw error;
+ for(const utr of (dep.utrs||[])){
+  const r=await c.from('srp_payment_utrs').insert({utr:normalizeUtr(utr),payment_id:dep.id,user_id:user.id});
+  if(r.error)throw new Error('UTR '+normalizeUtr(utr)+' could not be registered: '+r.error.message);
+ }
 }
 
 async function applySupabaseSession(session) {
@@ -3800,7 +3825,7 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
   };
   state.orders.unshift(order);
   srpPersistOrder(order);
-  if(linkedDepId){const payment=state.pendingDeposits.find(x=>x.id===linkedDepId);if(payment)srpPersistPayment(payment,order.id);}
+  if(linkedDepId){const payment=state.pendingDeposits.find(x=>x.id===linkedDepId);if(payment)srpPersistPayment(payment,order.id).catch(e=>showToast('Payment proof upload failed: '+e.message));}
   state.seller.payoutBalance += (t.grandTotal - t.adminCommission);
   pushAppNotification(`Order #${order.id} ${statusLabel}`, `₹${t.grandTotal} • ${order.items.map(i=>i.name).join(', ')} • OTP: ${order.otp}`);
   saveState();
@@ -4767,7 +4792,7 @@ function submitWalletDeposit() {
     }
   };
   state.pendingDeposits.unshift(dep);
-  srpPersistPayment(dep, null);
+  srpPersistPayment(dep, null).catch(e=>showToast('Payment proof upload failed: '+e.message));
 
   const fileEl = document.getElementById('walletProofFile');
   if (fileEl) fileEl.value = '';
@@ -5434,49 +5459,23 @@ function approveWalletRefundRequest(reqId, approve) {
   if (currentView === 'wallet') renderWallet();
 }
 
-function approveUtrDeposit(depId, approve) {
-  const d = state.pendingDeposits.find(x => x.id === depId);
-  if (!d || !d.status.startsWith('Pending')) return;
-  const normUtr = normalizeUtr(d.utr);
-  if (approve) {
-    if (!state.usedUtrs.includes(normUtr)) state.usedUtrs.push(normUtr);
-    d.status = d.isOrderPayment ? 'Order Payment Confirmed' : 'Verified & Credited';
-    if (d.isOrderPayment) {
-      const ord = state.orders.find(o => o.linkedDepId === d.id);
-      if (ord) ord.status = 'Confirmed (UPI Paid)';
-      pushAppNotification('Order Payment Confirmed!', `Your ₹${d.amount} UPI payment (UTR: ${normUtr}) is verified. Order is confirmed!`);
-      showToast(`₹${d.amount} Order Payment confirmed!`);
-    } else {
-      state.walletBalance += d.amount;
-      state.walletTransactions.unshift({
-        id: 'CR-' + Date.now(),
-        type: 'CREDIT',
-        amount: d.amount,
-        utr: normUtr,
-        note: `Verified UPI UTR ${normUtr}`,
-        date: new Date().toLocaleDateString('en-IN')
-      });
-      pushAppNotification('Wallet Credited!', `₹${d.amount} added to your SRP Wallet (UTR: ${normUtr}).`);
-      showToast(`₹${d.amount} payment confirmed & credited to Wallet!`);
-    }
-  } else {
-    d.status = 'Rejected';
-    if (d.isOrderPayment) {
-      const ord = state.orders.find(o => o.linkedDepId === d.id);
-      if (ord) ord.status = 'Payment Rejected';
-    }
-    pushAppNotification('Payment Rejected', `UTR ${normUtr} (₹${d.amount}) was rejected by Admin.`);
-    showToast(`UTR ${normUtr} rejected`);
-  }
-  saveState();
-  if (srpIsPlatformAdmin) {
-    const c=srpCloudClient();
-    if(c){ c.from('srp_payments').update({status:d.status,payment_data:d,updated_at:new Date().toISOString()}).eq('payment_id',d.id).then(({error})=>{if(error)showToast('Payment status cloud update failed: '+error.message);}); }
-  }
-  updateAdminTabBadge();
-  renderSubsection('admin', 1);
-  if (currentView === 'wallet') renderWallet();
-  if (currentView === 'orders') renderOrders();
+async function approveUtrDeposit(depId, approve) {
+ const d=state.pendingDeposits.find(x=>x.id===depId)||(srpCloudPayments||[]).find(x=>x.id===depId);
+ if(!d||!String(d.status||'').startsWith('Pending'))return;
+ if(!srpIsPlatformAdmin)return showToast('Secure platform admin access required.');
+ const c=srpCloudClient();
+ const {data,error}=await c.rpc('srp_admin_review_payment',{p_payment_id:depId,p_approve:!!approve});
+ if(error)return showToast('Payment review failed: '+error.message);
+ d.status=data.status;
+ if(approve&&!d.isOrderPayment){
+  const {data:{user}}=await c.auth.getUser();
+  if(user&&user.id===d.userId){state.walletBalance+=Number(d.amount);state.walletTransactions.unshift({id:'PAY-'+depId,type:'CREDIT',amount:d.amount,note:'Verified UPI deposit',date:new Date().toLocaleDateString('en-IN')});}
+ }
+ if(d.isOrderPayment){const ord=state.orders.find(o=>o.linkedDepId===depId);if(ord)ord.status=approve?'Confirmed (UPI Paid)':'Payment Rejected';}
+ await srpAdminLoadDirectory();
+ saveState();updateAdminTabBadge();renderSubsection('admin',1);
+ if(currentView==='wallet')renderWallet();if(currentView==='orders')renderOrders();
+ showToast(approve?'Payment approved in shared database.':'Payment rejected in shared database.');
 }
 
 
@@ -5492,6 +5491,14 @@ renderAdminSub = function(panel,idx){
  }
  if(idx===51){panel.innerHTML='<div class="sub-head"><span class="sub-title">All Customer & Seller Accounts</span><span class="tag-pill">'+srpCloudUsers.length+' accounts</span></div>'+(srpCloudUsers.length?srpCloudUsers.map(u=>'<div class="info-card"><div class="row-between"><strong>'+(u.full_name||u.email)+'</strong><span class="tag-pill">'+u.role+' • '+u.account_status+'</span></div><div class="muted">'+u.email+' • '+(u.phone||'No phone')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"><button class="btn-sm-ghost" onclick="srpAdminUserAction(\''+u.user_id+'\',\'suspend\')">'+(u.account_status==='suspended'?'Unsuspend':'Suspend')+'</button><button class="btn-sm-ghost" onclick="srpAdminUserAction(\''+u.user_id+'\',\'temp_remove\')">'+(u.account_status==='removed'?'Restore':'Temp Remove')+'</button><button class="btn-rose" onclick="srpAdminUserAction(\''+u.user_id+'\',\'force_reset\')">Force Reset Details</button><button class="btn-emerald" onclick="srpAdminUserAction(\''+u.user_id+'\',\'approve_reverify\')">Approve Reverify</button></div></div>').join(''):'<p class="muted">No accounts found in shared database.</p>');return;}
  srpRenderAdminSubLocal(panel,idx);
+};
+
+const srpRenderSellerSubLocal=renderSellerSub;
+renderSellerSub=function(panel,idx){
+ const previousOrders=state.orders,previousProducts=state.products;
+ state.orders=state.sellerOrders||[];
+ state.products=previousProducts.filter(p=>p.sellerId===state.activeAccountKey);
+ try{srpRenderSellerSubLocal(panel,idx);}finally{state.orders=previousOrders;state.products=previousProducts;}
 };
 
 function renderAdminSub(panel, idx) {
