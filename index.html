@@ -1290,9 +1290,10 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="globalSearchInput" class="upl-search" placeholder="Search earbuds, neckbands, chargers, speakers..." />
+        <input type="text" id="globalSearchInput" class="upl-search" placeholder="Search earbuds, neckbands, chargers, speakers..." oninput="renderSearchSuggestions(this.value)" />
         <button id="clearSearchBtn" class="search-clear">✕</button>
       </div>
+      <div id="searchSuggestionsBox" style="display:none;position:absolute;top:54px;left:12px;right:12px;max-width:460px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px;z-index:99;box-shadow:0 12px 30px rgba(0,0,0,0.45);"></div>
     </div>
 
     <div class="upr-actions">
@@ -1386,6 +1387,8 @@
           <label class="muted">Sort By</label>
           <select id="filterSortSelect">
             <option value="popular">Popularity</option>
+            <option value="rating">Highest Rated</option>
+            <option value="newest">Newest First</option>
             <option value="low">Price: Low to High</option>
             <option value="high">Price: High to Low</option>
             <option value="discount">Highest Discount</option>
@@ -1855,6 +1858,10 @@ const DEFAULT_STATE = {
     stockReservations: {},
     adminRole: 'Super Admin',
     holdSellerEarningsUntilDelivered: true,
+    abandonedCartPromo: { enabled: true, code: 'CART10', pct: 10 },
+    referralMaxPerUser: 5,
+    failedSyncCount: 0,
+    lastBackupVerifiedAt: '',
     tickerText: '🔥 SRP Mega Tech Fest • 100% Genuine Accessories • Instant OCR UPI Verification',
     tickerEnabled: false,
     failedAdminLogins: 0,
@@ -3278,12 +3285,50 @@ function scrollToProducts() {
 }
 
 // ==================== HOME & PRODUCT GRID ====================
+function srpEditDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+function fuzzySearchMatch(hay, query) {
+  if (!query) return true;
+  if (hay.includes(query)) return true;
+  const tokens = query.replace(/(under|below|rs|₹)/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const words = hay.split(/[^a-z0-9]+/).filter(Boolean);
+  return tokens.every(tok => {
+    if (/^\d+$/.test(tok)) return true;
+    if (hay.includes(tok)) return true;
+    if (tok.length >= 4) return words.some(w => srpEditDistance(tok, w) <= (tok.length >= 6 ? 2 : 1));
+    return false;
+  });
+}
+
+function renderSearchSuggestions(val) {
+  const box = document.getElementById('searchSuggestionsBox');
+  if (!box) return;
+  const q = (val || '').trim().toLowerCase();
+  if (q.length < 2) { box.style.display = 'none'; return; }
+  const matches = state.products.filter(p => !p.pendingApproval && fuzzySearchMatch(`${p.name} ${p.brand} ${p.category}`.toLowerCase(), q)).slice(0, 5);
+  if (!matches.length) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = matches.map(p => `<div class="row-between" style="padding:6px 8px;cursor:pointer;border-radius:8px;" onclick="document.getElementById('searchSuggestionsBox').style.display='none';openPdp('${p.id}')"><span style="font-size:12px;">🔍 ${p.name} <span class="muted">(${p.brand})</span></span><strong style="font-size:12px;">₹${p.price}</strong></div>`).join('');
+}
+
 function getFilteredProducts() {
   const q = (document.getElementById('globalSearchInput').value || '').trim().toLowerCase();
   const catSel = document.getElementById('filterCatSelect').value || currentCat;
-  const maxP = parseInt(document.getElementById('filterPriceSelect').value || '99999', 10);
+  let maxP = parseInt(document.getElementById('filterPriceSelect').value || '99999', 10);
   const minR = parseFloat(document.getElementById('filterRatingSelect').value || '0');
   const sort = document.getElementById('filterSortSelect').value || 'popular';
+  const priceMatch = q.match(/(?:under|below|max|rs|₹)\s*(\d{2,5})/i);
+  if (priceMatch) maxP = Math.min(maxP, parseInt(priceMatch[1], 10));
 
   let list = state.products.filter(p => {
     if (p.pendingApproval || p.categoryBlocked || p.needsLicense || p.sellerRemoved) return false;
@@ -3292,14 +3337,16 @@ function getFilteredProducts() {
     if (p.price > maxP) return false;
     if (p.rating < minR) return false;
     if (q) {
-      const hay = `${p.name} ${p.brand} ${p.category} ${p.desc}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      const hay = `${p.name} ${p.brand} ${p.category} ${p.desc} ${p.price}`.toLowerCase();
+      if (!fuzzySearchMatch(hay, q)) return false;
     }
     return true;
   });
 
   if (sort === 'low') list.sort((a, b) => a.price - b.price);
   else if (sort === 'high') list.sort((a, b) => b.price - a.price);
+  else if (sort === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  else if (sort === 'newest') list.sort((a, b) => String(b.id).localeCompare(String(a.id)));
   else if (sort === 'discount') list.sort((a, b) => ((b.mrp - b.price) / b.mrp) - ((a.mrp - a.price) / a.mrp));
   else list.sort((a, b) => b.reviewsCount - a.reviewsCount);
 
@@ -3423,10 +3470,14 @@ function renderPdpModal() {
   const off = Math.round(((p.mrp - p.price) / p.mrp) * 100);
   const wished = state.wishlist.includes(p.id);
   const specsRows = Object.entries(p.specs || {}).map(([k, v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join('');
-  const reviewsHtml = (p.reviews || []).map(r => `
+  const visibleReviews = (p.reviews || []).filter(r => !r.hidden);
+  const canReview = hasVerifiedOrderForProduct(p.id);
+  const reviewsHtml = visibleReviews.map(r => `
     <div class="info-card" style="margin-bottom:6px;padding:8px;">
-      <div class="row-between"><strong>${r.user}</strong><span class="rating-pill">${r.rating} ★</span></div>
+      <div class="row-between"><strong>${r.user} ${r.verified ? '<span class="tag-pill" style="font-size:10px;">✅ Verified Buyer</span>' : ''}</strong><span class="rating-pill">${r.rating} ★</span></div>
       <p class="muted" style="margin-top:3px;color:#E2E8F0;">${r.text}</p>
+      ${r.photo ? `<img src="${r.photo}" alt="Buyer photo" style="width:64px;height:64px;object-fit:cover;border-radius:8px;margin-top:6px;" />` : ''}
+      ${r.sellerReply ? `<div class="muted" style="margin-top:5px;padding-left:8px;border-left:2px solid var(--primary);font-size:11px;">🏪 <b>Seller Response:</b> ${r.sellerReply}</div>` : ''}
     </div>
   `).join('');
 
@@ -3477,28 +3528,51 @@ function renderPdpModal() {
     </div>
 
     <div class="info-card">
-      <h4 style="margin-bottom:8px;">Customer Reviews (${(p.reviews || []).length})</h4>
+      <h4 style="margin-bottom:8px;">Verified Customer Reviews (${visibleReviews.length})</h4>
       ${reviewsHtml}
-      <div style="margin-top:10px;display:flex;gap:6px;">
-        <input type="text" id="newReviewText" placeholder="Write a verified review..." />
-        <button class="btn-sm-primary" style="flex:none;padding:8px 12px;" onclick="submitReview('${p.id}')">Post</button>
-      </div>
+      ${canReview ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;gap:6px;">
+          <select id="newReviewRating" style="width:95px;"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+          <input type="text" id="newReviewText" placeholder="Write your verified buyer review..." style="flex:1;" />
+          <button class="btn-sm-primary" style="flex:none;padding:8px 12px;" onclick="submitReview('${p.id}')">Post</button>
+        </div>
+        <input type="file" id="newReviewPhoto" accept="image/*" style="font-size:11px;" />
+      </div>` : `<div class="muted" style="margin-top:8px;font-size:11.5px;">🔒 Only customers with a completed/placed order for this item can submit a Verified Buyer review.</div>`}
     </div>
   `;
 }
 
+function hasVerifiedOrderForProduct(prodId) {
+  return (state.orders || []).some(o => !String(o.status || '').includes('Cancelled') && (o.items || []).some(it => it.id === prodId));
+}
+
 function submitReview(id) {
+  if (!hasVerifiedOrderForProduct(id)) return showToast('🔒 Only verified buyers with an order for this product can review it.');
   const input = document.getElementById('newReviewText');
   const text = (input.value || '').trim();
   if (!text) return showToast('Enter review text first');
+  const rating = parseInt((document.getElementById('newReviewRating') || {}).value || '5', 10) || 5;
   const p = state.products.find(x => x.id === id);
   if (!p) return;
-  p.reviews.unshift({ user: state.user.name, rating: 5, text });
-  p.reviewsCount += 1;
-  saveState();
-  renderPdpModal();
-  renderHomeProducts();
-  showToast('Review published!');
+  const photoInp = document.getElementById('newReviewPhoto');
+  const file = photoInp && photoInp.files && photoInp.files[0];
+  const finalizeRev = (photoUrl) => {
+    p.reviews = p.reviews || [];
+    p.reviews.unshift({ user: state.user.name || 'Verified Buyer', rating, text, verified: true, photo: photoUrl || '', date: new Date().toLocaleDateString('en-IN') });
+    p.reviewsCount = (p.reviewsCount || 0) + 1;
+    p.rating = Number(((p.reviews.reduce((s, r) => s + Number(r.rating || 5), 0)) / Math.max(1, p.reviews.length)).toFixed(1));
+    saveState();
+    renderPdpModal();
+    renderHomeProducts();
+    showToast('Verified buyer review published!');
+  };
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = e => finalizeRev(e.target.result);
+    reader.readAsDataURL(file);
+  } else {
+    finalizeRev('');
+  }
 }
 
 // ==================== WISHLIST & 10-FEATURE CART + ADMIN COMMISSION ====================
@@ -3545,8 +3619,12 @@ function addToCart(id) {
   const existing = state.cart.find(c => c.id === id);
   if (existing) existing.qty += 1;
   else state.cart.push({ id, qty: 1 });
+  state.cartUpdatedAt = Date.now();
   saveState();
   updateBadges();
+  if (state.admin && state.admin.abandonedCartPromo && state.admin.abandonedCartPromo.enabled && state.cart.length === 1) {
+    pushAppNotification('🛒 Items Waiting in Your Cart', `Complete checkout soon & use code ${state.admin.abandonedCartPromo.code} for ${state.admin.abandonedCartPromo.pct}% OFF!`);
+  }
   showToast(`${p.name} added to cart`);
 }
 
@@ -4932,6 +5010,79 @@ function sendExternalOrderAlert(orderId, channel) {
     copyText(msg);
   }
   showToast('Order update prepared for ' + channel.toUpperCase());
+}
+
+
+function checkWishlistAlertsForProduct(p, oldPrice, oldStock) {
+  if (!p) return;
+  if (!state.wishlist.includes(p.id)) return;
+  if (oldPrice && p.price < oldPrice) {
+    pushAppNotification('📉 Price Drop Alert!', `"${p.name}" dropped from ₹${oldPrice} to ₹${p.price}!`);
+  }
+  if ((oldStock === 0 || oldStock <= 0) && p.stock > 0) {
+    p.outOfStock = false;
+    pushAppNotification('🔔 Back in Stock!', `"${p.name}" is back in stock (${p.stock} units)!`);
+  }
+}
+
+function applyReferralCodeBonus(codeInput) {
+  const code = String(codeInput || '').trim().toUpperCase();
+  if (!code) return showToast('Enter a referral code');
+  if (code === String(state.user.referralCode || '').toUpperCase()) return showToast('🚫 Fraud check: You cannot use your own referral code!');
+  if (state.user.referredBy) return showToast('Referral reward already claimed on this account!');
+  const maxRef = Number((state.admin && state.admin.referralMaxPerUser) || 5);
+  state.user.referralClaimsCount = Number(state.user.referralClaimsCount || 0);
+  if (state.user.referralClaimsCount >= maxRef) return showToast(`Referral limit (${maxRef}) reached!`);
+  const bonus = Number((state.admin && state.admin.referralBonus) || 50);
+  state.user.referredBy = code;
+  state.user.referralClaimsCount += 1;
+  state.walletBalance = Number(state.walletBalance || 0) + bonus;
+  state.walletTransactions.unshift({ id: 'REF-' + Date.now(), type: 'CREDIT', amount: bonus, note: `Referral Bonus (${code})`, date: new Date().toLocaleDateString('en-IN') });
+  pushAppNotification('🎁 Referral Bonus Credited!', `₹${bonus} added to your SRP Wallet using code ${code}.`);
+  saveState();
+  renderSubsection('account', 6);
+  showToast(`₹${bonus} referral bonus credited!`);
+}
+
+function submitSelfServiceReturn(orderId) {
+  const ord = (state.orders || []).find(x => String(x.id) === String(orderId));
+  if (!ord) return showToast('Order not found');
+  const reason = ((document.getElementById('retReason_' + orderId) || {}).value || 'Defective / Wrong item').trim();
+  const type = ((document.getElementById('retType_' + orderId) || {}).value || 'Return & Wallet Refund').trim();
+  const fileInp = document.getElementById('retPhoto_' + orderId);
+  const file = fileInp && fileInp.files && fileInp.files[0];
+  const saveReturn = (photoData) => {
+    ord.status = 'Return Requested';
+    ord.returnClaim = { id: 'RET-' + Math.floor(1000 + Math.random() * 9000), type, reason, photo: photoData || '', status: 'Under Admin Review', deadlineDays: (state.admin && state.admin.returnDays) || 7, date: new Date().toLocaleString('en-IN') };
+    ord.statusHistory = ord.statusHistory || [];
+    ord.statusHistory.unshift({ status: 'Return Requested', note: `${type}: ${reason}`, at: new Date().toLocaleString('en-IN'), by: state.activeAccountKey || 'Customer' });
+    pushAppNotification(`Return Request #${ord.returnClaim.id}`, `Submitted for Order #${ord.id} (${type}).`);
+    saveState();
+    renderOrders();
+    renderSubsection('account', 14);
+    showToast(`Return #${ord.returnClaim.id} submitted!`);
+  };
+  if (file) {
+    const r = new FileReader();
+    r.onload = e => saveReturn(e.target.result);
+    r.readAsDataURL(file);
+  } else {
+    saveReturn('');
+  }
+}
+
+function runMarketplaceHealthCheck() {
+  const checks = [
+    { name: 'Catalog Integrity', ok: Array.isArray(state.products) && state.products.length > 0, detail: `${(state.products || []).length} SKUs` },
+    { name: 'Orders & Bills Sync', ok: typeof state.admin.bills === 'object', detail: `${Object.keys(state.admin.bills || {}).length} Bills` },
+    { name: 'Role-Based Admin Guard', ok: !!state.admin.adminRole, detail: state.admin.adminRole || 'Super Admin' },
+    { name: 'Cloud Sync Health', ok: Number(state.admin.failedSyncCount || 0) === 0, detail: `${state.admin.failedSyncCount || 0} failed syncs` },
+    { name: 'LocalStorage Capacity', ok: JSON.stringify(state).length < 4000000, detail: `${Math.round(JSON.stringify(state).length / 1024)} KB used` }
+  ];
+  state.admin.lastBackupVerifiedAt = new Date().toLocaleString('en-IN');
+  recordAdminAudit('Health Check Executed', 'Security & Reliability Centre', 'N/A', `${checks.filter(c=>c.ok).length}/${checks.length} Passed`, 'security');
+  saveState();
+  return checks;
 }
 
 function downloadStoreBackupJson() {
@@ -6551,7 +6702,10 @@ function renderAccountSub(panel, idx) {
   } else if (idx === 5) {
     body = `<div class="info-card"><h3>${state.user.coins} SRP Coins</h3><p class="muted">Earn 2% coins on every delivered order. 1 Coin = ₹1 discount.</p></div>`;
   } else if (idx === 6) {
-    body = `<div class="info-card"><strong>Your Referral Code: ${state.user.referralCode}</strong><p class="muted" style="margin:6px 0;">Share with friends — both get ₹50 bonus.</p><button class="btn-primary" onclick="copyText('${state.user.referralCode}')">Copy Code</button></div>`;
+    const bonus = Number((state.admin && state.admin.referralBonus) || 50);
+    const maxRef = Number((state.admin && state.admin.referralMaxPerUser) || 5);
+    body = `<div class="info-card"><strong>Your Referral Code: ${state.user.referralCode}</strong><p class="muted" style="margin:6px 0;">Earn ₹${bonus} per friend (Max ${maxRef} claims • Fraud-protected).</p><button class="btn-primary" onclick="copyText('${state.user.referralCode}')">Copy Code</button></div>
+      <div class="info-card"><strong>Claim a Friend's Referral Code</strong>${state.user.referredBy ? `<div class="muted" style="margin-top:4px;">✅ Already claimed via <b>${state.user.referredBy}</b></div>` : `<div style="display:flex;gap:6px;margin-top:8px;"><input id="refClaimInp" placeholder="Enter Referral Code" /><button class="btn-emerald" onclick="applyReferralCodeBonus(document.getElementById('refClaimInp').value)">Claim ₹${bonus}</button></div>`}</div>`;
   } else if (idx === 7) {
     body = state.admin.coupons.map(c => `<div class="info-card row-between"><strong>${c.code}</strong><span class="tag-pill">${c.pct ? c.pct + '% OFF' : '₹' + c.flat + ' OFF'}</span></div>`).join('');
   } else if (idx === 9) {
@@ -6570,7 +6724,8 @@ function renderAccountSub(panel, idx) {
       </div></div>`;
   } else if (idx === 3) {
     const wl = state.products.filter(p => state.wishlist.includes(p.id));
-    body = wl.map(p => `<div class="info-card row-between"><span>${p.name} (₹${p.price})</span><button class="btn-sm-primary" onclick="addToCart('${p.id}')">+ Cart</button></div>`).join('') || '<p class="muted">Wishlist is empty.</p>';
+    body = `<div class="info-card" style="font-size:12px;">🔔 <strong>Price Drop &amp; Back-in-Stock Alerts Active:</strong> You'll be notified automatically if any wishlisted item drops in price or returns to stock.</div>` +
+      (wl.map(p => `<div class="info-card row-between" style="flex-wrap:wrap;gap:6px;"><div><strong>${p.name}</strong><div class="muted">₹${p.price} • ${p.stock > 0 ? p.stock + ' in stock' : 'Out of Stock'}</div></div><button class="btn-sm-primary" onclick="addToCart('${p.id}')">+ Cart</button></div>`).join('') || '<p class="muted">Wishlist is empty.</p>');
   } else if (idx === 8) {
     const n = state.user.notifications;
     body = ['sms','whatsapp','offers'].map(k => `<div class="info-card row-between"><span>${k.toUpperCase()} Alerts</span><button class="btn-sm-primary" onclick="state.user.notifications.${k}=!state.user.notifications.${k};saveState();renderSubsection('account',8);">${n[k]?'ON':'OFF'}</button></div>`).join('');
@@ -6587,12 +6742,36 @@ function renderAccountSub(panel, idx) {
       return `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>Invoice #${o.id}</strong><div class="muted">Total: ₹${b ? b.grandTotal : o.total} • ${o.date}${b && b.urgentFee > 0 ? ` • Urgent Fee: ₹${b.urgentFee}` : ''}</div></div><div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ Bill PDF</button><button class="btn-sm-ghost" onclick="const txt='SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${b ? b.grandTotal : o.total}\\nCustomer: '+state.user.name;copyText(txt);">Copy</button></div></div>`;
     }).join('') : '<div class="info-card muted">No orders / invoices yet.</div>';
   } else if (idx === 14) {
-    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} (${o.status})</strong><div class="muted">₹${o.total}</div></div><button class="btn-sm-ghost" onclick="const ord=state.orders.find(x=>x.id==='${o.id}');ord.status='Return Requested';saveState();renderOrders();renderSubsection('account',14);showToast('Return requested for #${o.id}');">Request Return</button></div>`).join('');
+    const winDays = (state.admin && state.admin.returnDays) || 7;
+    body = (state.orders || []).length ? state.orders.map(o => `<div class="info-card">
+      <div class="row-between"><strong>#${o.id} • ₹${o.total}</strong><span class="tag-pill">${o.returnClaim ? o.returnClaim.status : o.status}</span></div>
+      <div class="muted" style="font-size:11px;margin:4px 0;">Return Window: ${winDays} Days from delivery</div>
+      ${o.returnClaim ? `<div class="muted" style="font-size:11.5px;">Claim <b>${o.returnClaim.id}</b>: ${o.returnClaim.type} — ${o.returnClaim.reason}</div>` : `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <select id="retType_${escAttr(o.id)}"><option>Return &amp; Wallet Refund</option><option>Free Replacement</option></select>
+        <input id="retReason_${escAttr(o.id)}" placeholder="Reason (e.g. Damaged / Wrong)" />
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px;align-items:center;">
+        <input id="retPhoto_${escAttr(o.id)}" type="file" accept="image/*" style="font-size:11px;flex:1;" />
+        <button class="btn-sm-primary" onclick="submitSelfServiceReturn('${escAttr(o.id)}')">Submit Return</button>
+      </div>`}
+    </div>`).join('') : '<div class="info-card muted">No orders eligible for return yet.</div>';
   } else if (idx === 16) {
     body = `<div class="info-card"><label class="muted">Enter Gift Code (try <b>SRP100</b>)</label><input id="accGiftCode" placeholder="SRP100" /><button class="btn-emerald" style="margin-top:8px;" onclick="const c=(document.getElementById('accGiftCode').value||'').trim().toUpperCase();if(c==='SRP100'&&!state.user.giftRedeemed){state.user.giftRedeemed=true;state.walletBalance+=100;state.walletTransactions.unshift({id:'GC-'+Date.now(),type:'CREDIT',amount:100,note:'Gift Card SRP100',date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('₹100 credited to Wallet!');}else{showToast('Invalid or already redeemed code');}">Redeem Gift Card</button></div>`;
   } else if (idx === 17) {
-    const cmp = state.products.slice(0, 4);
-    body = `<div class="info-card">${cmp.map(p => `<div class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border);"><span>${p.name}</span><strong>₹${p.price} • ${p.rating}★</strong><button class="btn-sm-ghost" onclick="openPdp('${p.id}')">View</button></div>`).join('')}</div>`;
+    const pA = state.products[0], pB = state.products[1], pC = state.products[2];
+    const cmpList = [pA, pB, pC].filter(Boolean);
+    body = `<div class="info-card"><strong>Side-by-Side Product Comparison</strong>
+      <div style="overflow-x:auto;margin-top:8px;">
+        <table style="width:100%;font-size:11.5px;border-collapse:collapse;">
+          <tr><th style="text-align:left;padding:4px;">Spec</th>${cmpList.map(p=>`<th style="text-align:left;padding:4px;">${p.name.slice(0,18)}</th>`).join('')}</tr>
+          <tr><td style="padding:4px;">Price</td>${cmpList.map(p=>`<td style="padding:4px;"><b>₹${p.price}</b> <span class="muted">(${Math.round(((p.mrp-p.price)/p.mrp)*100)}% off)</span></td>`).join('')}</tr>
+          <tr><td style="padding:4px;">Rating</td>${cmpList.map(p=>`<td style="padding:4px;">${p.rating} ★ (${p.reviewsCount})</td>`).join('')}</tr>
+          <tr><td style="padding:4px;">Warranty</td>${cmpList.map(p=>`<td style="padding:4px;">${(p.specs && p.specs.Warranty) || '1 Year'}</td>`).join('')}</tr>
+          <tr><td style="padding:4px;">Action</td>${cmpList.map(p=>`<td style="padding:4px;"><button class="btn-sm-primary" onclick="openPdp('${p.id}')">View</button></td>`).join('')}</tr>
+        </table>
+      </div>
+    </div>`;
   } else if (idx === 18) {
     body = `<div class="info-card"><strong>Download Personal Account Data (JSON)</strong><p class="muted" style="margin:6px 0 10px;">Export your profile, addresses, wallet ledger, orders &amp; wishlist as a portable JSON file.</p><button class="btn-sm-primary" onclick="exportUserDataJson()">⬇ Export My Data (.json)</button></div>`;
   } else {
@@ -6792,7 +6971,7 @@ function renderSellerSub(panel, idx) {
     body = state.products.slice(0, 8).map(p => `
       <div class="info-card row-between">
         <div><strong>${p.name}</strong><div class="muted">₹${p.price} • Stock: ${p.stock}</div></div>
-        <button class="btn-sm-primary" onclick="const prod=state.products.find(x=>x.id==='${p.id}');prod.stock+=10;saveState();renderSubsection('seller',1);showToast('+10 stock added');">+10 Stock</button>
+        <button class="btn-sm-primary" onclick="const prod=state.products.find(x=>x.id==='${p.id}');const prevS=prod.stock;prod.stock+=10;checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');">+10 Stock</button>
       </div>
     `).join('');
   } else if (idx === 6 || idx === 7) {
@@ -6817,7 +6996,7 @@ function renderSellerSub(panel, idx) {
     const low = state.products.filter(p => p.stock < 20);
     body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=20;saveState();renderSubsection('seller',2);showToast('+20 restocked');">+20 Restock</button></div>`).join('') : '<div class="info-card muted">All SKUs have healthy stock (20+ units).</div>';
   } else if (idx === 3) {
-    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){state.products.find(x=>x.id==='${p.id}').price=v;saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}">Save</button></div></div>`).join('');
+    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=state.products.find(x=>x.id==='${p.id}');const oldP=pr.price;pr.price=v;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}">Save</button></div></div>`).join('');
   } else if (idx === 4 || idx === 5) {
     const myKey = String(state.activeAccountKey || '').toLowerCase();
     const allPlatform = getAllPlatformOrders();
@@ -6828,9 +7007,24 @@ function renderSellerSub(panel, idx) {
     const listOrds = sellerOrds.length ? sellerOrds : allPlatform;
     body = listOrds.length ? listOrds.map(o => `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address || 'India'}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;">${idx === 5 ? `<button class="btn-emerald" onclick="generateShippingLabelPdf('${escAttr(o.id)}')">⬇ Generate Label PDF</button>` : `<button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Shipped')">Mark Shipped</button><button class="btn-emerald" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Delivered')">Mark Delivered</button>`}</div></div>`).join('') : '<div class="info-card muted">No customer orders to pack or ship yet.</div>';
   } else if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
-    const gmv = state.orders.reduce((s, o) => s + o.total, 0);
+    const allOrds = getAllPlatformOrders();
+    const myKey = String(state.activeAccountKey || '').toLowerCase();
+    const myOrds = allOrds.filter(o => !myKey || (o.items || []).some(it => { const p = state.products.find(x => x.id === it.id); return !p || !p.sellerId || p.sellerId.toLowerCase() === myKey; }));
+    const cancelCnt = myOrds.filter(o => String(o.status).includes('Cancelled')).length;
+    const retCnt = myOrds.filter(o => String(o.status).includes('Return')).length;
+    const cancelRate = myOrds.length ? Math.round((cancelCnt / myOrds.length) * 100) : 0;
+    const gmv = myOrds.reduce((s, o) => s + Number(o.total || 0), 0);
     const tcs = Math.round(gmv * 0.01);
-    body = `<div class="info-card"><strong>Live Store Analytics</strong><p class="muted" style="margin-top:4px;">Total GMV: ₹${gmv.toLocaleString('en-IN')} • Orders: ${state.orders.length} • SKUs: ${state.products.length} • 1% TCS: ₹${tcs}</p></div>`;
+    const avgRate = (state.products.reduce((s, p) => s + Number(p.rating || 4.5), 0) / Math.max(1, state.products.length)).toFixed(1);
+    body = `<div class="info-card"><strong>📊 Seller Performance &amp; Analytics Dashboard</strong>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px;font-size:12px;">
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Store GMV</span><div><strong>₹${gmv.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Orders / 1% TCS</span><div><strong>${myOrds.length} • ₹${tcs}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Cancellation Rate</span><div><strong>${cancelRate}% (${cancelCnt})</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Returns / Rating</span><div><strong>${retCnt} • ${avgRate}★</strong></div></div>
+      </div>
+      <div class="muted" style="font-size:11.5px;margin-top:6px;">Avg Dispatch Speed: Within 24h • Net Available: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</div>
+    </div>`;
   } else if (idx === 14) {
     body = `<div class="info-card"><input id="selCpCode" placeholder="Coupon Code (e.g. MEGA20)" /><input id="selCpPct" type="number" placeholder="Discount %" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const c=(document.getElementById('selCpCode').value||'').trim().toUpperCase();const p=parseInt(document.getElementById('selCpPct').value||'10',10);if(c){state.admin.coupons.push({code:c,pct:p,max:500,active:true});saveState();showToast('Coupon '+c+' live!');}">Create Live Coupon</button></div>`;
   } else if (idx === 15) {
@@ -7220,7 +7414,8 @@ function renderAdminSub(panel, idx) {
     body = `<label class="muted">Hero Banner Title</label><input id="admBanTitle" value="${state.admin.bannerTitle}" /><label class="muted" style="display:block;margin-top:8px;">Hero Banner Subtitle</label><input id="admBanSub" value="${state.admin.bannerSub}" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.bannerTitle=document.getElementById('admBanTitle').value;state.admin.bannerSub=document.getElementById('admBanSub').value;saveState();renderHomeProducts();showToast('Banner updated');">Save Banner</button>`;
   } else if (idx === 9) {
     body = state.admin.coupons.map((c, ci) => `<div class="info-card row-between"><strong>${c.code} (${c.pct?c.pct+'%':'₹'+c.flat})</strong><button class="btn-sm-primary" onclick="state.admin.coupons[${ci}].active=!state.admin.coupons[${ci}].active;saveState();renderSubsection('admin',9);">${c.active?'Active':'Paused'}</button></div>`).join('') +
-      `<div class="info-card"><input id="admNewCp" placeholder="New Coupon Code" /><button class="btn-primary" style="margin-top:6px;" onclick="const c=(document.getElementById('admNewCp').value||'').trim().toUpperCase();if(c){state.admin.coupons.push({code:c,pct:15,max:400,active:true});saveState();renderSubsection('admin',9);showToast('Coupon '+c+' added');}">Add 15% Coupon</button></div>`;
+      `<div class="info-card"><input id="admNewCp" placeholder="New Coupon Code" /><button class="btn-primary" style="margin-top:6px;" onclick="const c=(document.getElementById('admNewCp').value||'').trim().toUpperCase();if(c){state.admin.coupons.push({code:c,pct:15,max:400,active:true});saveState();renderSubsection('admin',9);showToast('Coupon '+c+' added');}">Add 15% Coupon</button></div>
+      <div class="info-card row-between"><div><strong>🛒 Abandoned Cart Recovery Promo</strong><div class="muted" style="font-size:11px;">Code: ${(state.admin.abandonedCartPromo && state.admin.abandonedCartPromo.code) || 'CART10'} (${(state.admin.abandonedCartPromo && state.admin.abandonedCartPromo.pct) || 10}% OFF)</div></div><button class="btn-sm-primary" onclick="state.admin.abandonedCartPromo=state.admin.abandonedCartPromo||{code:'CART10',pct:10,enabled:true};state.admin.abandonedCartPromo.enabled=!state.admin.abandonedCartPromo.enabled;saveState();renderSubsection('admin',9);">${(state.admin.abandonedCartPromo && state.admin.abandonedCartPromo.enabled)?'Active':'Paused'}</button></div>`;
   } else if (idx === 10) {
     const cards = state.admin.giftCards || ['SRP100'];
     body = `<div class="info-card"><strong>Active Gift Cards:</strong> ${cards.join(', ')}<div style="display:flex;gap:6px;margin-top:8px;"><input id="admNewGc" placeholder="Code (e.g. SRP250)" /><button class="btn-emerald" onclick="const c=(document.getElementById('admNewGc').value||'').trim().toUpperCase();if(c){state.admin.giftCards=state.admin.giftCards||[];state.admin.giftCards.push(c);saveState();renderSubsection('admin',10);showToast('Gift Card '+c+' created!');}">Generate</button></div></div>`;
@@ -7255,6 +7450,7 @@ function renderAdminSub(panel, idx) {
     body = `<div class="info-card"><strong>🔐 Admin Permission Level &amp; Seller Earnings Guard</strong>
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">${['Super Admin','Operations','Finance'].map(r=>`<button class="${curRole===r?'btn-sm-primary':'btn-sm-ghost'}" onclick="const prev=state.admin.adminRole;state.admin.adminRole='${r}';recordAdminAudit('Admin Role Changed','Permission Level',prev,'${r}','security');saveState();renderSubsection('admin',19);showToast('Admin role set to ${r}');">${r}</button>`).join('')}</div>
       <div class="row-between" style="margin-top:10px;"><span>Hold Seller Earnings Until Delivered</span><button class="btn-sm-primary" onclick="state.admin.holdSellerEarningsUntilDelivered=!${holdOn};recordAdminAudit('Hold Earnings Toggle','Seller Payout Guard',${holdOn},!${holdOn},'finance');saveState();renderSubsection('admin',19);">${holdOn?'ON (Protected)':'OFF'}</button></div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button class="btn-emerald" onclick="const c=runMarketplaceHealthCheck();showToast('Health Check: '+c.filter(x=>x.ok).length+'/'+c.length+' Passed');renderSubsection('admin',19);">🛡️ Run Database &amp; Reliability Health Check</button><span class="muted" style="font-size:11px;">Last verified: ${state.admin.lastBackupVerifiedAt || 'Not yet'}</span></div>
     </div>
     <div class="info-card"><label class="muted">New Admin Password</label><input type="password" id="admNewPass" placeholder="Enter new password" /><button class="btn-primary" style="margin-top:8px;" onclick="if(!hasAdminPermission('security'))return showToast('Super Admin required');const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;recordAdminAudit('Admin Password Updated','Security','****','****','security');saveState();showToast('Admin password changed');}">Update Password</button></div>` +
       (srpIsPlatformAdmin ? `<div class="info-card"><strong>Authorized Platform Admins (${srpCloudAdminEmails.length})</strong><input id="srpAdminEmailInput" type="email" placeholder="Administrator email address" style="margin-top:8px;" /><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-emerald" onclick="srpAdminManageEmail(document.getElementById('srpAdminEmailInput').value.trim(),'add')">Add Admin</button><button class="btn-rose" onclick="srpAdminManageEmail(document.getElementById('srpAdminEmailInput').value.trim(),'remove')">Remove Admin</button></div>${srpCloudAdminEmails.map(e => `<div class="row-between" style="margin-top:6px;"><span>${e}</span><span class="tag-pill">Authorized</span></div>`).join('')}</div>` : '');
@@ -7269,10 +7465,24 @@ function renderAdminSub(panel, idx) {
       }).join('') +
       (allSellers.length ? allSellers.map(s => `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>🏪 ${s.storeName} (${s.email})</strong><div class="muted">UPI: ${s.bankUpi || 'Not set'} • Pending Payout: ₹${s.payoutBalance}</div></div><button class="btn-emerald" onclick="adminSettleSellerPayout('${escAttr(s.key)}','',true)">Settle Payout</button></div>`).join('') : '<div class="info-card muted">No sellers registered yet.</div>');
   } else if (idx === 21) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dailySales = allOrders.filter(o => o.date === todayStr).reduce((s, o) => s + Number(o.total || 0), 0);
     const totalComm = allOrders.reduce((s, o) => s + Number(o.commission || 0), 0);
     const totalGmv = allOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+    const refundsTotal = allOrders.filter(o => String(o.status).includes('Refunded') || String(o.status).includes('Cancelled')).reduce((s, o) => s + Number(o.total || 0), 0);
+    const pendingPayouts = allSellers.reduce((s, x) => s + Number(x.payoutBalance || 0) + Number(x.heldBalance || 0), 0);
+    const netRevenue = Math.max(0, totalGmv - refundsTotal);
     const cats = [...new Set(state.products.map(p => p.category))];
-    body = `<div class="info-card"><h3>Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Admin Commission: ₹${totalComm.toLocaleString('en-IN')}</h3><p class="muted">Orders: ${allOrders.length} • Products: ${state.products.length} • Sellers: ${allSellers.length} • Users: ${allUsers.length}</p></div>` +
+    body = `<div class="info-card"><h3>💼 Business Finance Dashboard</h3>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px;font-size:12px;">
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Today's Sales</span><div><strong>₹${dailySales.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Net Revenue</span><div><strong>₹${netRevenue.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Admin Commission</span><div><strong>₹${totalComm.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Refunds Total</span><div><strong>₹${refundsTotal.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Pending Seller Payouts</span><div><strong>₹${pendingPayouts.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Est. Platform Profit</span><div><strong>₹${Math.max(0, totalComm).toLocaleString('en-IN')}</strong></div></div>
+      </div>
+      <p class="muted" style="margin-top:6px;">Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Orders: ${allOrders.length} • Sellers: ${allSellers.length} • Users: ${allUsers.length}</p></div>` +
       allSellers.map(s => {
         const sProds = state.products.filter(p => p.sellerId === s.key);
         const sRev = allOrders.reduce((sum, o) => sum + ((o.items || []).filter(it => sProds.some(sp => sp.id === it.id)).reduce((a, it) => a + (it.price * it.qty), 0)), 0);
@@ -7280,7 +7490,10 @@ function renderAdminSub(panel, idx) {
       }).join('') +
       cats.map(c => `<div class="info-card row-between"><strong>${c}</strong><span class="tag-pill">${state.products.filter(p=>p.category===c).length} SKUs</span></div>`).join('');
   } else if (idx === 22) {
-    body = state.products.map(p => `<div class="info-card row-between"><div><span>${p.name} (${(p.reviews||[]).length} reviews)</span><div class="muted" style="font-size:11px;">Seller: ${p.sellerId || 'Platform'}</div></div><span class="tag-pill">${p.rating}★</span></div>`).join('');
+    body = state.products.map(p => `<div class="info-card">
+      <div class="row-between"><strong>${p.name} (${(p.reviews||[]).length} reviews)</strong><span class="tag-pill">${p.rating}★</span></div>
+      ${(p.reviews || []).slice(0, 3).map((r, ri) => `<div class="row-between" style="margin-top:4px;font-size:11px;padding-top:4px;border-top:1px solid var(--border);"><span>${r.user}: "${String(r.text||'').slice(0,45)}" ${r.hidden?'(Hidden)':''}</span><button class="btn-sm-ghost" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.reviews[${ri}].hidden=!pr.reviews[${ri}].hidden;recordAdminAudit('Review Moderated','${p.id}',!pr.reviews[${ri}].hidden,pr.reviews[${ri}].hidden,'ops');saveState();renderSubsection('admin',22);">${r.hidden?'Show':'Hide'}</button></div>`).join('')}
+    </div>`).join('');
   } else if (idx === 23) {
     const arr = state.admin.blockedUsers || [];
     body = `<div class="info-card"><select id="admBlkPick" onchange="if(this.value)document.getElementById('admBlkInp').value=this.value;"><option value="">-- Quick pick user/seller to block --</option>${allUsers.map(u=>`<option value="${escAttr(u.email)}">${u.name} (${u.email} - ${u.role})</option>`).join('')}</select><input id="admBlkInp" placeholder="Block user/seller email, phone, or name..." style="margin-top:6px;" /><button class="btn-rose" style="margin-top:6px;" onclick="const v=document.getElementById('admBlkInp').value.trim();if(v){state.admin.blockedUsers=state.admin.blockedUsers||[];if(!state.admin.blockedUsers.includes(v))state.admin.blockedUsers.push(v);saveState();renderSubsection('admin',23);showToast('Blocked '+v);}">Block</button></div>` +
