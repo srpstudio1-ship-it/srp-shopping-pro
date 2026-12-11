@@ -2093,7 +2093,8 @@ async function srpHydrateCloudAccount(session){
   if(sr.data){const d=sr.data;state.seller=Object.assign({},state.seller,{storeName:d.store_name,gstin:d.gstin,bankUpi:d.bank_upi,holidayMode:d.holiday_mode,payoutBalance:Number(d.payout_balance||0),suspended:d.suspended,tempRemoved:d.temp_removed,needsReapproval:d.needs_reapproval,kyc:Object.assign({},state.seller.kyc||{},d.kyc_data||{},{verified:d.verified,allowedCategories:d.allowed_categories||[],pendingCategoryRequest:d.pending_category_request||null})});}
   const ur=await c.from('srp_user_state').select('state_data').eq('user_id',au.id).maybeSingle();if(ur.error)throw ur.error;
   if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.walletBalance=Number(profile.wallet_balance||0);const wt=await c.from('srp_wallet_transactions').select('*').eq('user_id',au.id).order('created_at',{ascending:false});if(wt.error)throw wt.error;state.walletTransactions=(wt.data||[]).map(x=>({id:x.id,type:x.transaction_type,amount:Number(x.amount),note:x.note,date:new Date(x.created_at).toLocaleDateString('en-IN'),utr:x.reference}));state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role});}
-  if(profile.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.orders=Array.isArray(so.data)?so.data:[];}\n  const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
+  if(state.user.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.sellerOrders=Array.isArray(so.data)?so.data:[];}
+  const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
   (products.data||[]).forEach(row=>{const p=Object.assign({},row.product_data||{},{pendingApproval:!row.is_approved,sellerRemoved:!row.is_visible});const i=state.products.findIndex(x=>x.id===row.id);if(i>=0)state.products[i]=Object.assign({},state.products[i],p);else state.products.push(p);});
   const adminCheck=await c.rpc('srp_is_admin');if(adminCheck.error)throw adminCheck.error;srpIsPlatformAdmin=adminCheck.data===true;
   if(srpIsPlatformAdmin){const ad=await c.from('srp_admin_data').select('data').eq('singleton',true).maybeSingle();if(ad.error)throw ad.error;if(ad.data&&ad.data.data)state.admin=Object.assign({},state.admin,ad.data.data);await srpAdminLoadDirectory();}
@@ -2107,8 +2108,9 @@ async function srpPersistAccountCloud(){
  try{
   const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),full_name:state.user.name||'',phone:state.user.phone||'',needs_reapproval:!!state.user.needsReapproval,reapproval_requested:!!state.user.reapprovalRequested,loyalty_coins:Number(state.user.coins||0),profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
   const p=await c.from('srp_profiles').upsert(profile,{onConflict:'user_id'});if(p.error)throw p.error;
-  if(profile.role==='seller'){const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
+  if(state.user.role==='seller'){const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)throw roleRes.error;const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
   const u=await c.from('srp_user_state').upsert({user_id:user.id,state_data:srpAccountSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(u.error)throw u.error;
+  if(state.user.role==='seller'){for(const product of state.products.filter(p=>p.sellerId===state.activeAccountKey))await srpPersistProduct(product);for(const order of (state.sellerOrders||[]).filter(o=>['Packed','Shipped','Delivered'].includes(o.status)))await srpSellerUpdateOrderStatus(order.id,order.status,true);}
   if(srpIsPlatformAdmin){const a=await c.from('srp_admin_data').upsert({singleton:true,data:state.admin,updated_at:new Date().toISOString()},{onConflict:'singleton'});if(a.error)throw a.error;const pub=Object.assign({},state.admin);delete pub.password;delete pub.geminiApiKey;delete pub.supabaseAnonKey;const x=await c.from('srp_store_settings').upsert({singleton:true,settings:pub,updated_at:new Date().toISOString()},{onConflict:'singleton'});if(x.error)throw x.error;}
   localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
  }catch(e){console.error('SRP cloud save failed:',e);if(typeof showToast==='function')showToast('Cloud save failed: '+(e.message||'check connection'));}finally{srpCloudSyncBusy=false;}
@@ -2131,6 +2133,13 @@ async function srpAdminUserAction(userId,action){
 async function srpPersistProduct(product){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {data:{user}}=await c.auth.getUser();if(!user)return;
  const {error}=await c.from('srp_products').upsert({id:product.id,seller_id:product.sellerId?user.id:null,product_data:product,is_approved:!product.pendingApproval,is_visible:!product.sellerRemoved&&!product.categoryBlocked,updated_at:new Date().toISOString()},{onConflict:'id'});if(error)showToast('Product cloud publish failed: '+error.message);
+}
+async function srpSellerUpdateOrderStatus(orderId,status,quiet){
+ const c=srpCloudClient();if(!c||!state.activeAccountKey)return;
+ const {error}=await c.rpc('srp_seller_update_order_status',{p_order_id:orderId,p_status:status});
+ if(error){if(!quiet)showToast('Seller order update failed: '+error.message);return;}
+ const o=(state.sellerOrders||[]).find(x=>String(x.id)===String(orderId));if(o)o.status=status;
+ if(!quiet){showToast('Seller order marked '+status);renderSubsection('seller',status==='Packed'?5:4);}
 }
 async function srpPersistOrder(order){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {error}=await c.rpc('srp_create_order',{p_order_id:order.id,p_order_data:order});if(error)showToast('Order cloud sync failed: '+error.message);
@@ -3728,6 +3737,7 @@ function confirmWalletCheckoutOrder() {
     return showToast(`Insufficient SRP Wallet (₹${state.walletBalance}). Please add money or pay via UPI!`);
   }
   state.walletBalance -= t.grandTotal;
+  srpApplyWalletDelta(-t.grandTotal,'Order Payment via Wallet','ORD-'+Date.now());
   state.walletTransactions.unshift({ id: 'ORD-' + Date.now(), type: 'DEBIT', amount: t.grandTotal, note: 'Order Payment via Wallet', date: new Date().toLocaleDateString('en-IN') });
   finalizeCheckoutOrder(t, 'SRP Wallet Verified', 'Confirmed (Wallet Paid)', '');
 }
@@ -3760,7 +3770,6 @@ function submitUpiCheckoutOrder() {
     isOrderPayment: true
   };
   state.pendingDeposits.unshift(dep);
-  srpPersistPayment(dep, 'pending-order');
   finalizeCheckoutOrder(t, `UPI (${utrs.join('+')})`, 'Pending Payment Verification', dep.id);
   notifyAdminNewPayment(dep);
 }
@@ -3791,6 +3800,7 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
   };
   state.orders.unshift(order);
   srpPersistOrder(order);
+  if(linkedDepId){const payment=state.pendingDeposits.find(x=>x.id===linkedDepId);if(payment)srpPersistPayment(payment,order.id);}
   state.seller.payoutBalance += (t.grandTotal - t.adminCommission);
   pushAppNotification(`Order #${order.id} ${statusLabel}`, `₹${t.grandTotal} • ${order.items.map(i=>i.name).join(', ')} • OTP: ${order.otp}`);
   saveState();
@@ -5204,6 +5214,7 @@ function saveSellerKycAndRequest() {
   if (address.length < 6 || !/^\d{6}$/.test(pincode) || !kycState) return showToast('Enter full Registered Address, 6-digit Pincode & State.');
   if (!chosen.length) return showToast('Select at least 1 product category!');
 
+  state.user.role = 'seller';
   state.seller.storeName = storeName;
   state.seller.gstin = gstin;
   state.seller.bankUpi = bankUpi;
@@ -5261,7 +5272,7 @@ function renderSellerSub(panel, idx) {
   } else if (idx === 3) {
     body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){state.products.find(x=>x.id==='${p.id}').price=v;saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}">Save</button></div></div>`).join('');
   } else if (idx === 4 || idx === 5) {
-    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address}</div></div><button class="btn-sm-primary" onclick="const ord=state.orders.find(x=>x.id==='${o.id}');ord.status='${idx===4?'Shipped':'Packed'}';saveState();renderOrders();renderSubsection('seller',${idx});showToast('Order #${o.id} marked ${idx===4?'Shipped':'Packed'}');">${idx===4?'Mark Shipped':'Generate Label'}</button></div>`).join('');
+    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address}</div></div><button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${o.id}','${idx===4?'Shipped':'Packed'}');">${idx===4?'Mark Shipped':'Generate Label'}</button></div>`).join('');
   } else if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
     const gmv = state.orders.reduce((s, o) => s + o.total, 0);
     const tcs = Math.round(gmv * 0.01);
@@ -5436,7 +5447,7 @@ function approveUtrDeposit(depId, approve) {
       pushAppNotification('Order Payment Confirmed!', `Your ₹${d.amount} UPI payment (UTR: ${normUtr}) is verified. Order is confirmed!`);
       showToast(`₹${d.amount} Order Payment confirmed!`);
     } else {
-      state.walletBalance += d.amount;\n      srpApplyWalletDelta(d.amount,'Verified UPI deposit','PAY-'+d.id);
+      state.walletBalance += d.amount;
       state.walletTransactions.unshift({
         id: 'CR-' + Date.now(),
         type: 'CREDIT',
