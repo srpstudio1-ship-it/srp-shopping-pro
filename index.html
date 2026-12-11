@@ -4584,6 +4584,8 @@ function finalizeCheckoutOrder(t, payMethodLabel, statusLabel, linkedDepId) {
   };
   if (t.grandTotal >= 15000) flagFraudAlert('High-Value Order Check', `Order #${order.id} for ₹${t.grandTotal} by ${order.customerEmail || 'Guest'}`, order.id);
   state.orders.unshift(order);
+  state.admin.bills = state.admin.bills || {};
+  state.admin.bills[order.id] = { urgentFee: 0, shippingFee: Number(order.shipping || 0), discount: Number(order.discount || 0), extraAdj: 0, note: '', updatedAt: new Date().toLocaleString('en-IN') };
   srpPersistOrder(order);
   if(linkedDepId){const payment=state.pendingDeposits.find(x=>x.id===linkedDepId);if(payment)srpPersistPayment(payment,order.id).catch(e=>console.warn('Payment cloud sync skipped:',e&&e.message||e));}
   const netPool = Math.max(0, t.grandTotal - t.adminCommission);
@@ -4646,6 +4648,8 @@ function placeOrder(subtotal, discount, extra, commission, total) {
     address: addr ? addr.line : 'Jaipur, India'
   };
   state.orders.unshift(order);
+  state.admin.bills = state.admin.bills || {};
+  state.admin.bills[order.id] = { urgentFee: 0, shippingFee: Number(order.shipping || 0), discount: Number(order.discount || 0), extraAdj: 0, note: '', updatedAt: new Date().toLocaleString('en-IN') };
   state.user.coins += Math.max(10, Math.round(total * 0.02));
   const cartNet = Math.max(0, total - commission);
   creditSellerEarningsOnOrder(order, items, cartNet, commission);
@@ -4913,6 +4917,21 @@ function checkLowStockAndAlerts(items) {
       state.admin.logs.unshift(`Low Stock (${p.stock}): ${p.name}`);
     }
   });
+}
+
+function sendExternalOrderAlert(orderId, channel) {
+  const ord = findPlatformOrderById(orderId);
+  if (!ord) return showToast('Order not found');
+  const msg = `SRP Shopping Order #${ord.id}: Status is ${ord.status}. Total: Rs.${ord.total}.${ord.trackingId ? ' Tracking (' + (ord.courier || 'India Post') + '): ' + ord.trackingId : ''}`;
+  if (channel === 'whatsapp') {
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  } else if (channel === 'email') {
+    const to = encodeURIComponent(ord.customerEmail || '');
+    window.open(`mailto:${to}?subject=${encodeURIComponent('SRP Order #' + ord.id + ' Update')}&body=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  } else {
+    copyText(msg);
+  }
+  showToast('Order update prepared for ' + channel.toUpperCase());
 }
 
 function downloadStoreBackupJson() {
@@ -5256,7 +5275,7 @@ function renderOrders() {
         ${bill && bill.urgentFee > 0 ? `<div class="muted" style="font-size:11.5px;">• Urgent Delivery Fee (Admin): ₹${bill.urgentFee}</div>` : ''}
       </div>
       ${(o.sellerFulfillments && o.sellerFulfillments.length > 1) ? `<div class="info-card" style="margin:6px 0;padding:6px 8px;font-size:11px;"><strong>🏪 Seller-Wise Fulfilment (${o.sellerFulfillments.length} Sellers)</strong>${o.sellerFulfillments.map(f=>`<div class="row-between" style="margin-top:3px;"><span>${f.sellerKey} (${f.items.length} item)</span><span class="tag-pill">${f.status}</span></div>`).join('')}</div>` : ''}
-      ${(o.statusHistory && o.statusHistory.length) ? `<div class="muted" style="font-size:10.5px;margin:4px 0;">🕒 Latest: ${o.statusHistory[0].status} (${o.statusHistory[0].at})</div>` : ''}
+      ${(o.statusHistory && o.statusHistory.length) ? `<details style="margin:4px 0;font-size:11px;"><summary class="muted" style="cursor:pointer;">🕒 Order Status History (${o.statusHistory.length}) — Latest: ${o.statusHistory[0].status}</summary><div style="margin-top:4px;padding-left:8px;border-left:2px solid var(--border);">${o.statusHistory.map(h=>`<div class="muted" style="font-size:10.5px;margin:2px 0;"><b>${h.status}</b> • ${h.note || ''} • ${h.at} (${h.by || 'System'})</div>`).join('')}</div></details>` : ''}
       ${trkHtml}
       <div class="row-between" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
         <strong>Total: ₹${(bill ? bill.grandTotal : o.total).toLocaleString('en-IN')} <span class="muted">(Comm: ₹${o.commission})</span></strong>
@@ -7188,6 +7207,8 @@ function renderAdminSub(panel, idx) {
           <div style="display:flex;gap:6px;margin-top:6px;">
             <input id="admTrkNote_${escAttr(o.id)}" value="${escAttr(o.trackingNote || '')}" placeholder="Shipment checkpoint (e.g. Dispatched Jaipur NSH)" style="flex:1;" />
             <button class="btn-sm-primary" onclick="adminUpdateOrderTracking('${escAttr(o.id)}')">Save Tracking</button>
+            <button class="btn-sm-ghost" onclick="sendExternalOrderAlert('${escAttr(o.id)}','whatsapp')">WA Alert</button>
+            <button class="btn-sm-ghost" onclick="sendExternalOrderAlert('${escAttr(o.id)}','email')">Email Alert</button>
           </div>
           ${(o.sellerFulfillments && o.sellerFulfillments.length) ? `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border);font-size:11px;"><strong>Seller-Wise Fulfilment:</strong>${o.sellerFulfillments.map(f=>`<div class="row-between" style="margin-top:4px;"><span>${f.sellerKey} (₹${f.subtotal})</span><select style="width:auto;padding:3px 6px;font-size:11px;" onchange="adminUpdateSellerFulfillment('${escAttr(o.id)}','${escAttr(f.sellerKey)}',this.value)">${['Placed','Confirmed','Packed','Shipped','Delivered','Cancelled'].map(st=>`<option ${f.status===st?'selected':''}>${st}</option>`).join('')}</select></div>`).join('')}</div>` : ''}
         </div>`;
