@@ -4222,9 +4222,10 @@ function extractUpiAmounts(rawText, expectedAmt) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const context = [lines[i - 1] || '', line, lines[i + 1] || ''].join(' ');
+    const lineHasStrongPaymentLabel = strongPaymentPattern.test(line);
     const hasStrongPaymentLabel = strongPaymentPattern.test(context);
     const hasPaymentLabel = paymentLabelPattern.test(context);
-    const isExcludedOnly = excludedPattern.test(line) && !hasStrongPaymentLabel;
+    const isExcludedOnly = excludedPattern.test(line) && !lineHasStrongPaymentLabel;
 
     // Strip phone numbers, UTR-sized digit runs, dates and times before reading
     // unlabelled amounts. The currency-marked path still reads the actual amount.
@@ -4242,10 +4243,12 @@ function extractUpiAmounts(rawText, expectedAmt) {
       const prefix = line.slice(Math.max(0, match.index - 30), match.index);
       const nearby = prefix + ' ' + line.slice(match.index, currencyPattern.lastIndex + 20);
       let score = 60;
-      if (strongPaymentPattern.test(context)) score += 100;
+      if (lineHasStrongPaymentLabel) score += 100;
+      else if (hasStrongPaymentLabel) score += 45;
       else if (hasPaymentLabel) score += 60;
-      if (/amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid/i.test(context)) score += 25;
-      if (excludedPattern.test(nearby) && !strongPaymentPattern.test(context)) score -= 80;
+      if (/amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid/i.test(line)) score += 25;
+      if (excludedPattern.test(line) && !lineHasStrongPaymentLabel) score -= 120;
+      if (excludedPattern.test(nearby) && !lineHasStrongPaymentLabel) score -= 40;
       recordAmount(match[1], score, line);
     }
 
