@@ -3470,6 +3470,7 @@ async function runMultiPassOcrForFile(file, expectedAmt) {
       rep.primaryMismatch = rep.amountMatched ? null : topAmount;
       rep.ambiguous = false;
       rep.detectedAmounts = [topAmount].concat((rep.detectedAmounts || []).filter(n => Number(n) !== topAmount));
+      rep.passedAll = rep.amountMatched && !!rep.payeeMatched && !!rep.isSuccess && !rep.isFailed && !rep.utrUsed;
       rep.amountSource = topAmountResult.source;
       rep.topAmountRaw = topAmountResult.raw;
     } else {
