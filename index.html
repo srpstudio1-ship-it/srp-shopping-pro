@@ -4228,17 +4228,17 @@ function extractTopRupeeAmount(rawText) {
     .filter(Boolean);
 
   const amountToken = '(?:\\d{1,3}(?:,\\d{2,3})+|\\d{1,6})(?:\\.\\d{1,2})?';
-  const standaloneAmountRe = new RegExp('^\\s*(' + amountToken + ')\\s*$');
-  const currencyAmountRe = new RegExp('(?:₹|rs\\.?|inr)\\s*[:=-]?\\s*(' + amountToken + ')(?![\\d,])', 'i');
-  const rupeeMarkerRe = /(?:₹|rs\\.?|inr)/i;
+  const standaloneAmountRe = /^\s*((?:\d{1,3}(?:,\d{2,3})+|\d{1,6})(?:\.\d{1,2})?)\s*$/;
+  const currencyAmountRe = /(?:₹|rs\.?|inr)\s*[:=-]?\s*((?:\d{1,3}(?:,\d{2,3})+|\d{1,6})(?:\.\d{1,2})?)(?![\d,])/i;
+  const rupeeMarkerRe = /(?:₹|rs\.?|inr)/i;
 
   function parseTopAmount(token) {
     // OCR commonly reads 0 as O and 1 as I/l in the large amount glyph.
     const corrected = String(token || '')
       .replace(/[Oo]/g, '0')
       .replace(/[Il|]/g, '1')
-      .replace(/[\\s,]/g, '');
-    if (!/^\\d{1,6}(?:\\.\\d{1,2})?$/.test(corrected)) return 0;
+      .replace(/[\s,]/g, '');
+    if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(corrected)) return 0;
     const value = Number(corrected);
     return Number.isFinite(value) && value > 0 && value <= 100000
       ? Math.round(value * 100) / 100 : 0;
@@ -4248,18 +4248,15 @@ function extractTopRupeeAmount(rawText) {
   // to the top payment-summary section of the original screenshot.
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const marker = rupeeMarkerRe.exec(line);
-    if (!marker) continue;
-
-    const afterMarker = line.slice(marker.index + marker[0].length)
-      .replace(/^\\s*[:=-]?\\s*/, '');
-    const sameLine = afterMarker.match(new RegExp('^(' + amountToken + ')(?![\\d,])'));
-    if (sameLine) {
-      const amount = parseTopAmount(sameLine[1]);
+    const marked = line.match(currencyAmountRe);
+    if (marked) {
+      const amount = parseTopAmount(marked[1]);
       if (amount) return { amount, source: 'top-rupee-same-line', raw: line };
     }
 
-    // On some payment screens the rupee glyph and amount are on separate lines.
+    if (!rupeeMarkerRe.test(line)) continue;
+
+    // On some UPI screens the rupee glyph and amount appear on separate lines.
     for (let j = i + 1; j <= Math.min(i + 2, lines.length - 1); j++) {
       const next = lines[j];
       const nextAmount = next.match(standaloneAmountRe);
@@ -4267,15 +4264,14 @@ function extractTopRupeeAmount(rawText) {
         const amount = parseTopAmount(nextAmount[1]);
         if (amount) return { amount, source: 'top-rupee-next-line', raw: next };
       }
-      if (rupeeMarkerRe.test(next) || /\\b(?:paid|sent|debited|balance|utr|transaction|date|time)\\b/i.test(next)) break;
+      if (rupeeMarkerRe.test(next) || /\b(?:paid|sent|debited|balance|utr|transaction|date|time)\b/i.test(next)) break;
     }
   }
 
-  // Fallback when OCR fails to recognize the rupee glyph, but reads the
-  // prominent payment label and its amount in the top summary.
+  // Fallback when OCR misreads the ₹ glyph but reads the prominent paid label.
   for (let i = 0; i < lines.length; i++) {
-    if (!/\\b(?:amount\\s*paid|paid\\s*amount|you\\s*paid|total\\s*paid)\\b/i.test(lines[i])) continue;
-    const sameLine = lines[i].match(/(?:amount\\s*paid|paid\\s*amount|you\\s*paid|total\\s*paid)\\s*[:=-]?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{1,6})(?:\\.\\d{1,2})?)/i);
+    if (!/\b(?:amount\s*paid|paid\s*amount|you\s*paid|total\s*paid)\b/i.test(lines[i])) continue;
+    const sameLine = lines[i].match(/(?:amount\s*paid|paid\s*amount|you\s*paid|total\s*paid)\s*[:=-]?\s*((?:\d{1,3}(?:,\d{2,3})+|\d{1,6})(?:\.\d{1,2})?)/i);
     if (sameLine) {
       const amount = parseTopAmount(sameLine[1]);
       if (amount) return { amount, source: 'top-paid-label', raw: lines[i] };
