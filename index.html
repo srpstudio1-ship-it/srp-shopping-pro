@@ -4197,8 +4197,9 @@ function extractUpiAmounts(rawText, expectedAmt) {
     .filter(Boolean);
 
   const candidateMap = new Map();
-  const moneyPattern = /(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)/g;
-  const currencyPattern = /(?:₹|rs\.?|inr)\s*[:\-]?\s*(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)/gi;
+  const moneyToken = String.raw`(?:\d{1,3}(?:[,\\s]\d{2,3})+|\d{1,6})(?:\.\d{1,2})?`;
+  const moneyPattern = new RegExp(moneyToken + '(?![\\d,])', 'g');
+  const currencyPattern = new RegExp(String.raw`(?:₹|rs\\.?|inr)\\s*[:\\-]?\\s*(${moneyToken})(?![\\d,])`, 'gi');
   const paymentLabelPattern = /(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount|amount)\s*(?:is|of|:|-)?/i;
   const strongPaymentPattern = /(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount)/i;
   const excludedPattern = /\b(?:utr|transaction\s*id|txn\s*id|reference|ref(?:erence)?\s*(?:no|number|id)|mobile|phone|account|ifsc|date|time|balance|cashback|reward|points|gst|fee|charges|limit)\b/i;
@@ -4251,7 +4252,7 @@ function extractUpiAmounts(rawText, expectedAmt) {
     // Labels such as "Paid", "Amount", or "Transaction amount" sometimes
     // have the number on the same line without a readable ₹/Rs symbol.
     if (!isExcludedOnly) {
-      const labelMatch = safeLine.match(/(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount|amount)\s*(?:is|of|:|-)?\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:[,\s]\d{2,3})*(?:\.\d{1,2})?|\d{1,6}(?:\.\d{1,2})?)/i);
+      const labelMatch = safeLine.match(new RegExp(String.raw`(?:amount\\s*(?:paid|sent|debited|transferred)|you\\s+paid|total\\s+paid|paid|sent|debited|transferred|transfer\\s+amount|payment\\s+amount|transaction\\s+amount|amount)\\s*(?:is|of|:|-)?\\s*(?:₹|rs\\.?|inr)?\\s*(${moneyToken})(?![\\d,])`, 'i'));
       if (labelMatch) {
         const label = labelMatch[0];
         const score = /amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid/i.test(label) ? 150 : 110;
