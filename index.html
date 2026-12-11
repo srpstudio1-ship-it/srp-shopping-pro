@@ -2118,6 +2118,21 @@ async function applySupabaseSession(session) {
   return true;
 }
 
+function clearSrpActiveAccount() {
+  if (state.activeAccountKey) saveState();
+  state.activeAccountKey = '';
+  state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
+  state.walletBalance = 0;
+  state.walletTransactions = [];
+  state.orders = [];
+  state.cart = [];
+  state.wishlist = [];
+  state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
+  updateBadges();
+  updateNotifBadge();
+  updateAuthHeaderBtn();
+}
+
 function initSrpSupabaseAuth() {
   const client = getSrpSupabaseClient();
   if (!client) {
@@ -2129,6 +2144,8 @@ function initSrpSupabaseAuth() {
     if (session && ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) {
       // Defer app-state writes so they never run inside Supabase's auth callback lock.
       Promise.resolve().then(() => applySupabaseSession(session));
+    } else if (event === 'SIGNED_OUT') {
+      Promise.resolve().then(() => clearSrpActiveAccount());
     }
   });
 
@@ -2138,10 +2155,19 @@ function initSrpSupabaseAuth() {
       if (/refresh token|invalid grant/i.test(error.message || '')) {
         await client.auth.signOut({ scope: 'local' }).catch(() => {});
       }
+      clearSrpActiveAccount();
       return;
     }
-    if (data && data.session) await applySupabaseSession(data.session);
-  }).catch(error => console.warn('Supabase session initialization failed:', error));
+    if (data && data.session) {
+      await applySupabaseSession(data.session);
+    } else {
+      // Do not trust an old app-only local login when Supabase has no valid session.
+      clearSrpActiveAccount();
+    }
+  }).catch(error => {
+    console.warn('Supabase session initialization failed:', error);
+    clearSrpActiveAccount();
+  });
 }
 
 async function forgotAuthPassword() {
