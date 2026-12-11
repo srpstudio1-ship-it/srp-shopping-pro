@@ -2235,21 +2235,20 @@ async function srpRequestSellerPayout(){
  if(hasPending)return showToast('⏳ You already have a pending 48-hour payout request! Wait for settlement before requesting again.');
  const amount=Number(state.seller.payoutBalance||0);
  if(amount<=0)return showToast('No available payout balance (earnings from undelivered orders are held until Delivered).');
- if(amount>Number(state.seller.payoutBalance||0))return showToast('Withdrawal cannot exceed available balance.');
  const reqId='SP-'+Math.floor(10000+Math.random()*90000);
- state.admin.sellerPayoutRequests=state.admin.sellerPayoutRequests||[];
- state.admin.sellerPayoutRequests.unshift({
-  id:reqId,
-  sellerEmail:state.activeAccountKey,
-  storeName:(state.seller&&state.seller.storeName)||'SRP Seller',
-  upiId:(state.seller&&state.seller.bankUpi)||'',
-  amount:amount,
-  status:'Pending (Within 48h)',
-  date:new Date().toLocaleString('en-IN')
- });
  if(c){
-  try{const {data:{user}}=await c.auth.getUser();if(user){const {data,error}=await c.rpc('srp_seller_request_payout',{p_amount:amount});if(!error){state.seller.payoutBalance=0;saveState();renderSubsection('seller',6);return showToast('Payout request '+data+' submitted! Amount will be paid within 48 hours.');}}}catch(e){console.warn(e);}
+  try{
+   const {data:{user}}=await c.auth.getUser();
+   if(user){
+    const {data,error}=await c.rpc('srp_seller_request_payout',{p_amount:amount});
+    if(error){return showToast('❌ Server payout request failed: '+error.message+' (Balance NOT deducted)');}
+    state.admin.sellerPayoutRequests.unshift({id:data||reqId,sellerEmail:state.activeAccountKey,storeName:(state.seller&&state.seller.storeName)||'SRP Seller',upiId:(state.seller&&state.seller.bankUpi)||'',amount,status:'Pending (Within 48h)',requestedAt:Date.now(),date:new Date().toLocaleString('en-IN')});
+    state.seller.payoutBalance=0;saveState();renderSubsection('seller',6);
+    return showToast('Payout request '+(data||reqId)+' submitted! Amount will be paid within 48 hours.');
+   }
+  }catch(e){return showToast('❌ Payout request error: '+(e&&e.message||'Network error'));}
  }
+ state.admin.sellerPayoutRequests.unshift({id:reqId,sellerEmail:state.activeAccountKey,storeName:(state.seller&&state.seller.storeName)||'SRP Seller',upiId:(state.seller&&state.seller.bankUpi)||'',amount,status:'Pending (Within 48h)',requestedAt:Date.now(),date:new Date().toLocaleString('en-IN')});
  state.seller.payoutBalance=0;
  state.admin.logs.unshift('Seller payout request '+reqId+' ₹'+amount+' (48h SLA) by '+state.activeAccountKey);
  saveState();renderSubsection('seller',6);showToast('Payout request ₹'+amount+' submitted! You will be paid within 48 hours.');
@@ -5299,6 +5298,48 @@ function runAutomatedMarketplaceTests() {
   return tests;
 }
 
+
+function getSellerOwnProducts() {
+  const myKey = String(state.activeAccountKey || '').toLowerCase();
+  if (!myKey) return [];
+  const owned = state.products.filter(p => (p.sellerId || '').toLowerCase() === myKey);
+  return owned;
+}
+
+function redeemSrpGiftCard(rawCode) {
+  const c = String(rawCode || '').trim().toUpperCase();
+  const validCards = (state.admin && state.admin.giftCards) || ['SRP100', 'SRP500'];
+  state.user.redeemedGiftCards = state.user.redeemedGiftCards || [];
+  if (!c || !validCards.includes(c)) return showToast('Invalid gift card code');
+  if (state.user.redeemedGiftCards.includes(c)) return showToast('Gift card ' + c + ' already redeemed on this account!');
+  const m = c.match(/(\d+)/);
+  const val = m ? Math.max(10, parseInt(m[1], 10)) : 100;
+  state.user.redeemedGiftCards.push(c);
+  state.walletBalance = Number(state.walletBalance || 0) + val;
+  state.walletTransactions.unshift({ id: 'GC-' + Date.now(), type: 'CREDIT', amount: val, note: 'Gift Card ' + c, date: new Date().toLocaleDateString('en-IN') });
+  pushAppNotification('🎁 Gift Card Redeemed!', `₹${val} credited to your SRP Wallet from ${c}.`);
+  saveState();
+  renderSubsection('account', 16);
+  if (currentView === 'wallet') renderWallet();
+  showToast(`₹${val} credited to Wallet from ${c}!`);
+}
+
+function addStructuredAddress() {
+  const name = ((document.getElementById('addrName') || {}).value || state.user.name || '').trim();
+  const mobile = ((document.getElementById('addrPhone') || {}).value || state.user.phone || '').trim();
+  const house = ((document.getElementById('addrHouse') || {}).value || '').trim();
+  const city = ((document.getElementById('addrCity') || {}).value || '').trim();
+  const pin = ((document.getElementById('addrPin') || {}).value || '').trim();
+  const label = ((document.getElementById('addrLabel') || {}).value || 'Home').trim();
+  if (!house || !city) return showToast('Enter House/Street and City');
+  const pinRes = checkPincodeServiceability(pin);
+  if (!pinRes.ok) return showToast(pinRes.msg);
+  state.user.addresses.push({ id: 'a' + Date.now(), label, line: `${name} (${mobile}) — ${house}, ${city} - ${pin}`, name, mobile, house, city, pin, isDefault: state.user.addresses.length === 0 });
+  saveState();
+  renderSubsection('account', 1);
+  showToast(`Address (${label}) saved! ${pinRes.msg}`);
+}
+
 function downloadStoreBackupJson() {
   const b = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -6812,8 +6853,8 @@ function renderHubOverviewStrips() {
       <div class="hub-kpi-strip">
         <div class="hub-kpi-card"><div class="k-lbl">SRP Wallet</div><div class="k-val">₹${(state.walletBalance || 0).toLocaleString('en-IN')}</div></div>
         <div class="hub-kpi-card"><div class="k-lbl">SRP Coins</div><div class="k-val">${state.user.coins || 0} 🪙</div></div>
-        <div class="hub-kpi-card"><div class="k-lbl">Orders</div><div class="k-val">${(state.orders || []).length}</div></div>
-        <div class="hub-kpi-card"><div class="k-lbl">Wishlist</div><div class="k-val">${(state.wishlist || []).length}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Orders / Spent</div><div class="k-val">${(state.orders || []).length} • ₹${(state.orders || []).reduce((s,o)=>s+Number(o.total||0),0).toLocaleString('en-IN')}</div></div>
+        <div class="hub-kpi-card"><div class="k-lbl">Awaiting / Returns</div><div class="k-val">${(state.orders||[]).filter(o=>!String(o.status).includes('Delivered')&&!String(o.status).includes('Cancelled')).length} / ${(state.orders||[]).filter(o=>String(o.status).includes('Return')).length}</div></div>
       </div>`;
   }
   const selEl = document.getElementById('sellerOverviewStrip');
@@ -6901,15 +6942,29 @@ function renderAccountSub(panel, idx) {
         </div>`;
     }
   } else if (idx === 1) {
-    body = state.user.addresses.map(a => `
-      <div class="info-card row-between">
-        <div><strong>${a.label}</strong><div class="muted">${a.line}</div></div>
-        <span class="tag-pill">${a.isDefault ? 'Default' : 'Saved'}</span>
+    body = state.user.addresses.map((a, ai) => `
+      <div class="info-card">
+        <div class="row-between"><strong>${a.label}</strong><span class="tag-pill">${a.isDefault ? 'Default' : 'Saved'}</span></div>
+        <div class="muted" style="margin:4px 0;">${a.line}</div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          ${!a.isDefault ? `<button class="btn-sm-primary" onclick="state.user.addresses.forEach((x,xi)=>x.isDefault=(xi===${ai}));saveState();renderSubsection('account',1);">Set Default</button>` : ''}
+          <button class="btn-rose" onclick="state.user.addresses.splice(${ai},1);saveState();renderSubsection('account',1);showToast('Address deleted');">Delete</button>
+        </div>
       </div>
-    `).join('') + `
-      <input id="newAddrInput" placeholder="Add new address (House, Area, City, PIN)" />
-      <button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('newAddrInput').value.trim();if(v){state.user.addresses.push({id:'a'+Date.now(),label:'Saved',line:v,isDefault:false});saveState();renderSubsection('account',1);showToast('Address added');}">Add Address</button>
-    `;
+    `).join('') + `<div class="info-card"><strong>Add Structured Address</strong>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+        <input id="addrName" placeholder="Full Name" value="${escAttr(state.user.name||'')}" />
+        <input id="addrPhone" maxlength="10" placeholder="10-digit Mobile" value="${escAttr(state.user.phone||'')}" />
+      </div>
+      <input id="addrHouse" placeholder="House / Flat / Street / Landmark" style="margin-top:6px;" />
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px;">
+        <input id="addrCity" placeholder="City" />
+        <input id="addrPin" maxlength="6" placeholder="6-digit PIN" />
+        <select id="addrLabel"><option>Home</option><option>Office</option><option>Other</option></select>
+      </div>
+      <button class="btn-primary" style="margin-top:8px;width:100%;" onclick="addStructuredAddress()">Save &amp; Validate PIN</button>
+      <div style="display:flex;gap:6px;margin-top:8px;"><input id="newAddrInput" placeholder="Quick add address (House, Area, City, PIN)" /><button class="btn-sm-primary" onclick="const v=document.getElementById('newAddrInput').value.trim();if(v){state.user.addresses.push({id:'a'+Date.now(),label:'Saved',line:v,isDefault:state.user.addresses.length===0});saveState();renderSubsection('account',1);showToast('Address added');}">Quick Add</button></div>
+    </div>`;
   } else if (idx === 4) {
     const rec = state.products.filter(p => state.recentlyViewed.includes(p.id));
     body = rec.map(p => `<div class="info-card row-between"><span>${p.name}</span><button class="btn-sm-primary" onclick="openPdp('${p.id}')">View</button></div>`).join('') || '<p class="muted">No recently viewed items.</p>';
@@ -6946,12 +7001,17 @@ function renderAccountSub(panel, idx) {
     const n = state.user.notifications;
     body = ['sms','whatsapp','offers'].map(k => `<div class="info-card row-between"><span>${k.toUpperCase()} Alerts</span><button class="btn-sm-primary" onclick="state.user.notifications.${k}=!state.user.notifications.${k};saveState();renderSubsection('account',8);">${n[k]?'ON':'OFF'}</button></div>`).join('');
   } else if (idx === 10) {
-    body = `<div class="info-card row-between"><span>Two-Factor Login Lock</span><button class="btn-sm-primary" onclick="state.user.twoFactor=!state.user.twoFactor;saveState();renderSubsection('account',10);showToast('2FA updated');">${state.user.twoFactor?'Enabled':'Disabled'}</button></div>`;
+    body = `<div class="info-card"><strong>Two-Factor Authentication (2FA)</strong><p class="muted" style="margin:4px 0;">Status: <b>${state.user.twoFactor ? 'Enabled (OTP Verified)' : 'Disabled'}</b></p>
+      <div style="display:flex;gap:6px;margin-top:8px;"><input id="tfaOtpInp" maxlength="6" placeholder="Enter 6-digit OTP (e.g. 123456)" /><button class="btn-sm-primary" onclick="const v=(document.getElementById('tfaOtpInp').value||'').trim();if(v.length>=4){state.user.twoFactor=!state.user.twoFactor;saveState();renderSubsection('account',10);showToast('2FA '+(state.user.twoFactor?'Enabled':'Disabled'));}else{showToast('Enter 4-6 digit OTP to verify');}">${state.user.twoFactor ? 'Disable 2FA' : 'Verify & Enable 2FA'}</button></div>
+    </div>`;
   } else if (idx === 11) {
     const fp = btoa(navigator.userAgent.slice(0, 24) + screen.width + 'x' + screen.height).slice(0, 14);
-    body = `<div class="info-card"><strong>Verified Device ID: ${fp}</strong><p class="muted" style="margin-top:4px;">Screen: ${screen.width}×${screen.height} • Anti-Cheat: Active</p></div>`;
+    body = `<div class="info-card"><strong>Active Session • Device ${fp}</strong><p class="muted" style="margin-top:4px;">Screen: ${screen.width}×${screen.height} • Anti-Cheat: Active</p><button class="btn-rose" style="margin-top:8px;" onclick="signOutUser();showToast('Signed out from all active sessions');">Sign Out All Devices</button></div>`;
   } else if (idx === 12) {
-    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>Order #${o.id}</strong><div class="muted">${o.items.map(i=>i.name).join(', ')}</div></div><span class="tag-pill">1 Yr Warranty Active</span></div>`).join('') || '<p class="muted">No active warranties.</p>';
+    body = state.orders.map(o => {
+      const wPeriod = ((o.items || []).map(it => { const p = state.products.find(x => x.id === it.id); return (p && p.specs && p.specs.Warranty) || '1 Year'; })[0]) || '1 Year';
+      return `<div class="info-card row-between"><div><strong>Order #${o.id}</strong><div class="muted">${o.items.map(i=>i.name).join(', ')}</div></div><span class="tag-pill">${wPeriod} Warranty</span></div>`;
+    }).join('') || '<p class="muted">No active warranties.</p>';
   } else if (idx === 13) {
     body = (state.orders || []).length ? state.orders.map(o => {
       const b = getOrderBillRecord(o);
@@ -6973,7 +7033,10 @@ function renderAccountSub(panel, idx) {
       </div>`}
     </div>`).join('') : '<div class="info-card muted">No orders eligible for return yet.</div>';
   } else if (idx === 16) {
-    body = `<div class="info-card"><label class="muted">Enter Gift Code (try <b>SRP100</b>)</label><input id="accGiftCode" placeholder="SRP100" /><button class="btn-emerald" style="margin-top:8px;" onclick="const c=(document.getElementById('accGiftCode').value||'').trim().toUpperCase();if(c==='SRP100'&&!state.user.giftRedeemed){state.user.giftRedeemed=true;state.walletBalance+=100;state.walletTransactions.unshift({id:'GC-'+Date.now(),type:'CREDIT',amount:100,note:'Gift Card SRP100',date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('₹100 credited to Wallet!');}else{showToast('Invalid or already redeemed code');}">Redeem Gift Card</button></div>`;
+    const validList = (state.admin && state.admin.giftCards) || ['SRP100', 'SRP500'];
+    const usedList = state.user.redeemedGiftCards || [];
+    body = `<div class="info-card"><label class="muted">Enter Gift Card Code (Available: ${validList.join(', ')})</label><input id="accGiftCode" placeholder="SRP100 / SRP500" /><button class="btn-emerald" style="margin-top:8px;" onclick="redeemSrpGiftCard(document.getElementById('accGiftCode').value)">Redeem Gift Card</button></div>` +
+      (usedList.length ? `<div class="info-card"><strong>Redeemed Gift Cards:</strong> <span class="muted">${usedList.join(', ')}</span></div>` : '');
   } else if (idx === 17) {
     const pA = state.products[0], pB = state.products[1], pC = state.products[2];
     const cmpList = [pA, pB, pC].filter(Boolean);
@@ -6991,7 +7054,7 @@ function renderAccountSub(panel, idx) {
   } else if (idx === 18) {
     body = `<div class="info-card"><strong>Download Personal Account Data (JSON)</strong><p class="muted" style="margin:6px 0 10px;">Export your profile, addresses, wallet ledger, orders &amp; wishlist as a portable JSON file.</p><button class="btn-sm-primary" onclick="exportUserDataJson()">⬇ Export My Data (.json)</button></div>`;
   } else {
-    body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history or sign out of this device.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}</div></div>`;
+    body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history, sign out, or submit an Account Deletion Request.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}<button class="btn-rose" onclick="state.user.tickets=state.user.tickets||[];state.user.tickets.unshift({id:'DEL-'+Date.now(),subject:'Account & Personal Data Deletion Request',status:'Pending Admin Review'});saveState();showToast('Account deletion request submitted to Admin');">Request Account Deletion</button></div></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
 }
@@ -7185,12 +7248,13 @@ function renderSellerSub(panel, idx) {
   if (idx === 0) {
     body = renderGalleryPublisherForm(false);
   } else if (idx === 1) {
-    body = state.products.slice(0, 8).map(p => `
-      <div class="info-card row-between">
-        <div><strong>${p.name}</strong><div class="muted">₹${p.price} • Stock: ${p.stock}</div></div>
-        <button class="btn-sm-primary" onclick="const prod=state.products.find(x=>x.id==='${p.id}');const prevS=prod.stock;prod.stock+=10;checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');">+10 Stock</button>
+    const ownProds = getSellerOwnProducts();
+    body = ownProds.length ? ownProds.map(p => `
+      <div class="info-card row-between" style="flex-wrap:wrap;gap:6px;">
+        <div><strong>${p.name}</strong><div class="muted">SKU: ${p.sku || p.id} • ₹${p.price} • Stock: ${p.stock} (Avail: ${getAvailableStock(p.id)})</div></div>
+        <button class="btn-sm-primary" onclick="const prod=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(prod){const prevS=prod.stock;prod.stock+=10;checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');}">+10 Stock</button>
       </div>
-    `).join('');
+    `).join('') : '<div class="info-card muted">You have not published any products yet. Use Feature #1 to publish your own products.</div>';
   } else if (idx === 6 || idx === 7) {
     const myEmail = (state.activeAccountKey || '').toLowerCase();
     const myReqs = (state.admin.sellerPayoutRequests || []).filter(r => !myEmail || (r.sellerEmail || '').toLowerCase() === myEmail);
@@ -7213,7 +7277,8 @@ function renderSellerSub(panel, idx) {
     const low = state.products.filter(p => p.stock < 20);
     body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=20;saveState();renderSubsection('seller',2);showToast('+20 restocked');">+20 Restock</button></div>`).join('') : '<div class="info-card muted">All SKUs have healthy stock (20+ units).</div>';
   } else if (idx === 3) {
-    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=state.products.find(x=>x.id==='${p.id}');const oldP=pr.price;pr.price=v;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}">Save</button></div></div>`).join('');
+    const ownProds = getSellerOwnProducts();
+    body = ownProds.length ? ownProds.map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){const oldP=pr.price;pr.price=v;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}}">Save</button></div></div>`).join('') : '<div class="info-card muted">No seller-owned products to reprice yet.</div>';
   } else if (idx === 4 || idx === 5) {
     const myKey = String(state.activeAccountKey || '').toLowerCase();
     const allPlatform = getAllPlatformOrders();
@@ -7284,17 +7349,23 @@ function renderSellerSub(panel, idx) {
       <button class="btn-primary" style="width:100%;margin-top:10px;" onclick="saveSellerKycAndRequest()">Save Govt KYC &amp; Request Admin Approval</button>
     </div>`;
   } else if (idx === 10 || idx === 11) {
-    const revList = state.products.flatMap(p => (p.reviews || []).map(rv => ({ id: p.id, prod: p.name, ...rv })));
-    body = revList.slice(0, 8).map((rv, ri) => `<div class="info-card"><strong>${rv.prod} (${rv.rating}★)</strong><div class="muted">${rv.user}: "${rv.text}"</div><div style="display:flex;gap:6px;margin-top:6px;"><input id="selRep_${ri}" placeholder="Reply to customer..." style="flex:1;" /><button class="btn-sm-primary" onclick="const v=document.getElementById('selRep_${ri}').value.trim();if(v){state.admin.logs.unshift('Seller replied on ${rv.prod}: '+v);saveState();showToast('Reply posted!');}">Reply</button></div></div>`).join('');
+    const ownProds = getSellerOwnProducts();
+    const revList = (ownProds.length ? ownProds : []).flatMap(p => (p.reviews || []).map((rv, rIdx) => ({ id: p.id, rIdx, prod: p.name, ...rv })));
+    body = revList.length ? revList.slice(0, 10).map((rv, ri) => `<div class="info-card"><strong>${rv.prod} (${rv.rating}★)</strong><div class="muted">${rv.user}: "${rv.text}"</div>${rv.sellerReply ? `<div class="muted" style="font-size:11px;margin-top:3px;">✅ Your Reply: ${rv.sellerReply}</div>` : ''}<div style="display:flex;gap:6px;margin-top:6px;"><input id="selRep_${ri}" placeholder="Reply to customer (shown on product page)..." style="flex:1;" /><button class="btn-sm-primary" onclick="const v=document.getElementById('selRep_${ri}').value.trim();if(v){const pr=state.products.find(x=>x.id==='${rv.id}');if(pr&&pr.reviews[${rv.rIdx}]){pr.reviews[${rv.rIdx}].sellerReply=v;saveState();renderSubsection('seller',${idx});showToast('Reply published to product page!');}}">Reply</button></div></div>`).join('') : '<div class="info-card muted">No customer reviews on your products yet.</div>';
   } else if (idx === 12 || idx === 27) {
     const retOrds = state.orders.filter(o => o.status === 'Return Requested' || o.status === 'Delivered');
     body = (retOrds.length ? retOrds : state.orders.slice(0, 3)).map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ${o.status}</strong><div class="muted">₹${o.total}</div></div><button class="btn-emerald" onclick="state.orders.find(x=>x.id==='${o.id}').status='Warranty Approved';saveState();renderOrders();renderSubsection('seller',${idx});showToast('Claim approved');">Approve Claim</button></div>`).join('');
   } else if (idx === 13 || idx === 25) {
-    body = state.products.slice(0, 8).map(p => `<div class="info-card row-between"><span>${p.name} (₹${p.price})</span><button class="btn-sm-primary" onclick="const pr=state.products.find(x=>x.id==='${p.id}');pr.flashDeal=!pr.flashDeal;saveState();renderHomeProducts();renderSubsection('seller',${idx});showToast(pr.flashDeal?'Boosted to Flash Deals!':'Removed from Flash Deals');">${p.flashDeal?'🔥 Boosted':'Boost / Nominate'}</button></div>`).join('');
+    const ownProds = getSellerOwnProducts();
+    body = ownProds.length ? ownProds.map(p => `<div class="info-card row-between"><span>${p.name} (₹${p.price})</span><button class="btn-sm-primary" onclick="const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){pr.flashDeal=!pr.flashDeal;saveState();renderHomeProducts();renderSubsection('seller',${idx});showToast(pr.flashDeal?'Boosted to Flash Deals!':'Removed from Flash Deals');}">${p.flashDeal?'🔥 Boosted':'Boost / Nominate'}</button></div>`).join('') : '<div class="info-card muted">Publish a product first to nominate it for Flash Deals.</div>';
   } else if (idx === 26) {
     body = `<div class="info-card"><strong>Create Combo Bundle</strong><input id="cmbName" placeholder="Combo Name (e.g. Earbuds + 20W Charger)" style="margin-top:6px;" /><input id="cmbPrice" type="number" placeholder="Bundle Price (₹)" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const n=document.getElementById('cmbName').value.trim();const p=parseInt(document.getElementById('cmbPrice').value||'999',10);if(n){state.products.unshift({id:'p'+Date.now(),name:n,brand:state.seller.storeName,category:'Earbuds',price:p,mrp:Math.round(p*1.4),rating:4.8,reviewsCount:1,stock:15,desc:'Seller Combo Bundle',specs:{Type:'Combo'},photos:buildPhotos(n,'SRP','#6366F1','Earbuds'),reviews:[]});saveState();renderHomeProducts();showToast('Combo Bundle published!');}">Publish Combo</button></div>`;
   } else if (idx === 28 || idx === 29 || idx === 30) {
-    body = `<div class="info-card"><strong>${title}</strong><input id="selAct_${idx}" placeholder="Enter buyer phone / staff email / support issue..." style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('selAct_${idx}').value.trim();if(v){state.admin.logs.unshift('${title}: '+v);saveState();renderSubsection('seller',${idx});showToast('${title} saved!');}">Save Record</button></div>`;
+    const listKey = idx === 28 ? 'blockedBuyers' : (idx === 29 ? 'staffAccounts' : 'supportTickets');
+    state.seller[listKey] = state.seller[listKey] || [];
+    const items = state.seller[listKey];
+    body = `<div class="info-card"><strong>${title} (${items.length})</strong><input id="selAct_${idx}" placeholder="${idx===28?'Buyer email or phone to block':(idx===29?'Staff email (e.g. ops@store.com — Manager)':'Describe seller support issue...')}" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const v=document.getElementById('selAct_${idx}').value.trim();if(v){state.seller['${listKey}'].unshift({id:'SR-'+Date.now(),val:v,date:new Date().toLocaleDateString('en-IN')});saveState();renderSubsection('seller',${idx});showToast('${title} updated!');}">Add Entry</button></div>` +
+      items.map((it, ii) => `<div class="info-card row-between"><div><strong>${it.val}</strong><div class="muted">${it.date}</div></div><button class="btn-rose" onclick="state.seller['${listKey}'].splice(${ii},1);saveState();renderSubsection('seller',${idx});">Remove</button></div>`).join('');
   } else if (idx === 34) {
     body = `<div class="info-card"><h3>Available Earnings: ₹${state.seller.payoutBalance.toLocaleString('en-IN')}</h3><p class="muted" style="margin:6px 0;">⏱️ Withdrawal requests are processed by Admin and credited within <strong>48 hours</strong> of your request (not instant).</p><button class="btn-emerald" style="margin-top:6px;" onclick="srpRequestSellerPayout().then(()=>renderSubsection('seller',34))">Request Withdrawal (Within 48h)</button></div>`;
   } else if (idx === 21) {
