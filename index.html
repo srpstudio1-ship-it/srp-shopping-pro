@@ -2078,9 +2078,9 @@ function getSrpSupabaseClient() {
 
 /* ================= SRP SHARED MULTI-ACCOUNT CLOUD LAYER ================= */
 let srpCloudSyncTimer = null, srpCloudSyncBusy = false, srpCloudHydrating = false;
-let srpIsPlatformAdmin = false, srpCloudUsers = [], srpCloudSellers = [], srpCloudPayments = [];
+let srpIsPlatformAdmin = false, srpCloudUsers = [], srpCloudSellers = [], srpCloudPayments = [], srpCloudOrders = [];
 function srpCloudClient(){return getSrpSupabaseClient();}
-function srpAccountSnapshot(){return {orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:state.pendingDeposits||[],usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},cartPrefs:state.cartPrefs||{}};}
+function srpAccountSnapshot(){return {orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:(state.pendingDeposits||[]).map(d=>{const x=Object.assign({},d);delete x.screenshots;delete x.screenshotDataUrl;return x;}),usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},cartPrefs:state.cartPrefs||{}};}
 async function srpHydrateCloudAccount(session){
  const c=srpCloudClient(),au=session&&session.user;if(!c||!au||!au.id)return;srpCloudHydrating=true;
  try{
@@ -2094,6 +2094,7 @@ async function srpHydrateCloudAccount(session){
   const ur=await c.from('srp_user_state').select('state_data').eq('user_id',au.id).maybeSingle();if(ur.error)throw ur.error;
   if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.walletBalance=Number(profile.wallet_balance||0);const wt=await c.from('srp_wallet_transactions').select('*').eq('user_id',au.id).order('created_at',{ascending:false});if(wt.error)throw wt.error;state.walletTransactions=(wt.data||[]).map(x=>({id:x.id,type:x.transaction_type,amount:Number(x.amount),note:x.note,date:new Date(x.created_at).toLocaleDateString('en-IN'),utr:x.reference}));state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role});}
   if(state.user.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.sellerOrders=Array.isArray(so.data)?so.data:[];}
+  const ownPayments=await c.from('srp_payments').select('payment_id,status').eq('user_id',au.id);if(ownPayments.error)throw ownPayments.error;(ownPayments.data||[]).forEach(row=>{const d=state.pendingDeposits.find(x=>x.id===row.payment_id);if(d)d.status=row.status;});
   const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
   (products.data||[]).forEach(row=>{const p=Object.assign({},row.product_data||{},{pendingApproval:!row.is_approved,sellerRemoved:!row.is_visible});const i=state.products.findIndex(x=>x.id===row.id);if(i>=0)state.products[i]=Object.assign({},state.products[i],p);else state.products.push(p);});
   const adminCheck=await c.rpc('srp_is_admin');if(adminCheck.error)throw adminCheck.error;srpIsPlatformAdmin=adminCheck.data===true;
@@ -2119,9 +2120,9 @@ async function srpAdminLoadDirectory(){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return;
  const [u,s,p,o]=await Promise.all([c.from('srp_profiles').select('*').order('created_at',{ascending:false}),c.from('srp_seller_profiles').select('*').order('updated_at',{ascending:false}),c.from('srp_payments').select('*').order('created_at',{ascending:false}),c.from('srp_orders').select('*').order('created_at',{ascending:false})]);
  if(u.error)throw u.error;if(s.error)throw s.error;if(p.error)throw p.error;if(o.error)throw o.error;
- srpCloudUsers=u.data||[];srpCloudSellers=s.data||[];srpCloudOrders=o.data||[];
+ srpCloudUsers=u.data||[];srpCloudSellers=s.data||[];srpCloudOrders=(o.data||[]).map(row=>Object.assign({},row.order_data||{},{id:row.order_id,status:row.status,customerId:row.customer_id}));
  srpCloudPayments=await Promise.all((p.data||[]).map(async row=>{
-  const d=Object.assign({},row.payment_data||{},{id:row.payment_id,status:row.status,amount:Number(row.amount),orderId:row.order_id});
+  const d=Object.assign({},row.payment_data||{},{id:row.payment_id,status:row.status,amount:Number(row.amount),orderId:row.order_id,userId:row.user_id});
   const paths=d.proofPaths||[];const urls=[];
   for(const path of paths){const signed=await c.storage.from('srp-payment-proofs').createSignedUrl(path,1800);if(!signed.error&&signed.data)urls.push(signed.data.signedUrl);}
   if(urls.length){d.screenshots=urls;d.screenshotDataUrl=urls[0];}
@@ -3756,13 +3757,14 @@ function renderCheckoutOcrBox(expectedAmt) {
   `;
 }
 
-function confirmWalletCheckoutOrder() {
+async function confirmWalletCheckoutOrder() {
   const t = calcCheckoutTotals();
   if (state.walletBalance < t.grandTotal) {
     return showToast(`Insufficient SRP Wallet (₹${state.walletBalance}). Please add money or pay via UPI!`);
   }
-  state.walletBalance -= t.grandTotal;
-  srpApplyWalletDelta(-t.grandTotal,'Order Payment via Wallet','ORD-'+Date.now());
+  const newBalance=await srpApplyWalletDelta(-t.grandTotal,'Order Payment via Wallet','ORD-'+Date.now());
+  if(newBalance===null)return;
+  state.walletBalance=Number(newBalance);
   state.walletTransactions.unshift({ id: 'ORD-' + Date.now(), type: 'DEBIT', amount: t.grandTotal, note: 'Order Payment via Wallet', date: new Date().toLocaleDateString('en-IN') });
   finalizeCheckoutOrder(t, 'SRP Wallet Verified', 'Confirmed (Wallet Paid)', '');
 }
@@ -5507,7 +5509,7 @@ function renderAdminSub(panel, idx) {
   if (idx === 0) {
     body = `<div class="info-card"><label class="muted">Platform Admin Commission Rate (%)</label><input type="number" id="admCommInput" value="${state.admin.commissionRate}" min="0" max="50" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.commissionRate=Math.max(0,Math.min(50,parseFloat(document.getElementById('admCommInput').value)||8));saveState();showToast('Commission updated to '+state.admin.commissionRate+'%');">Update Commission %</button></div>`;
   } else if (idx === 1) {
-    const pend = state.pendingDeposits.concat((srpCloudPayments||[]).filter(p=>!state.pendingDeposits.some(d=>d.id===p.payment_id)).map(p=>Object.assign({},p.payment_data||{},{id:p.payment_id,status:p.status,amount:Number(p.amount)})));
+    const pend = (srpCloudPayments||[]).concat(state.pendingDeposits.filter(d=>!(srpCloudPayments||[]).some(p=>p.id===d.id)));
     const alertPanel = `
       <div class="info-card" style="margin-bottom:10px;border-color:rgba(99,102,241,0.35);">
         <div class="row-between" style="flex-wrap:wrap;gap:6px;">
@@ -5577,7 +5579,7 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 5) {
     body = renderGalleryPublisherForm(true);
   } else if (idx === 6) {
-    body = state.orders.map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission})</strong><div class="muted">${o.status} • OTP: ${o.otp}</div></div><select style="width:auto;" onchange="state.orders.find(x=>x.id==='${o.id}').status=this.value;saveState();renderOrders();showToast('Order updated');">${['Pending Payment Verification','Confirmed (UPI Paid)','Confirmed (Wallet Paid)','Placed','Packed','Shipped','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('');
+    body = (srpCloudOrders||[]).map(o => `<div class="info-card row-between"><div><strong>#${o.id} • ₹${o.total} (Comm: ₹${o.commission})</strong><div class="muted">${o.status} • OTP: ${o.otp}</div></div><select style="width:auto;" onchange="state.orders.find(x=>x.id==='${o.id}').status=this.value;saveState();renderOrders();showToast('Order updated');">${['Pending Payment Verification','Confirmed (UPI Paid)','Confirmed (Wallet Paid)','Placed','Packed','Shipped','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('');
   } else if (idx === 7) {
     body = `<div class="info-card"><strong>${state.user.name}</strong><div class="muted">${state.user.phone} • ${state.user.email} • Wallet: ₹${state.walletBalance} • Coins: ${state.user.coins}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="state.user.coins+=50;saveState();renderSubsection('admin',7);showToast('+50 Coins awarded');">Award +50 Coins</button></div>`;
   } else if (idx === 8) {
