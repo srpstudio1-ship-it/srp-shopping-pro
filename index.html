@@ -2173,13 +2173,7 @@ async function srpApplyWalletDelta(delta,note,reference){
  if(error){showToast('Wallet cloud update failed: '+error.message);return null;}
  state.walletBalance=Number(data);return state.walletBalance;
 }
-async function srpAdminAdjustWallet(email,amount,note){
- const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
- const target=srpCloudUsers.find(x=>x.email===email);if(!target)return showToast('Select a registered user.');
- const {data,error}=await c.rpc('srp_admin_adjust_wallet',{p_user_id:target.user_id,p_amount:Number(amount),p_note:note||'Admin adjustment'});
- if(error)return showToast('Wallet adjustment failed: '+error.message);
- await srpAdminLoadDirectory();showToast('Wallet adjusted. New balance: ₹'+data);renderSubsection('admin',39);
-}
+
 
 async function srpRequestSellerPayout(){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return showToast('Sign in as a verified seller first.');
