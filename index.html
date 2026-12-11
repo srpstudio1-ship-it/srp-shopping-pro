@@ -1229,6 +1229,8 @@
     }
   </style>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <style>
     .login-form{width:100%;padding:8px 4px;color:var(--text);}
     .login-title{font-size:22px;font-weight:800;text-align:center;margin-bottom:14px;background:linear-gradient(90deg,#fff,#C4B5FD);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
@@ -2151,6 +2153,7 @@ async function applySupabaseSession(session) {
   if (profile.tempRemoved) { await srpSupabase.auth.signOut(); return showToast('Account temporarily removed by Admin.'); }
 
   state.activeAccountKey = email;
+  state.seller = JSON.parse(JSON.stringify(existing.seller || DEFAULT_STATE.seller));
   state.user = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.user)), profile, {
     name: profile.name || meta.display_name || email.split('@')[0],
     email,
@@ -2249,30 +2252,66 @@ async function signOutUser() {
   showToast('Signed out successfully!');
 }
 
-function adminApproveSellerRequest() {
-  if (!state.seller) state.seller = {};
-  if (!state.seller.kyc || typeof state.seller.kyc !== 'object') state.seller.kyc = {};
-  const kyc = state.seller.kyc;
+function adminRevokeSellerRequest(sellerKey) {
+  const account = sellerKey && state.accounts ? state.accounts[sellerKey] : null;
+  const seller = account && account.seller ? account.seller : state.seller;
+  if (!seller || !seller.kyc) return showToast('Seller account was not found.');
+  seller.kyc.verified = false;
+  if (account) account.seller = seller;
+  else state.seller = seller;
+  saveState();
+  renderSubsection('admin', 3);
+  showToast('Seller KYC revoked.');
+}
+
+function adminApproveSellerRequest(sellerKey) {
+  const account = sellerKey && state.accounts ? state.accounts[sellerKey] : null;
+  const seller = account && account.seller ? account.seller : state.seller;
+  if (!seller) return showToast('Seller account was not found.');
+  if (!seller.kyc || typeof seller.kyc !== 'object') seller.kyc = {};
+  const kyc = seller.kyc;
+  if (!kyc.submitted) return showToast('No submitted seller KYC request was found.');
+
   const categories = Array.isArray(kyc.pendingCategoryRequest) && kyc.pendingCategoryRequest.length
     ? kyc.pendingCategoryRequest.slice()
     : (Array.isArray(kyc.allowedCategories) ? kyc.allowedCategories.slice() : []);
+  if (!categories.length) return showToast('This seller has not requested any product categories.');
 
   kyc.verified = true;
   kyc.submitted = true;
   kyc.allowedCategories = categories;
   kyc.pendingCategoryRequest = null;
-  state.seller.needsReapproval = false;
+  seller.needsReapproval = false;
+  if (account) account.seller = seller;
+  else state.seller = seller;
+
+  // Unblock only this seller's products and only within the approved categories.
   state.products.forEach(product => {
-    if (product.sellerId && categories.includes(product.category)) product.categoryBlocked = false;
+    const belongsToSeller = sellerKey
+      ? product.sellerId === sellerKey || product.sellerEmail === sellerKey
+      : !product.sellerId || product.sellerId === state.activeAccountKey;
+    if (belongsToSeller && categories.includes(product.category)) product.categoryBlocked = false;
   });
 
-  pushAppNotification('Seller KYC Approved', 'Your Seller KYC request has been approved by Admin.');
+  if (sellerKey && state.accounts && state.accounts[sellerKey]) {
+    const sellerUser = state.accounts[sellerKey].user || {};
+    sellerUser.notifications = sellerUser.notifications || {};
+    state.accounts[sellerKey].notifications = state.accounts[sellerKey].notifications || [];
+    state.accounts[sellerKey].notifications.unshift({
+      id: 'N' + Date.now(),
+      title: 'Seller KYC Approved',
+      body: 'Your Seller KYC request has been approved by Admin.',
+      time: new Date().toLocaleString('en-IN'),
+      read: false
+    });
+  } else {
+    pushAppNotification('Seller KYC Approved', 'Your Seller KYC request has been approved by Admin.');
+  }
   saveState();
   renderHomeProducts();
   renderSubsection('admin', 3);
   showToast('✅ Seller KYC approved and saved!');
 }
-
 // ==================== ADMIN #51 & #52 SELLER / USER ACCOUNT CONTROL ====================
 function adminToggleSellerSuspend() {
   state.seller.suspended = !state.seller.suspended;
@@ -3339,7 +3378,7 @@ function renderCheckoutModal() {
         </div>
         <div class="muted" id="coLocStatus" style="margin-bottom:8px;color:#6EE7B7;">The map opens over India. Tap anywhere to drop a pin, drag it to the building entrance, or use your device GPS. Then get the street address and PIN code.</div>
         <div class="srp-map-search">
-          <input id="checkoutMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" />
+          <input id="checkoutMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchIndiaDeliveryPlace('checkout');}" />
           <button class="btn-sm-primary" onclick="searchIndiaDeliveryPlace('checkout')">Search</button>
         </div>
         <div id="checkoutMapSearchResults" class="srp-map-results" role="listbox"></div>
@@ -4773,7 +4812,7 @@ function renderAccountSub(panel, idx) {
       </div>
       <div class="muted" id="savedAddrLocStatus" style="margin:6px 0;">The map opens over India. Tap to drop a pin or use GPS, drag it to the delivery entrance, then get the address and 6-digit PIN code.</div>
       <div class="srp-map-search">
-        <input id="savedMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" />
+        <input id="savedMapSearch" type="search" placeholder="Search Indian address, area, landmark or PIN code" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();searchIndiaDeliveryPlace('saved');}" />
         <button class="btn-sm-primary" onclick="searchIndiaDeliveryPlace('saved')">Search</button>
       </div>
       <div id="savedMapSearchResults" class="srp-map-results" role="listbox"></div>
@@ -5318,21 +5357,33 @@ function renderAdminSub(panel, idx) {
           </div>
         </div>`).join('');
   } else if (idx === 3) {
-    // #4 Seller Govt KYC & Category Approvals
-    const kyc = state.seller.kyc || {};
-    const reqCats = kyc.pendingCategoryRequest || kyc.allowedCategories || [];
-    body = `
-      <div class="info-card">
-        <div class="row-between"><strong>Store: ${state.seller.storeName}</strong><span class="tag-pill ${kyc.verified?'':'tag-warn'}">${kyc.verified?'KYC Verified':'Needs Review'}</span></div>
-        <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • Mobile: <b>${kyc.phone || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${state.seller.gstin || 'N/A'}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b> • Udyam: <b>${kyc.udyam || 'N/A'}</b> • Bank/IFSC: <b>${kyc.bankAccount || 'N/A'} / ${kyc.ifsc || 'N/A'}</b> • Pin: <b>${kyc.pincode || 'N/A'}</b></p>
-        <p class="muted" style="margin-top:4px;">Address: ${kyc.address || 'N/A'}</p>
-        <p class="muted" style="margin-top:4px;">Currently Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
-        ${kyc.pendingCategoryRequest ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${kyc.pendingCategoryRequest.join(', ')}</b></p>` : ''}
-        <div style="display:flex;gap:8px;margin-top:10px;">
-          <button class="btn-emerald" onclick="adminApproveSellerRequest()">Approve KYC &amp; Categories</button>
-          <button class="btn-rose" onclick="state.seller.kyc.verified=false;saveState();renderSubsection('admin',3);showToast('Seller KYC Revoked');">Revoke KYC</button>
-        </div>
-      </div>`;
+    // #4 Seller Govt KYC & Category Approvals — list each seller account independently.
+    const sellerEntries = Object.entries(state.accounts || {}).filter(([key, acc]) =>
+      acc && acc.seller && acc.seller.kyc && acc.seller.kyc.submitted
+    );
+    const legacyPending = !sellerEntries.length && state.seller && state.seller.kyc && state.seller.kyc.submitted
+      ? [[state.activeAccountKey || 'current-seller', { seller: state.seller }]]
+      : [];
+    const requests = sellerEntries.length ? sellerEntries : legacyPending;
+    body = requests.length ? requests.map(([sellerKey, acc]) => {
+      const seller = acc.seller || {};
+      const kyc = seller.kyc || {};
+      const approved = !!kyc.verified;
+      const cats = Array.isArray(kyc.pendingCategoryRequest) ? kyc.pendingCategoryRequest : [];
+      return `
+        <div class="info-card">
+          <div class="row-between"><strong>Store: ${seller.storeName || 'Seller Store'}</strong><span class="tag-pill ${approved?'':'tag-warn'}">${approved?'KYC Verified': 'Needs Review'}</span></div>
+          <p class="muted" style="margin-top:6px;">Seller Login: <b>${sellerKey}</b></p>
+          <p class="muted" style="margin-top:6px;">Legal Name: <b>${kyc.legalName || 'N/A'}</b> • Mobile: <b>${kyc.phone || 'N/A'}</b> • PAN: <b>${kyc.pan || 'N/A'}</b> • GSTIN: <b>${seller.gstin || 'N/A'}</b> • Aadhaar Last 4: <b>${kyc.aadhaarLast4 || 'N/A'}</b> • Udyam: <b>${kyc.udyam || 'N/A'}</b> • Bank/IFSC: <b>${kyc.bankAccount || 'N/A'} / ${kyc.ifsc || 'N/A'}</b> • PIN: <b>${kyc.pincode || 'N/A'}</b></p>
+          <p class="muted" style="margin-top:4px;">Address: ${kyc.address || 'N/A'}</p>
+          <p class="muted" style="margin-top:4px;">Approved Categories: <b>${(kyc.allowedCategories||[]).join(', ') || 'None'}</b></p>
+          ${cats.length ? `<p style="margin-top:6px;color:#FCD34D;">Requested Categories: <b>${cats.join(', ')}</b></p>` : ''}
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            ${!approved ? `<button class="btn-emerald" onclick="adminApproveSellerRequest('${sellerKey.replace(/'/g, "\\'")}')">Approve KYC &amp; Categories</button>` : ''}
+            <button class="btn-rose" onclick="adminRevokeSellerRequest('${sellerKey.replace(/'/g, "\\'")}')">Revoke KYC</button>
+          </div>
+        </div>`;
+    }).join('') : '<div class="info-card"><strong>No seller KYC requests found.</strong><p class="muted" style="margin-top:5px;">A seller request will appear here after the seller submits their Govt KYC form on this browser.</p></div>';
   } else if (idx === 4) {
     const pendP = state.products.filter(p => p.pendingApproval);
     body = `<div class="info-card row-between"><span>Require Admin Approval for Seller Uploads</span><button class="btn-sm-primary" onclick="state.admin.requireProductApproval=!state.admin.requireProductApproval;saveState();renderSubsection('admin',4);">${state.admin.requireProductApproval ? 'ON' : 'OFF'}</button></div>` +
