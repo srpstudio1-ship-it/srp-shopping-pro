@@ -3646,14 +3646,16 @@ async function runMultiPassOcrForFile(file, expectedAmt) {
       crop.height=Math.max(160,Math.min(prep.passA.height,Math.round(prep.passA.height*fraction)));
       crop.getContext('2d').drawImage(prep.passA,0,0,prep.passA.width,crop.height,0,0,crop.width,crop.height);
       const result=await Tesseract.recognize(crop,'eng',{tessedit_pageseg_mode:11,preserve_interword_spaces:'1'});
-      const detected=extractTopRupeeAmount((result.data&&result.data.text)||'');
+      const detected=extractTopRupeeAmount((result.data&&result.data.text)||'',result.data,crop.height,crop.width);
       if(detected)topCandidates.push(detected);
     }
     if(topCandidates.length){
       const counts=new Map();topCandidates.forEach(x=>counts.set(Number(x.amount).toFixed(2),(counts.get(Number(x.amount).toFixed(2))||0)+1));
       const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
       const chosen=topCandidates.find(x=>Number(x.amount).toFixed(2)===ranked[0][0]);
-      topAmountResult=Object.assign({},chosen,{source:ranked[0][1]>1?'top-crop-consensus':chosen.source,confidenceVotes:ranked[0][1]});
+      // Do not auto-trust a one-off OCR guess. Require the same amount in at
+      // least two differently sized top crops; otherwise keep it for manual review.
+      if(ranked[0][1]>=2)topAmountResult=Object.assign({},chosen,{source:'top-crop-consensus',confidenceVotes:ranked[0][1]});
     }
 
     const r1 = await Tesseract.recognize(prep.passA, 'eng');
@@ -4519,6 +4521,43 @@ function extractTopRupeeAmount(rawText) {
         if (amount) return { amount, source: 'top-paid-label-next-line', raw: lines[j] };
       }
     }
+  }
+
+  // Last-resort visual-position fallback: many UPI apps render the large
+  // paid amount directly below the ₹ glyph, but English OCR often drops ₹.
+  // Use Tesseract's line bounding boxes so dates/UTRs elsewhere in the crop
+  // cannot win merely because they contain digits.
+  const ocrLines = arguments.length > 1 && arguments[1] && Array.isArray(arguments[1].lines)
+    ? arguments[1].lines : [];
+  const imageHeight = Number(arguments[2]) || 0;
+  const imageWidth = Number(arguments[3]) || 0;
+  const visualCandidates = [];
+  for (const item of ocrLines) {
+    const rawLine = String(item.text || '').trim();
+    if (!rawLine || /\\b(?:balance|utr|transaction|reference|date|time|phone|account|paid|sent|debited)\\b/i.test(rawLine)) continue;
+    const cleaned = rawLine.replace(/(?:₹|rs\\.?|inr)/ig, '').replace(/[₹,:=]/g, ' ').trim();
+    const m = cleaned.match(/^([0-9OoIl|]{1,3}(?:[, ]?[0-9OoIl|]{2,3})*|[0-9OoIl|]{1,6})(?:\\.([0-9OoIl|]{1,2}))?$/);
+    if (!m) continue;
+    const amount = parseTopAmount(m[0]);
+    if (!amount) continue;
+    const bb = item.bbox || {};
+    const top = Number(bb.y0), bottom = Number(bb.y1), left = Number(bb.x0), right = Number(bb.x1);
+    if (imageHeight && Number.isFinite(top) && top > imageHeight * 0.58) continue;
+    if (imageWidth && Number.isFinite(left) && Number.isFinite(right)) {
+      const center = (left + right) / 2;
+      if (center < imageWidth * 0.12 || center > imageWidth * 0.88) continue;
+    }
+    const height = Number.isFinite(bottom - top) ? bottom - top : 0;
+    const confidence = Math.max(0, Math.min(100, Number(item.confidence) || 0));
+    visualCandidates.push({ amount, raw: rawLine, height, confidence, top: Number.isFinite(top) ? top : 0 });
+  }
+  if (visualCandidates.length) {
+    visualCandidates.sort((a, b) =>
+      (b.height * 2 + b.confidence * 0.15 - b.top * 0.002) -
+      (a.height * 2 + a.confidence * 0.15 - a.top * 0.002)
+    );
+    const best = visualCandidates[0];
+    return { amount: best.amount, source: 'top-visual-numeric-line', raw: best.raw, confidence: best.confidence };
   }
 
   return null;
