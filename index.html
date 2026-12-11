@@ -2134,7 +2134,20 @@ async function srpPersistAccountCloud(){
    }else if(ins.error)throw ins.error;
   }
   if(state.user.needsReapproval&&state.user.reapprovalRequested){const rr=await c.rpc('srp_request_user_reapproval');if(rr.error)throw rr.error;}
-  if(state.user.role==='seller'){const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)throw roleRes.error;const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
+  if(state.user.role==='seller'){
+   const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)throw roleRes.error;
+   const se=state.seller||{},ky=se.kyc||{};
+   const sellerProfile={store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[]};
+   let r=await c.from('srp_seller_profiles').update(sellerProfile).eq('user_id',user.id).select('user_id').maybeSingle();
+   if(r.error)throw r.error;
+   if(!r.data){
+    const ins=await c.from('srp_seller_profiles').insert(Object.assign({user_id:user.id},sellerProfile)).select('user_id').single();
+    if(ins.error&&ins.error.code==='23505'){
+     const retry=await c.from('srp_seller_profiles').update(sellerProfile).eq('user_id',user.id);
+     if(retry.error)throw retry.error;
+    }else if(ins.error)throw ins.error;
+   }
+  }
   const u=await c.from('srp_user_state').upsert({user_id:user.id,state_data:srpAccountSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(u.error)throw u.error;
   if(state.user.role==='seller'){for(const product of state.products.filter(p=>p.sellerId===state.activeAccountKey))await srpPersistProduct(product);for(const order of (state.sellerOrders||[]).filter(o=>['Packed','Shipped','Delivered'].includes(o.status)))await srpSellerUpdateOrderStatus(order.id,order.status,true);}
   if(srpIsPlatformAdmin){const a=await c.from('srp_admin_data').upsert({singleton:true,data:state.admin,updated_at:new Date().toISOString()},{onConflict:'singleton'});if(a.error)throw a.error;const pub=Object.assign({},state.admin);delete pub.password;delete pub.geminiApiKey;delete pub.supabaseAnonKey;const x=await c.from('srp_store_settings').upsert({singleton:true,settings:pub,updated_at:new Date().toISOString()},{onConflict:'singleton'});if(x.error)throw x.error;}
