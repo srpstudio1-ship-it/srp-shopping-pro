@@ -1893,6 +1893,7 @@ function saveState() {
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     if (state.activeAccountKey && !srpCloudHydrating) { clearTimeout(srpCloudSyncTimer); srpCloudSyncTimer=setTimeout(()=>srpPersistAccountCloud(),650); }
+    if (srpIsPlatformAdmin && !srpCloudHydrating) { clearTimeout(window._srpAdminProductSync); window._srpAdminProductSync=setTimeout(()=>srpCloudSyncAdminProducts(),1200); }
     if (state.admin && state.admin.cloudSyncUrl) {
       clearTimeout(window._cloudPushT);
       window._cloudPushT = setTimeout(() => pushCloudSync(), 800);
@@ -2078,7 +2079,7 @@ function getSrpSupabaseClient() {
 
 /* ================= SRP SHARED MULTI-ACCOUNT CLOUD LAYER ================= */
 let srpCloudSyncTimer = null, srpCloudSyncBusy = false, srpCloudHydrating = false;
-let srpIsPlatformAdmin = false, srpCloudUsers = [], srpCloudSellers = [], srpCloudPayments = [], srpCloudOrders = [], srpCloudPayoutRequests = [];
+let srpIsPlatformAdmin = false, srpCloudUsers = [], srpCloudSellers = [], srpCloudPayments = [], srpCloudOrders = [], srpCloudPayoutRequests = [], srpCloudRequests = [], srpCloudAdminEmails = [], srpCloudUserStates = [];
 function srpCloudClient(){return getSrpSupabaseClient();}
 function srpAccountSnapshot(){return {orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:(state.pendingDeposits||[]).map(d=>{const x=Object.assign({},d);delete x.screenshots;delete x.screenshotDataUrl;return x;}),usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},cartPrefs:state.cartPrefs||{}};}
 async function srpHydrateCloudAccount(session){
@@ -2119,9 +2120,9 @@ async function srpPersistAccountCloud(){
 }
 async function srpAdminLoadDirectory(){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return;
- const [u,s,p,o,pr]=await Promise.all([c.from('srp_profiles').select('*').order('created_at',{ascending:false}),c.from('srp_seller_profiles').select('*').order('updated_at',{ascending:false}),c.from('srp_payments').select('*').order('created_at',{ascending:false}),c.from('srp_orders').select('*').order('created_at',{ascending:false}),c.from('srp_seller_payout_requests').select('*').order('created_at',{ascending:false})]);
- if(u.error)throw u.error;if(s.error)throw s.error;if(p.error)throw p.error;if(o.error)throw o.error;if(pr.error)throw pr.error;
- srpCloudUsers=u.data||[];srpCloudSellers=s.data||[];srpCloudPayoutRequests=pr.data||[];srpCloudOrders=(o.data||[]).map(row=>Object.assign({},row.order_data||{},{id:row.order_id,status:row.status,customerId:row.customer_id}));
+ const [u,s,p,o,pr,req,us,admins]=await Promise.all([c.from('srp_profiles').select('*').order('created_at',{ascending:false}),c.from('srp_seller_profiles').select('*').order('updated_at',{ascending:false}),c.from('srp_payments').select('*').order('created_at',{ascending:false}),c.from('srp_orders').select('*').order('created_at',{ascending:false}),c.from('srp_seller_payout_requests').select('*').order('created_at',{ascending:false}),c.from('srp_platform_requests').select('*').order('created_at',{ascending:false}),c.from('srp_user_state').select('*'),c.rpc('srp_admin_list_admins')]);
+ if(u.error)throw u.error;if(s.error)throw s.error;if(p.error)throw p.error;if(o.error)throw o.error;if(pr.error)throw pr.error;if(req.error)throw req.error;if(us.error)throw us.error;if(admins.error)throw admins.error;
+ srpCloudUsers=u.data||[];srpCloudSellers=s.data||[];srpCloudPayoutRequests=pr.data||[];srpCloudRequests=req.data||[];srpCloudUserStates=us.data||[];srpCloudAdminEmails=admins.data||[];srpCloudOrders=(o.data||[]).map(row=>Object.assign({},row.order_data||{},{id:row.order_id,status:row.status,customerId:row.customer_id}));
  srpCloudPayments=await Promise.all((p.data||[]).map(async row=>{
   const d=Object.assign({},row.payment_data||{},{id:row.payment_id,status:row.status,amount:Number(row.amount),orderId:row.order_id,userId:row.user_id});
   const paths=d.proofPaths||[];const urls=[];
@@ -2220,6 +2221,38 @@ async function srpAdminUpdateOrder(id,status){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
  const {error}=await c.rpc('srp_admin_update_order',{p_order_id:id,p_status:status});if(error)return showToast('Order update failed: '+error.message);
  await srpAdminLoadDirectory();renderSubsection('admin',6);showToast('Order status updated for all accounts.');
+}
+
+async function srpCloudSyncAdminProducts(){
+ if(!srpIsPlatformAdmin)return;
+ for(const product of (state.products||[])){await srpAdminPersistProduct(product);}
+}
+async function srpAdminBroadcast(title,body){
+ const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+ const {data,error}=await c.rpc('srp_admin_broadcast',{p_title:title,p_body:body});
+ if(error)return showToast('Broadcast failed: '+error.message);
+ showToast('Notification delivered to '+data+' active accounts.');
+}
+async function srpAdminResolveTicket(userId,ticketId){
+ const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+ const row=srpCloudUserStates.find(x=>x.user_id===userId);if(!row)return;
+ const data=Object.assign({},row.state_data||{}),user=Object.assign({},data.user||{});user.tickets=Array.isArray(user.tickets)?user.tickets:[];
+ const ticket=user.tickets.find(x=>x.id===ticketId);if(!ticket)return;
+ ticket.status='Resolved';data.user=user;
+ const {error}=await c.from('srp_user_state').update({state_data:data,updated_at:new Date().toISOString()}).eq('user_id',userId);
+ if(error)return showToast('Ticket update failed: '+error.message);
+ row.state_data=data;showToast('Customer ticket resolved.');renderSubsection('admin',16);
+}
+async function srpAdminRefundOrder(orderId){
+ const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+ const {data,error}=await c.rpc('srp_admin_refund_order',{p_order_id:orderId});
+ if(error)return showToast('Refund failed: '+error.message);
+ await srpAdminLoadDirectory();renderSubsection('admin',15);showToast('₹'+data+' wallet balance after refund.');
+}
+async function srpAdminManageEmail(email,action){
+ const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+ const {error}=await c.rpc('srp_admin_manage_admin',{p_email:email,p_action:action});if(error)return showToast('Admin access update failed: '+error.message);
+ await srpAdminLoadDirectory();renderSubsection('admin',19);showToast('Administrator access list updated.');
 }
 async function srpPersistPayment(dep,orderId){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;
@@ -5483,7 +5516,15 @@ function renderAdminHub() {
   renderFeatureScroller('admin');
 }
 
-function approveWalletRefundRequest(reqId, approve) {
+async function approveWalletRefundRequest(reqId, approve) {
+  if(!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+  const {error}=await srpCloudClient().rpc('srp_admin_review_wallet_refund',{p_request_id:reqId,p_approve:!!approve});
+  if(error)return showToast('Refund review failed: '+error.message);
+  await srpAdminLoadDirectory();
+  renderSubsection('admin',28);
+  showToast(approve?'Refund approved and wallet amount deducted.':'Refund declined; wallet amount retained.');
+  if(currentView==='wallet')renderWallet();
+  return;
   const req = (state.admin.walletRefundRequests || []).find(r => r.id === reqId);
   if (!req || req.status !== 'Pending Admin Review') return;
   if (approve) {
@@ -5572,6 +5613,35 @@ renderAdminSub=function(panel,idx){
   panel.innerHTML='<div class="sub-head"><span class="sub-title">Seller Payout Settlement</span><span class="tag-pill">'+srpCloudPayoutRequests.length+' requests</span></div>'+(srpCloudPayoutRequests.length?srpCloudPayoutRequests.map(r=>{const u=srpCloudUsers.find(x=>x.user_id===r.seller_id)||{};return '<div class="info-card"><strong>₹'+r.amount+' • '+(u.email||r.seller_id)+'</strong><div class="muted">'+r.request_id+' • '+r.status+'</div>'+(r.status==='Pending Admin Review'?'<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" onclick="srpAdminReviewPayout(\''+r.request_id+'\',true)">Mark Paid</button><button class="btn-rose" onclick="srpAdminReviewPayout(\''+r.request_id+'\',false)">Reject</button></div>':'')+'</div>';}).join(''):'<p class="muted">No payout requests yet.</p>');return;
  }
  srpRenderAdminSubLocalV2(panel,idx);
+};
+
+
+const srpRenderAdminSubLocalV3=renderAdminSub;
+renderAdminSub=function(panel,idx){
+ if(!srpIsPlatformAdmin)return srpRenderAdminSubLocalV3(panel,idx);
+ if(idx===15){
+  panel.innerHTML='<div class="sub-head"><span class="sub-title">All Customer Orders — Refund Desk</span><span class="tag-pill">'+srpCloudOrders.length+' orders</span></div>'+(srpCloudOrders.length?srpCloudOrders.map(o=>'<div class="info-card"><div class="row-between"><strong>#'+o.id+' • ₹'+o.total+'</strong><span class="tag-pill">'+o.status+'</span></div><div class="muted">'+(o.address||'')+'</div>'+(o.status==='Refunded to Wallet'||o.status==='Cancelled'?'':'<button class="btn-rose" style="margin-top:8px;" onclick="srpAdminRefundOrder(\''+o.id+'\')">Refund full amount to customer wallet</button>')+'</div>').join(''):'<p class="muted">No orders.</p>');return;
+ }
+ if(idx===16){
+  const rows=[];(srpCloudUserStates||[]).forEach(r=>{const tickets=(r.state_data&&r.state_data.user&&r.state_data.user.tickets)||[];tickets.forEach(t=>rows.push({userId:r.user_id,ticket:t}));});
+  panel.innerHTML='<div class="sub-head"><span class="sub-title">All Customer Support Tickets</span><span class="tag-pill">'+rows.length+' tickets</span></div>'+(rows.length?rows.map(x=>'<div class="info-card"><strong>'+x.ticket.id+' • '+x.ticket.subject+'</strong><div class="muted">'+x.userId+' • '+x.ticket.status+'</div>'+(x.ticket.status==='Resolved'?'':'<button class="btn-emerald" style="margin-top:8px;" onclick="srpAdminResolveTicket(\''+x.userId+'\',\''+x.ticket.id+'\')">Resolve</button>')+'</div>').join(''):'<p class="muted">No customer tickets found.</p>');return;
+ }
+ if(idx===17){
+  panel.innerHTML='<div class="info-card"><input id="admNotifTitle" placeholder="Notification title" /><textarea id="admNotifBody" rows="3" placeholder="Message to every active customer and seller" style="margin-top:8px;"></textarea><button class="btn-primary" style="margin-top:8px;" onclick="srpAdminBroadcast(document.getElementById(\'admNotifTitle\').value.trim(),document.getElementById(\'admNotifBody\').value.trim())">Broadcast to all accounts</button></div>';return;
+ }
+ if(idx===19){
+  panel.innerHTML='<div class="sub-head"><span class="sub-title">Secure Administrator Access</span><span class="tag-pill">'+srpCloudAdminEmails.length+' admins</span></div><div class="info-card"><input id="srpAdminEmailInput" type="email" placeholder="Administrator email address" /><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-emerald" onclick="srpAdminManageEmail(document.getElementById(\'srpAdminEmailInput\').value.trim(),\'add\')">Add Admin</button><button class="btn-rose" onclick="srpAdminManageEmail(document.getElementById(\'srpAdminEmailInput\').value.trim(),\'remove\')">Remove Admin</button></div></div>'+srpCloudAdminEmails.map(e=>'<div class="info-card row-between"><strong>'+e+'</strong><span class="tag-pill">Authorized</span></div>').join('');return;
+ }
+ if(idx===21){
+  const total=srpCloudOrders.reduce((n,o)=>n+Number(o.commission||0),0);
+  const cats=[...new Set(state.products.map(p=>p.category))];
+  panel.innerHTML='<div class="sub-head"><span class="sub-title">Marketplace-wide Revenue & Analytics</span><span class="tag-pill">'+srpCloudOrders.length+' orders</span></div><div class="info-card"><strong>Total Admin Commission: ₹'+total.toLocaleString('en-IN')+'</strong><div class="muted">Orders '+srpCloudOrders.length+' • Products '+state.products.length+' • Sellers '+srpCloudSellers.length+' • Customers '+srpCloudUsers.length+'</div></div>'+cats.map(c=>'<div class="info-card row-between"><strong>'+c+'</strong><span class="tag-pill">'+state.products.filter(p=>p.category===c).length+' SKUs</span></div>').join('');return;
+ }
+ if(idx===28){
+  const rows=(srpCloudRequests||[]).filter(r=>r.request_type==='wallet_bank_refund');
+  panel.innerHTML='<div class="sub-head"><span class="sub-title">All Wallet-to-Bank Refund Requests</span><span class="tag-pill">'+rows.length+' requests</span></div>'+(rows.length?rows.map(r=>'<div class="info-card"><div class="row-between"><strong>'+r.request_id+' • ₹'+r.payload.amount+'</strong><span class="tag-pill">'+r.status+'</span></div><div class="muted">'+(r.payload.userName||r.user_id)+' • '+(r.payload.upiId||'')+' • '+(r.payload.reason||'')+'</div>'+(r.status==='Pending Admin Review'?'<div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" onclick="approveWalletRefundRequest(\''+r.request_id+'\',true)">Approve & Deduct</button><button class="btn-rose" onclick="approveWalletRefundRequest(\''+r.request_id+'\',false)">Decline</button></div>':'')+'</div>').join(''):'<p class="muted">No refund requests.</p>');return;
+ }
+ srpRenderAdminSubLocalV3(panel,idx);
 };
 
 function renderAdminSub(panel, idx) {
@@ -5901,7 +5971,7 @@ function openHelpRefundForm() {
   if (box) box.style.display = 'block';
 }
 
-function submitHelpRefundRequest() {
+async function submitHelpRefundRequest() {
   const amt = parseInt(document.getElementById('hrfAmt').value || '0', 10);
   const upi = (document.getElementById('hrfUpi').value || '').trim();
   const reason = (document.getElementById('hrfReason').value || '').trim();
@@ -5917,8 +5987,10 @@ function submitHelpRefundRequest() {
     status: 'Pending Admin Review',
     date: new Date().toLocaleString('en-IN')
   };
-  state.admin.walletRefundRequests = state.admin.walletRefundRequests || [];
-  state.admin.walletRefundRequests.unshift(req);
+  const c=srpCloudClient();
+  if(!c||!state.activeAccountKey)return showToast('Sign in before sending a refund request.');
+  const {error}=await c.rpc('srp_create_platform_request',{p_request_id:req.id,p_request_type:'wallet_bank_refund',p_payload:req});
+  if(error)return showToast('Refund request could not be saved: '+error.message);
   pushAppNotification('Wallet-to-Bank Refund Request Sent', `Request #${req.id} for ₹${amt} (${upi}) sent to Admin for approval.`);
   if (adminUnlocked) playAdminPaymentAlertSound();
   saveState();
