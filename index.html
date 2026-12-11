@@ -2080,7 +2080,7 @@ function getSrpSupabaseClient() {
 let srpCloudSyncTimer = null, srpCloudSyncBusy = false, srpCloudHydrating = false;
 let srpIsPlatformAdmin = false, srpCloudUsers = [], srpCloudSellers = [], srpCloudPayments = [];
 function srpCloudClient(){return getSrpSupabaseClient();}
-function srpAccountSnapshot(){return {walletBalance:state.walletBalance||0,walletTransactions:state.walletTransactions||[],orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:state.pendingDeposits||[],usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},cartPrefs:state.cartPrefs||{}};}
+function srpAccountSnapshot(){return {orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:state.pendingDeposits||[],usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},cartPrefs:state.cartPrefs||{}};}
 async function srpHydrateCloudAccount(session){
  const c=srpCloudClient(),au=session&&session.user;if(!c||!au||!au.id)return;srpCloudHydrating=true;
  try{
@@ -2092,8 +2092,8 @@ async function srpHydrateCloudAccount(session){
   const sr=await c.from('srp_seller_profiles').select('*').eq('user_id',au.id).maybeSingle();if(sr.error)throw sr.error;
   if(sr.data){const d=sr.data;state.seller=Object.assign({},state.seller,{storeName:d.store_name,gstin:d.gstin,bankUpi:d.bank_upi,holidayMode:d.holiday_mode,payoutBalance:Number(d.payout_balance||0),suspended:d.suspended,tempRemoved:d.temp_removed,needsReapproval:d.needs_reapproval,kyc:Object.assign({},state.seller.kyc||{},d.kyc_data||{},{verified:d.verified,allowedCategories:d.allowed_categories||[],pendingCategoryRequest:d.pending_category_request||null})});}
   const ur=await c.from('srp_user_state').select('state_data').eq('user_id',au.id).maybeSingle();if(ur.error)throw ur.error;
-  if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.walletBalance=Number(d.walletBalance||0);state.walletTransactions=d.walletTransactions||[];state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role});}
-  const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
+  if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.walletBalance=Number(profile.wallet_balance||0);const wt=await c.from('srp_wallet_transactions').select('*').eq('user_id',au.id).order('created_at',{ascending:false});if(wt.error)throw wt.error;state.walletTransactions=(wt.data||[]).map(x=>({id:x.id,type:x.transaction_type,amount:Number(x.amount),note:x.note,date:new Date(x.created_at).toLocaleDateString('en-IN'),utr:x.reference}));state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role});}
+  if(profile.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.orders=Array.isArray(so.data)?so.data:[];}\n  const products=await c.from('srp_products').select('id,product_data,is_approved,is_visible');if(products.error)throw products.error;
   (products.data||[]).forEach(row=>{const p=Object.assign({},row.product_data||{},{pendingApproval:!row.is_approved,sellerRemoved:!row.is_visible});const i=state.products.findIndex(x=>x.id===row.id);if(i>=0)state.products[i]=Object.assign({},state.products[i],p);else state.products.push(p);});
   const adminCheck=await c.rpc('srp_is_admin');if(adminCheck.error)throw adminCheck.error;srpIsPlatformAdmin=adminCheck.data===true;
   if(srpIsPlatformAdmin){const ad=await c.from('srp_admin_data').select('data').eq('singleton',true).maybeSingle();if(ad.error)throw ad.error;if(ad.data&&ad.data.data)state.admin=Object.assign({},state.admin,ad.data.data);await srpAdminLoadDirectory();}
@@ -2105,7 +2105,7 @@ async function srpPersistAccountCloud(){
  const c=srpCloudClient();if(!c||!state.activeAccountKey||srpCloudHydrating||srpCloudSyncBusy)return;
  const {data:{user},error:ue}=await c.auth.getUser();if(ue||!user)return;srpCloudSyncBusy=true;
  try{
-  const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),role:state.user.role==='seller'?'seller':'user',full_name:state.user.name||'',phone:state.user.phone||'',needs_reapproval:!!state.user.needsReapproval,reapproval_requested:!!state.user.reapprovalRequested,loyalty_coins:Number(state.user.coins||0),profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
+  const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),full_name:state.user.name||'',phone:state.user.phone||'',needs_reapproval:!!state.user.needsReapproval,reapproval_requested:!!state.user.reapprovalRequested,loyalty_coins:Number(state.user.coins||0),profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
   const p=await c.from('srp_profiles').upsert(profile,{onConflict:'user_id'});if(p.error)throw p.error;
   if(profile.role==='seller'){const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
   const u=await c.from('srp_user_state').upsert({user_id:user.id,state_data:srpAccountSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(u.error)throw u.error;
@@ -2134,6 +2134,20 @@ async function srpPersistProduct(product){
 }
 async function srpPersistOrder(order){
  const c=srpCloudClient();if(!c||!state.activeAccountKey)return;const {error}=await c.rpc('srp_create_order',{p_order_id:order.id,p_order_data:order});if(error)showToast('Order cloud sync failed: '+error.message);
+}
+async function srpAdminAdjustWallet(email,amount,note){
+ const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
+ const target=srpCloudUsers.find(x=>x.email===email);if(!target)return showToast('Select a registered user.');
+ const {data,error}=await c.rpc('srp_admin_adjust_wallet',{p_user_id:target.user_id,p_amount:Number(amount),p_note:note||'Admin adjustment'});
+ if(error)return showToast('Wallet adjustment failed: '+error.message);
+ await srpAdminLoadDirectory();showToast('Wallet adjusted. New balance: ₹'+data);renderSubsection('admin',39);
+}
+
+async function srpApplyWalletDelta(delta,note,reference){
+ const c=srpCloudClient();if(!c||!state.activeAccountKey)return;
+ const {data,error}=await c.rpc('srp_wallet_apply_delta',{p_delta:Number(delta),p_note:note||'',p_reference:reference||''});
+ if(error){showToast('Wallet cloud update failed: '+error.message);return null;}
+ state.walletBalance=Number(data);return state.walletBalance;
 }
 async function srpAdminAdjustWallet(email,amount,note){
  const c=srpCloudClient();if(!c||!srpIsPlatformAdmin)return showToast('Platform Admin access required.');
@@ -5422,7 +5436,7 @@ function approveUtrDeposit(depId, approve) {
       pushAppNotification('Order Payment Confirmed!', `Your ₹${d.amount} UPI payment (UTR: ${normUtr}) is verified. Order is confirmed!`);
       showToast(`₹${d.amount} Order Payment confirmed!`);
     } else {
-      state.walletBalance += d.amount;
+      state.walletBalance += d.amount;\n      srpApplyWalletDelta(d.amount,'Verified UPI deposit','PAY-'+d.id);
       state.walletTransactions.unshift({
         id: 'CR-' + Date.now(),
         type: 'CREDIT',
@@ -5475,7 +5489,7 @@ function renderAdminSub(panel, idx) {
   if (idx === 0) {
     body = `<div class="info-card"><label class="muted">Platform Admin Commission Rate (%)</label><input type="number" id="admCommInput" value="${state.admin.commissionRate}" min="0" max="50" /><button class="btn-primary" style="margin-top:8px;" onclick="state.admin.commissionRate=Math.max(0,Math.min(50,parseFloat(document.getElementById('admCommInput').value)||8));saveState();showToast('Commission updated to '+state.admin.commissionRate+'%');">Update Commission %</button></div>`;
   } else if (idx === 1) {
-    const pend = state.pendingDeposits;
+    const pend = state.pendingDeposits.concat((srpCloudPayments||[]).filter(p=>!state.pendingDeposits.some(d=>d.id===p.payment_id)).map(p=>Object.assign({},p.payment_data||{},{id:p.payment_id,status:p.status,amount:Number(p.amount)})));
     const alertPanel = `
       <div class="info-card" style="margin-bottom:10px;border-color:rgba(99,102,241,0.35);">
         <div class="row-between" style="flex-wrap:wrap;gap:6px;">
@@ -5642,7 +5656,7 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 38) {
     body = state.orders.map(o => `<div class="info-card row-between"><span>Invoice #${o.id} (₹${o.total})</span><button class="btn-sm-primary" onclick="copyText('SRP SHOPPING GST INVOICE\nOrder: ${o.id}\nDate: ${o.date}\nTotal: Rs.${o.total}\nAddress: ${o.address}')">Copy GST Invoice</button></div>`).join('');
   } else if (idx === 39) {
-    body = `<div class="info-card"><input id="admManAmt" type="number" placeholder="Amount (₹)" /><input id="admManNote" placeholder="Reason (e.g. Goodwill Bonus)" style="margin-top:6px;" /><div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" style="flex:1;" onclick="const a=parseInt(document.getElementById('admManAmt').value||'0',10);const n=document.getElementById('admManNote').value.trim()||'Admin Credit';if(a>0){state.walletBalance+=a;state.walletTransactions.unshift({id:'ADM-'+Date.now(),type:'CREDIT',amount:a,note:n,date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('+₹'+a+' credited to Wallet');}">+ Credit Wallet</button><button class="btn-rose" style="flex:1;" onclick="const a=parseInt(document.getElementById('admManAmt').value||'0',10);const n=document.getElementById('admManNote').value.trim()||'Admin Debit';if(a>0){state.walletBalance=Math.max(0,state.walletBalance-a);state.walletTransactions.unshift({id:'ADM-'+Date.now(),type:'DEBIT',amount:a,note:n,date:new Date().toLocaleDateString('en-IN')});saveState();renderWallet();showToast('-₹'+a+' debited from Wallet');}">− Debit Wallet</button></div></div>`;
+    body = `<div class="info-card"><strong>Server-controlled wallet adjustment</strong><select id="admWalletTarget" style="margin-top:8px;">${srpCloudUsers.map(u=>'<option value="'+u.email+'">'+(u.full_name||u.email)+' — '+u.email+'</option>').join('')}</select><input id="admManAmt" type="number" min="1" placeholder="Amount (₹)" style="margin-top:8px;" /><input id="admManNote" placeholder="Reason" style="margin-top:6px;" /><div style="display:flex;gap:6px;margin-top:8px;"><button class="btn-emerald" style="flex:1;" onclick="srpAdminAdjustWallet(document.getElementById('admWalletTarget').value,Math.abs(Number(document.getElementById('admManAmt').value)),document.getElementById('admManNote').value)">+ Credit Wallet</button><button class="btn-rose" style="flex:1;" onclick="srpAdminAdjustWallet(document.getElementById('admWalletTarget').value,-Math.abs(Number(document.getElementById('admManAmt').value)),document.getElementById('admManNote').value)">− Debit Wallet</button></div></div>`;
   } else if (idx === 40) {
     body = `<div class="info-card"><strong>Payee: ${OFFICIAL_PAYEE_NAME}</strong><div class="muted" style="margin-top:4px;">UPI ID: ${OFFICIAL_UPI_ID}</div><button class="btn-sm-primary" style="margin-top:8px;" onclick="copyText('${OFFICIAL_UPI_ID}')">Copy Official UPI ID</button></div>`;
   } else if (idx === 41) {
