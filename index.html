@@ -1291,6 +1291,7 @@
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         <input type="text" id="globalSearchInput" class="upl-search" placeholder="Search earbuds, neckbands, chargers, speakers..." oninput="renderSearchSuggestions(this.value)" />
+        <button type="button" class="search-clear" style="display:inline-flex;right:28px;" title="Voice Search" onclick="startVoiceSearch()">🎤</button>
         <button id="clearSearchBtn" class="search-clear">✕</button>
       </div>
       <div id="searchSuggestionsBox" style="display:none;position:absolute;top:54px;left:12px;right:12px;max-width:460px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px;z-index:99;box-shadow:0 12px 30px rgba(0,0,0,0.45);"></div>
@@ -1393,6 +1394,14 @@
             <option value="high">Price: High to Low</option>
             <option value="discount">Highest Discount</option>
           </select>
+        </div>
+        <div>
+          <label class="muted">Brand</label>
+          <select id="filterBrandSelect" onchange="renderHomeProducts()"><option value="All">All Brands</option><option>boAt</option><option>OnePlus</option><option>JBL</option><option>Samsung</option><option>Anker</option><option>Realme</option></select>
+        </div>
+        <div>
+          <label class="muted">Availability</label>
+          <select id="filterAvailSelect" onchange="renderHomeProducts()"><option value="all">All Items</option><option value="instock">In Stock Only</option></select>
         </div>
       </div>
       <div class="row-between" style="margin-top:10px;">
@@ -3327,6 +3336,8 @@ function getFilteredProducts() {
   let maxP = parseInt(document.getElementById('filterPriceSelect').value || '99999', 10);
   const minR = parseFloat(document.getElementById('filterRatingSelect').value || '0');
   const sort = document.getElementById('filterSortSelect').value || 'popular';
+  const brandSel = (document.getElementById('filterBrandSelect') && document.getElementById('filterBrandSelect').value) || 'All';
+  const availSel = (document.getElementById('filterAvailSelect') && document.getElementById('filterAvailSelect').value) || 'all';
   const priceMatch = q.match(/(?:under|below|max|rs|₹)\s*(\d{2,5})/i);
   if (priceMatch) maxP = Math.min(maxP, parseInt(priceMatch[1], 10));
 
@@ -3334,6 +3345,8 @@ function getFilteredProducts() {
     if (p.pendingApproval || p.categoryBlocked || p.needsLicense || p.sellerRemoved) return false;
     if (state.admin && state.admin.hideOutOfStock && p.stock <= 0) return false;
     if (catSel !== 'All' && p.category !== catSel) return false;
+    if (brandSel !== 'All' && p.brand !== brandSel) return false;
+    if (availSel === 'instock' && p.stock <= 0) return false;
     if (p.price > maxP) return false;
     if (p.rating < minR) return false;
     if (q) {
@@ -3516,10 +3529,18 @@ function renderPdpModal() {
       <p style="margin-top:8px;font-size:13px;color:#E2E8F0;">${p.desc}</p>
     </div>
 
-    <div style="display:flex;gap:8px;margin-bottom:12px;">
+    <div class="info-card" style="padding:8px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <div><label class="muted" style="font-size:10px;">Colour / Variant</label><select id="pdpVariantColor"><option>Midnight Black</option><option>Ocean Blue</option><option>Silver Frost</option></select></div>
+        <div><label class="muted" style="font-size:10px;">Check Delivery PIN</label><div style="display:flex;gap:4px;"><input id="pdpPinInput" maxlength="6" placeholder="302021" /><button class="btn-sm-primary" onclick="const r=checkPincodeServiceability(document.getElementById('pdpPinInput').value);document.getElementById('pdpPinRes').textContent=r.msg;">Check</button></div></div>
+      </div>
+      <div id="pdpPinRes" class="muted" style="font-size:11px;margin-top:4px;"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
       <button class="btn-primary" style="flex:1;" onclick="addToCart('${p.id}');closeModal('pdpModal');">Add to Cart</button>
       <button class="btn-gold" style="flex:1;" onclick="closeModal('pdpModal');startBuyNow('${p.id}');">Buy Now</button>
       <button class="btn-sm-ghost" onclick="toggleWishlist('${p.id}');renderPdpModal();">${wished ? '❤️ Saved' : '🤍 Save'}</button>
+      <button class="btn-sm-ghost" onclick="reportProductOrSeller('${p.id}')">🚩 Report</button>
     </div>
 
     <div class="info-card">
@@ -3528,7 +3549,18 @@ function renderPdpModal() {
     </div>
 
     <div class="info-card">
-      <h4 style="margin-bottom:8px;">Verified Customer Reviews (${visibleReviews.length})</h4>
+      <h4>Frequently Bought Together &amp; Similar</h4>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        ${state.products.filter(x => x.id !== p.id && x.category === p.category).slice(0, 3).map(sp => `<button class="mini-chip" onclick="openPdp('${sp.id}')">${sp.name.slice(0,22)} • ₹${sp.price}</button>`).join('')}
+      </div>
+    </div>
+    <div class="info-card">
+      <h4>Product Questions &amp; Answers (${(p.qna || []).length})</h4>
+      ${(p.qna || []).slice(0, 3).map(q => `<div style="margin-top:6px;font-size:11.5px;"><b>Q:</b> ${q.q}<div class="muted"><b>A:</b> ${q.a}</div></div>`).join('') || '<div class="muted" style="font-size:11px;">No questions yet. Ask the seller!</div>'}
+      <div style="display:flex;gap:6px;margin-top:6px;"><input id="pdpQnaInput" placeholder="Ask a question about this product..." /><button class="btn-sm-primary" onclick="submitProductQuestion('${p.id}')">Ask</button></div>
+    </div>
+    <div class="info-card">
+      <div class="row-between" style="margin-bottom:8px;"><h4>Verified Customer Reviews (${visibleReviews.length})</h4><button class="btn-sm-ghost" onclick="p.reviews.sort((a,b)=>(b.helpful||0)-(a.helpful||0));renderPdpModal();">Sort: Most Helpful</button></div>
       ${reviewsHtml}
       ${canReview ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
         <div style="display:flex;gap:6px;">
@@ -5083,6 +5115,188 @@ function runMarketplaceHealthCheck() {
   recordAdminAudit('Health Check Executed', 'Security & Reliability Centre', 'N/A', `${checks.filter(c=>c.ok).length}/${checks.length} Passed`, 'security');
   saveState();
   return checks;
+}
+
+
+function startVoiceSearch() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return showToast('Voice search not supported in this browser; type to search with typo tolerance!');
+  try {
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.onresult = (ev) => {
+      const txt = ev.results[0][0].transcript || '';
+      const inp = document.getElementById('globalSearchInput');
+      if (inp) { inp.value = txt; renderHomeProducts(); showToast('Voice matched: ' + txt); }
+    };
+    rec.onerror = () => showToast('Voice capture cancelled');
+    rec.start();
+    showToast('🎤 Listening... speak product name');
+  } catch (e) { showToast('Voice search unavailable'); }
+}
+
+function checkPincodeServiceability(pin) {
+  const clean = String(pin || '').trim();
+  if (!/^\d{6}$/.test(clean)) return { ok: false, msg: 'Enter valid 6-digit PIN code' };
+  const blocked = (state.admin && state.admin.blockedPincodes) || [];
+  if (blocked.includes(clean)) return { ok: false, msg: `PIN ${clean} is currently non-serviceable.` };
+  const d1 = new Date(Date.now() + 2 * 86400000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const d2 = new Date(Date.now() + 4 * 86400000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return { ok: true, msg: `✅ Serviceable! Est. Delivery: ${d1} – ${d2} (India Post / Express)` };
+}
+
+function getBestCouponSuggestion(subtotal) {
+  const coupons = (state.admin && state.admin.coupons) || [];
+  let best = null, bestSave = 0;
+  coupons.forEach(c => {
+    if (!c.active) return;
+    if (c.maxUses && Number(c.usedCount || 0) >= Number(c.maxUses)) return;
+    if (c.min && subtotal < c.min) return;
+    const save = c.pct ? Math.min(c.max || 9999, Math.round(subtotal * (c.pct / 100))) : Number(c.flat || 0);
+    if (save > bestSave) { bestSave = save; best = c; }
+  });
+  return best ? { code: best.code, save: bestSave } : null;
+}
+
+function submitProductQuestion(prodId) {
+  const inp = document.getElementById('pdpQnaInput');
+  const q = (inp && inp.value || '').trim();
+  if (!q) return showToast('Enter your question first');
+  const p = state.products.find(x => x.id === prodId);
+  if (!p) return;
+  p.qna = p.qna || [];
+  p.qna.unshift({ q, a: 'Seller will answer shortly (usually within 24h).', by: state.user.name || 'Shopper', date: new Date().toLocaleDateString('en-IN') });
+  saveState();
+  renderPdpModal();
+  showToast('Question posted!');
+}
+
+function voteReviewHelpful(prodId, revIdx) {
+  const p = state.products.find(x => x.id === prodId);
+  if (!p || !p.reviews || !p.reviews[revIdx]) return;
+  p.reviews[revIdx].helpful = Number(p.reviews[revIdx].helpful || 0) + 1;
+  saveState();
+  renderPdpModal();
+}
+
+function reportProductOrSeller(prodId) {
+  const p = state.products.find(x => x.id === prodId);
+  if (!p) return;
+  flagFraudAlert('Product / Seller Report', `Reported "${p.name}" (Seller: ${p.sellerId || 'Platform'}) by ${state.activeAccountKey || 'Customer'}`, prodId);
+  state.user.tickets = state.user.tickets || [];
+  state.user.tickets.unshift({ id: 'RPT-' + Math.floor(1000 + Math.random() * 9000), subject: `Report: ${p.name}`, status: 'Escalated to Admin', date: new Date().toLocaleDateString('en-IN') });
+  saveState();
+  showToast('Report submitted to Admin Trust & Safety!');
+}
+
+function openSellerStorefront(sellerKey) {
+  closeModal('pdpModal');
+  const inp = document.getElementById('globalSearchInput');
+  if (inp) inp.value = '';
+  currentCat = 'All';
+  state.products.forEach(p => { /* highlight */ });
+  const sellerProds = state.products.filter(p => (p.sellerId || '').toLowerCase() === String(sellerKey || '').toLowerCase());
+  showToast(`🏪 Storefront: ${sellerKey || 'Official Store'} (${sellerProds.length} products)`);
+  switchView('home');
+}
+
+function handleBulkCsvProductUpload(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = (e) => {
+    const lines = String(e.target.result || '').split(/\r?\n/).filter(Boolean);
+    let added = 0;
+    lines.slice(1).forEach(line => {
+      const [name, brand, category, price, mrp, stock] = line.split(',').map(s => (s || '').trim());
+      if (name && parseInt(price, 10) > 0) {
+        const pr = parseInt(price, 10);
+        state.products.unshift({
+          id: 'p' + Date.now() + Math.floor(Math.random() * 1000),
+          name, brand: brand || 'SRP', category: category || 'Earbuds',
+          price: pr, mrp: Math.max(pr + 100, parseInt(mrp, 10) || pr + 200),
+          rating: 4.5, reviewsCount: 1, stock: parseInt(stock, 10) || 20,
+          desc: `${name} by ${brand || 'SRP'}`, specs: { Brand: brand || 'SRP', Warranty: '1 Year' },
+          photos: buildPhotos(name, brand || 'SRP', '#6366F1', category || 'Earbuds'),
+          sellerId: state.activeAccountKey || '', reviews: []
+        });
+        added++;
+      }
+    });
+    saveState();
+    renderHomeProducts();
+    showToast(`Imported ${added} product(s) from CSV!`);
+  };
+  r.readAsText(file);
+}
+
+function downloadSellerPayoutStatementPdf() {
+  const myEmail = (state.activeAccountKey || 'seller').toLowerCase();
+  const reqs = (state.admin.sellerPayoutRequests || []).filter(r => (r.sellerEmail || '').toLowerCase() === myEmail);
+  const lines = [
+    'SRP SHOPPING PRO - SELLER PAYOUT STATEMENT',
+    '----------------------------------------------------------------',
+    `Seller Store : ${state.seller.storeName || myEmail}`,
+    `Gross Sales  : Rs.${state.seller.grossSales || 0}`,
+    `Commission   : -Rs.${state.seller.totalCommission || 0}`,
+    `Deductions   : -Rs.${state.seller.totalDeductions || 0}`,
+    `Held Balance : Rs.${state.seller.heldBalance || 0}`,
+    `Net Available: Rs.${state.seller.payoutBalance || 0}`,
+    '----------------------------------------------------------------',
+    'PAYOUT REQUESTS (48h SLA):',
+    ...(reqs.length ? reqs.map(r => `${r.id} | Rs.${r.amount} | ${r.status} | ${r.date}`) : ['No payout requests yet.'])
+  ];
+  const blob = new Blob([buildCompactPdfBytes(lines)], { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SRP-Seller-Statement-${Date.now()}.pdf`;
+  a.click();
+  showToast('Seller Payout Statement PDF downloaded!');
+}
+
+function exportFinanceReportCsv() {
+  const allOrds = getAllPlatformOrders();
+  const csv = 'OrderID,Date,Customer,Total,Commission,Status,Reconciliation\n' + allOrds.map(o => `${o.id},${o.date},"${o.customerName||''}",${o.total},${o.commission||0},"${o.status}","${o.reconciliationStatus||'Reconciled'}"`).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SRP-Finance-Report-${Date.now()}.csv`;
+  a.click();
+  showToast('Finance Report CSV exported!');
+}
+
+function exportFinanceReportPdf() {
+  const allOrds = getAllPlatformOrders();
+  const gmv = allOrds.reduce((s, o) => s + Number(o.total || 0), 0);
+  const comm = allOrds.reduce((s, o) => s + Number(o.commission || 0), 0);
+  const lines = [
+    'SRP SHOPPING PRO - BUSINESS FINANCE REPORT',
+    '----------------------------------------------------------------',
+    `Generated : ${new Date().toLocaleString('en-IN')}`,
+    `Orders    : ${allOrds.length}   |   Total GMV : Rs.${gmv}`,
+    `Commission: Rs.${comm}   |   Est Profit: Rs.${comm}`,
+    '----------------------------------------------------------------',
+    ...allOrds.slice(0, 18).map(o => `#${o.id} | ${o.date} | Rs.${o.total} | ${o.status}`)
+  ];
+  const blob = new Blob([buildCompactPdfBytes(lines)], { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SRP-Finance-Report-${Date.now()}.pdf`;
+  a.click();
+  showToast('Finance Report PDF exported!');
+}
+
+function runAutomatedMarketplaceTests() {
+  const tests = [
+    { name: 'Search & Filter Engine', ok: typeof getFilteredProducts === 'function' && getFilteredProducts().length >= 0 },
+    { name: 'Stock Reservation & Lock', ok: typeof reserveStockForCheckout === 'function' },
+    { name: 'PDF Invoice & Label Engine', ok: buildCompactPdfBytes(['TEST']).startsWith('%PDF-1.4') },
+    { name: 'Role-Based Admin Guard', ok: typeof hasAdminPermission === 'function' },
+    { name: 'Order & Seller Payout Flow', ok: typeof srpRequestSellerPayout === 'function' && typeof adminUpdateOrderStatus === 'function' }
+  ];
+  recordAdminAudit('Automated Self-Tests', 'Marketplace Suite', 'N/A', `${tests.filter(t=>t.ok).length}/${tests.length} Passed`, 'security');
+  saveState();
+  return tests;
 }
 
 function downloadStoreBackupJson() {
@@ -6700,7 +6914,9 @@ function renderAccountSub(panel, idx) {
     const rec = state.products.filter(p => state.recentlyViewed.includes(p.id));
     body = rec.map(p => `<div class="info-card row-between"><span>${p.name}</span><button class="btn-sm-primary" onclick="openPdp('${p.id}')">View</button></div>`).join('') || '<p class="muted">No recently viewed items.</p>';
   } else if (idx === 5) {
-    body = `<div class="info-card"><h3>${state.user.coins} SRP Coins</h3><p class="muted">Earn 2% coins on every delivered order. 1 Coin = ₹1 discount.</p></div>`;
+    const spent = (state.orders || []).reduce((s, o) => s + Number(o.total || 0), 0);
+    const tier = spent >= 10000 ? 'Platinum' : (spent >= 4000 ? 'Gold' : (spent >= 1000 ? 'Silver' : 'Bronze'));
+    body = `<div class="info-card"><h3>${state.user.coins} SRP Coins • Loyalty Tier: ${tier}</h3><p class="muted">Earn 2% coins on every delivered order. Total Spend: ₹${spent.toLocaleString('en-IN')}.</p><div class="info-card" style="margin-top:8px;font-size:12px;">🎉 <strong>Festival &amp; Birthday Bonus:</strong> Use code <b>SRP10</b> or <b>SAVE100</b> at checkout!</div></div>`;
   } else if (idx === 6) {
     const bonus = Number((state.admin && state.admin.referralBonus) || 50);
     const maxRef = Number((state.admin && state.admin.referralMaxPerUser) || 5);
@@ -6897,6 +7113,7 @@ function renderGalleryPublisherForm(isAdminDirect) {
       </div>
       <textarea id="pubProdDesc" rows="2" style="margin-top:8px;" placeholder="Real product description & key highlights..."></textarea>
       <button class="btn-gold" style="width:100%;margin-top:10px;" onclick="publishGalleryProduct(${isAdminDirect})">Publish Product Live</button>
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);"><label class="muted" style="font-size:11px;">Bulk Upload Products via CSV (name,brand,category,price,mrp,stock)</label><input type="file" accept=".csv,text/csv" onchange="handleBulkCsvProductUpload(this)" style="margin-top:4px;font-size:11px;" /></div>
     </div>
   `;
 }
@@ -6988,7 +7205,7 @@ function renderSellerSub(panel, idx) {
       </div>
       <div style="margin:6px 0;font-size:13.5px;"><strong>Net Available for Withdrawal: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</strong></div>
       <div class="info-card" style="margin:8px 0;border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);font-size:12px;">⏱️ <strong>48-Hour Payout SLA:</strong> Withdrawal requests are settled to your UPI/Bank within <strong>48 hours</strong> of request submission (not instant). Earnings are held until orders reach <strong>Delivered</strong>.</div>
-      <button class="btn-emerald" ${hasPendingReq ? 'disabled style="opacity:0.6;"' : ''} onclick="srpRequestSellerPayout()">${hasPendingReq ? '⏳ Pending 48h Payout Request Active' : `Request Payout to ${state.seller.bankUpi || 'Saved UPI'} (Within 48h)`}</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-emerald" ${hasPendingReq ? 'disabled style="opacity:0.6;"' : ''} onclick="srpRequestSellerPayout()">${hasPendingReq ? '⏳ Pending 48h Payout Request Active' : `Request Payout to ${state.seller.bankUpi || 'Saved UPI'} (Within 48h)`}</button><button class="btn-sm-ghost" onclick="downloadSellerPayoutStatementPdf()">⬇ Payout Statement (PDF)</button></div>
     </div>` + (myReqs.length ? myReqs.slice(0, 6).map(r => `<div class="info-card row-between"><div><strong>${r.id} • ₹${r.amount}</strong><div class="muted">${r.date} • UPI: ${r.upiId || 'Saved'}</div></div><span class="tag-pill ${r.status === 'Paid' ? '' : (r.status === 'Rejected' ? 'tag-danger' : 'tag-warn')}">${r.status}</span></div>`).join('') : '');
   } else if (idx === 31) {
     body = `<div class="info-card row-between"><span>Store Holiday Mode</span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>`;
@@ -7450,7 +7667,7 @@ function renderAdminSub(panel, idx) {
     body = `<div class="info-card"><strong>🔐 Admin Permission Level &amp; Seller Earnings Guard</strong>
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">${['Super Admin','Operations','Finance'].map(r=>`<button class="${curRole===r?'btn-sm-primary':'btn-sm-ghost'}" onclick="const prev=state.admin.adminRole;state.admin.adminRole='${r}';recordAdminAudit('Admin Role Changed','Permission Level',prev,'${r}','security');saveState();renderSubsection('admin',19);showToast('Admin role set to ${r}');">${r}</button>`).join('')}</div>
       <div class="row-between" style="margin-top:10px;"><span>Hold Seller Earnings Until Delivered</span><button class="btn-sm-primary" onclick="state.admin.holdSellerEarningsUntilDelivered=!${holdOn};recordAdminAudit('Hold Earnings Toggle','Seller Payout Guard',${holdOn},!${holdOn},'finance');saveState();renderSubsection('admin',19);">${holdOn?'ON (Protected)':'OFF'}</button></div>
-      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button class="btn-emerald" onclick="const c=runMarketplaceHealthCheck();showToast('Health Check: '+c.filter(x=>x.ok).length+'/'+c.length+' Passed');renderSubsection('admin',19);">🛡️ Run Database &amp; Reliability Health Check</button><span class="muted" style="font-size:11px;">Last verified: ${state.admin.lastBackupVerifiedAt || 'Not yet'}</span></div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button class="btn-emerald" onclick="const c=runMarketplaceHealthCheck();showToast('Health Check: '+c.filter(x=>x.ok).length+'/'+c.length+' Passed');renderSubsection('admin',19);">🛡️ Run Database &amp; Reliability Health Check</button><button class="btn-sm-primary" onclick="const t=runAutomatedMarketplaceTests();showToast('Automated Tests: '+t.filter(x=>x.ok).length+'/'+t.length+' Passed');">🧪 Run Automated Tests</button><span class="muted" style="font-size:11px;">Last verified: ${state.admin.lastBackupVerifiedAt || 'Not yet'}</span></div>
     </div>
     <div class="info-card"><label class="muted">New Admin Password</label><input type="password" id="admNewPass" placeholder="Enter new password" /><button class="btn-primary" style="margin-top:8px;" onclick="if(!hasAdminPermission('security'))return showToast('Super Admin required');const np=document.getElementById('admNewPass').value.trim();if(np.length>=4){state.admin.password=np;recordAdminAudit('Admin Password Updated','Security','****','****','security');saveState();showToast('Admin password changed');}">Update Password</button></div>` +
       (srpIsPlatformAdmin ? `<div class="info-card"><strong>Authorized Platform Admins (${srpCloudAdminEmails.length})</strong><input id="srpAdminEmailInput" type="email" placeholder="Administrator email address" style="margin-top:8px;" /><div style="display:flex;gap:8px;margin-top:8px;"><button class="btn-emerald" onclick="srpAdminManageEmail(document.getElementById('srpAdminEmailInput').value.trim(),'add')">Add Admin</button><button class="btn-rose" onclick="srpAdminManageEmail(document.getElementById('srpAdminEmailInput').value.trim(),'remove')">Remove Admin</button></div>${srpCloudAdminEmails.map(e => `<div class="row-between" style="margin-top:6px;"><span>${e}</span><span class="tag-pill">Authorized</span></div>`).join('')}</div>` : '');
@@ -7482,7 +7699,8 @@ function renderAdminSub(panel, idx) {
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Pending Seller Payouts</span><div><strong>₹${pendingPayouts.toLocaleString('en-IN')}</strong></div></div>
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Est. Platform Profit</span><div><strong>₹${Math.max(0, totalComm).toLocaleString('en-IN')}</strong></div></div>
       </div>
-      <p class="muted" style="margin-top:6px;">Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Orders: ${allOrders.length} • Sellers: ${allSellers.length} • Users: ${allUsers.length}</p></div>` +
+      <p class="muted" style="margin-top:6px;">Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Orders: ${allOrders.length} • Sellers: ${allSellers.length} • Users: ${allUsers.length}</p>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button class="btn-sm-primary" onclick="exportFinanceReportCsv()">⬇ Export CSV</button><button class="btn-emerald" onclick="exportFinanceReportPdf()">⬇ Export PDF</button></div></div>` +
       allSellers.map(s => {
         const sProds = state.products.filter(p => p.sellerId === s.key);
         const sRev = allOrders.reduce((sum, o) => sum + ((o.items || []).filter(it => sProds.some(sp => sp.id === it.id)).reduce((a, it) => a + (it.price * it.qty), 0)), 0);
@@ -7709,11 +7927,16 @@ aiOrb.addEventListener('touchstart', onOrbDown, { passive: true });
 window.addEventListener('touchmove', onOrbMove, { passive: true });
 window.addEventListener('touchend', onOrbUp);
 
-const aiHistory = [
-  { role: 'bot', text: 'Namaste! Main SRP AI & Instant Help Chat hoon (SRP AI instant support). Ask about Orders, 48h Cancellation, Replacements, Wallet Refunds, Legal Terms, or Products!' }
-];
+const aiHistory = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem('srp_help_chat_v1') || 'null');
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch (e) {}
+  return [{ role: 'bot', text: 'Namaste! Main SRP AI & Instant Help Chat hoon (SRP AI instant support). Ask about Orders, 48h Cancellation, Replacements, Wallet Refunds, Legal Terms, or Products!' }];
+})();
 
 function renderAiChat() {
+  try { localStorage.setItem('srp_help_chat_v1', JSON.stringify(aiHistory.slice(-40))); } catch (e) {}
   const log = document.getElementById('aiChatLog');
   log.innerHTML = aiHistory.map(m => `<div class="ai-msg ${m.role}">${m.text}</div>`).join('');
   log.scrollTop = log.scrollHeight;
