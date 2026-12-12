@@ -1483,6 +1483,8 @@
 
   <!-- 6. WALLET VIEW (Ur — REAL UPI QR + UTR VERIFICATION) -->
   <section id="view-wallet" class="view-section">
+    <div id="walletLockedBox" style="display:none;"></div>
+    <div id="walletUnlockedContent">
     <div class="wallet-hero">
       <div>
         <span class="muted" style="color:#A7F3D0;">SRP Verified Wallet Balance</span>
@@ -1534,6 +1536,7 @@
     <div class="info-card">
       <h3 style="margin-bottom:8px;">Wallet Ledger &amp; Pending Deposits</h3>
       <div id="walletLedgerList"></div>
+    </div>
     </div>
   </section>
 </main>
@@ -2368,8 +2371,13 @@ async function applySupabaseSession(session) {
   updateBadges();
   updateNotifBadge();
   updateAuthHeaderBtn();
-  if (currentView === 'account') renderSubsection('account', 0);
-  if (currentView === 'seller') renderFeatureScroller('seller');
+  if (state.user && state.user.role === 'seller') {
+    switchView('seller');
+  } else {
+    if (currentView === 'account') renderFeatureScroller('account');
+    if (currentView === 'seller') renderFeatureScroller('seller');
+    if (currentView === 'wallet') renderWallet();
+  }
   return true;
 }
 
@@ -2386,6 +2394,9 @@ function clearSrpActiveAccount() {
   updateBadges();
   updateNotifBadge();
   updateAuthHeaderBtn();
+  if (currentView === 'account') renderFeatureScroller('account');
+  if (currentView === 'seller') renderFeatureScroller('seller');
+  if (currentView === 'wallet') renderWallet();
 }
 
 function initSrpSupabaseAuth() {
@@ -2479,6 +2490,11 @@ async function submitAuthForm() {
       return showToast(ex.user.suspended ? '🚫 Account suspended by Admin.' : '⏸️ Account temporarily removed by Admin.');
     }
     switchUserAccount(userKey);
+    if (authRole === 'seller' || (state.user && state.user.role === 'seller')) {
+      state.user.role = 'seller';
+      saveState();
+      switchView('seller');
+    }
     closeModal('authModal');
     return showToast('Signed in as ' + userKey + ' (' + authRole + ')');
   }
@@ -2563,7 +2579,9 @@ async function signOutUser() {
   state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
   saveState();
   updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
-  if (currentView === 'account') renderSubsection('account', 0);
+  if (currentView === 'account') renderFeatureScroller('account');
+  if (currentView === 'seller') renderFeatureScroller('seller');
+  if (currentView === 'wallet') renderWallet();
   closeModal('authModal');
   showToast('Signed out successfully!');
 }
@@ -6709,6 +6727,23 @@ function submitWalletDeposit() {
 }
 
 function renderWallet() {
+  const lockBox = document.getElementById('walletLockedBox');
+  const mainBox = document.getElementById('walletUnlockedContent');
+  if (!state.activeAccountKey) {
+    if (lockBox) {
+      lockBox.style.display = 'block';
+      lockBox.innerHTML = `<div class="info-card" style="text-align:center;padding:24px 16px;">
+        <div style="font-size:32px;margin-bottom:8px;">🔒</div>
+        <h3>Wallet Page Locked</h3>
+        <p class="muted" style="margin:6px 0 14px;">Please login to access your Wallet Page, UPI QR deposits, and transaction ledger.</p>
+        <button class="btn-primary" onclick="openAuthModal(false, 'user')">🔐 Login to Access Wallet</button>
+      </div>`;
+    }
+    if (mainBox) mainBox.style.display = 'none';
+    return;
+  }
+  if (lockBox) lockBox.style.display = 'none';
+  if (mainBox) mainBox.style.display = 'block';
   document.getElementById('walletBalanceDisplay').textContent = `₹${state.walletBalance.toLocaleString('en-IN')}`;
   const pendingSum = state.pendingDeposits.filter(d => d.status.startsWith('Pending')).reduce((s, d) => s + d.amount, 0);
   document.getElementById('walletPendingLabel').textContent = `Pending Verification: ₹${pendingSum.toLocaleString('en-IN')}`;
@@ -6835,10 +6870,52 @@ const ADMIN_FEATURES = [
   'User Account Control (Suspend / Remove / Logout)'
 ];
 
+function isSellerBasicRegistered() {
+  const se = state.seller || {};
+  const kyc = se.kyc || {};
+  return Boolean(se.onboardingCompleted || kyc.verified || (se.storeName && se.bankUpi && (kyc.pan || se.gstin)));
+}
+
+function completeSellerOneTimeReg() {
+  const storeName = ((document.getElementById('onbStoreName') || {}).value || '').trim();
+  const fullName = ((document.getElementById('onbOwnerName') || {}).value || '').trim();
+  const phone = ((document.getElementById('onbPhone') || {}).value || '').trim();
+  const addr = ((document.getElementById('onbAddr') || {}).value || '').trim();
+  const pin = ((document.getElementById('onbPin') || {}).value || '').trim();
+  const pan = ((document.getElementById('onbPan') || {}).value || '').trim().toUpperCase();
+  const upi = ((document.getElementById('onbUpi') || {}).value || '').trim();
+  const cat = ((document.getElementById('onbCat') || {}).value || 'Earbuds').trim();
+  if (!storeName || !fullName || !/^[6-9]\d{9}$/.test(phone) || !addr || !/^\d{6}$/.test(pin) || !upi.includes('@')) {
+    return showToast('Please fill Store Name, Owner Name, 10-digit Mobile, Address, 6-digit PIN, and valid UPI ID.');
+  }
+  state.user.role = 'seller';
+  state.user.name = fullName;
+  state.user.phone = phone;
+  state.seller.storeName = storeName;
+  state.seller.bankUpi = upi;
+  state.seller.pickupAddress = addr + ' - ' + pin;
+  state.seller.onboardingCompleted = true;
+  state.seller.kyc = Object.assign({}, state.seller.kyc || {}, {
+    legalName: fullName,
+    phone,
+    email: state.activeAccountKey || '',
+    pan: pan || (state.seller.kyc && state.seller.kyc.pan) || '',
+    address: addr,
+    pincode: pin,
+    allowedCategories: Array.from(new Set([...((state.seller.kyc && state.seller.kyc.allowedCategories) || []), cat]))
+  });
+  saveState();
+  renderFeatureScroller('seller');
+  showToast('✅ Seller registration completed! Welcome to your Seller Page.');
+}
+
 function renderHubOverviewStrips() {
   const accEl = document.getElementById('accountOverviewStrip');
   if (accEl) {
     const signedIn = !!state.activeAccountKey;
+    if (!signedIn) {
+      accEl.innerHTML = '';
+    } else {
     accEl.innerHTML = `
       <div class="info-card" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
@@ -6857,8 +6934,12 @@ function renderHubOverviewStrips() {
         <div class="hub-kpi-card"><div class="k-lbl">Awaiting / Returns</div><div class="k-val">${(state.orders||[]).filter(o=>!String(o.status).includes('Delivered')&&!String(o.status).includes('Cancelled')).length} / ${(state.orders||[]).filter(o=>String(o.status).includes('Return')).length}</div></div>
       </div>`;
   }
+    }
   const selEl = document.getElementById('sellerOverviewStrip');
   if (selEl) {
+    if (!state.activeAccountKey) {
+      selEl.innerHTML = '';
+    } else {
     const kyc = state.seller.kyc || {};
     const myLive = state.products.filter(p => !p.pendingApproval && !p.categoryBlocked && !p.sellerRemoved).length;
     selEl.innerHTML = `
@@ -6872,6 +6953,7 @@ function renderHubOverviewStrips() {
         <div class="hub-kpi-card"><div class="k-lbl">Live Catalog</div><div class="k-val">${myLive} SKUs</div></div>
         <div class="hub-kpi-card"><div class="k-lbl">Seller Tier</div><div class="k-val">${((state.admin.sellerTiers || {})[(state.activeAccountKey || '').toLowerCase()]) || state.admin.sellerTier || 'Gold'}</div></div>
       </div>`;
+    }
   }
 }
 
@@ -6883,9 +6965,19 @@ function renderFeatureScroller(hub) {
   const activeIdx = hub === 'account' ? activeAccountFeature : hub === 'seller' ? activeSellerFeature : activeAdminFeature;
 
   const scroller = document.getElementById(hub + 'Scroller');
-  if (hub === 'seller' && (!state.activeAccountKey || !state.seller.kyc || !state.seller.kyc.verified)) {
-    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Seller Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">${!state.activeAccountKey ? 'Login as Seller first.' : 'Fill Basic Govt KYC & get Admin approval to unlock all 35 Seller tools.'}</p></div>`;
-    renderSubsection('seller', 17);
+  if (hub === 'account' && !state.activeAccountKey) {
+    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Account Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">Login to access your Account Page.</p></div>`;
+    renderSubsection('account', 0);
+    return;
+  }
+  if (hub === 'seller' && !state.activeAccountKey) {
+    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Seller Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">Login as Seller to access Seller Page.</p></div>`;
+    renderSubsection('seller', 0);
+    return;
+  }
+  if (hub === 'seller' && !isSellerBasicRegistered()) {
+    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">📝 One-Time Seller Registration</strong><p class="muted" style="font-size:11px;margin-top:4px;">Answer basic store questions once to open your Seller Page.</p></div>`;
+    renderSubsection('seller', -1);
     return;
   }
   const filtered = list.map((name, idx) => ({ name, idx })).filter(x => !q || x.name.toLowerCase().includes(q));
@@ -6918,17 +7010,21 @@ function renderSubsection(hub, idx) {
 }
 
 function renderAccountSub(panel, idx) {
+  if (!state.activeAccountKey) {
+    panel.innerHTML = `
+      <div class="sub-head"><span class="sub-title">🔒 Account Page Locked</span><span class="tag-pill tag-warn">Login Required</span></div>
+      <div class="info-card" style="text-align:center;padding:20px 14px;">
+        <div style="font-size:28px;margin-bottom:6px;">🔒</div>
+        <strong>Login to Access Your Account Page</strong>
+        <p class="muted" style="margin:6px 0 12px;">Sign in or register to view your profile, addresses, orders, rewards, and security settings.</p>
+        <button class="btn-primary" onclick="openAuthModal(false, 'user')">🔐 Login / Register</button>
+      </div>`;
+    return;
+  }
   const title = ACCOUNT_FEATURES[idx];
   let body = '';
   if (idx === 0) {
-    if (!state.activeAccountKey) {
-      body = `
-        <div class="info-card">
-          <strong>🔐 Sign In Required to Manage Profile</strong>
-          <p class="muted" style="margin:6px 0 10px;">Use the unified SRP Login page to sign in, register, or switch accounts.</p>
-          <button class="btn-primary" onclick="openAuthModal(false, 'user')">Open Login / Register</button>
-        </div>`;
-    } else {
+    if (false) {
       body = `
         ${state.user.needsReapproval ? `<div class="info-card" style="border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1);margin-bottom:10px;"><strong style="color:#FBBF24;">⚠️ Admin Reset Your Basic Details</strong><p class="muted" style="margin-top:4px;">Please update your Full Name &amp; Phone below and save to request Admin re-approval.</p></div>` : ''}
         <div class="info-card">
@@ -6984,8 +7080,16 @@ function renderAccountSub(panel, idx) {
       <button class="btn-sm-primary" onclick="state.user.language='EN';saveState();showToast('Language: English');">English</button>
       <button class="btn-sm-ghost" onclick="state.user.language='HI';saveState();showToast('भाषा: सरल हिंदी चुनी गई');">सरल हिंदी (Simple Hindi)</button></div>`;
   } else if (idx === 15) {
-    body = state.user.tickets.map(t => `<div class="info-card row-between"><span>${t.id}: ${t.subject}</span><span class="tag-pill">${t.status}</span></div>`).join('') +
-      `<input id="tktSub" placeholder="Describe your issue..." /><button class="btn-primary" style="margin-top:8px;" onclick="const s=document.getElementById('tktSub').value.trim();if(s){state.user.tickets.unshift({id:'TKT-'+Math.floor(100+Math.random()*900),subject:s,status:'Open'});saveState();renderSubsection('account',15);showToast('Ticket raised');}">Raise Ticket</button>`;
+    body = state.user.tickets.map(t => `<div class="info-card row-between"><div><strong>${t.id}: ${t.subject}</strong><div class="muted" style="font-size:11px;">${t.priority || 'Normal'} ${t.orderId ? '• Order #' + t.orderId : ''}</div></div><span class="tag-pill">${t.status}</span></div>`).join('') +
+      `<div class="info-card">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+          <select id="tktOrd">${['General'].concat((state.orders||[]).map(o=>o.id)).map(id=>`<option value="${id}">${id==='General'?'General Query':'Order #'+id}</option>`).join('')}</select>
+          <select id="tktPri"><option>Normal</option><option>High Priority</option><option>Urgent Escalation</option></select>
+        </div>
+        <input id="tktSub" placeholder="Describe your issue..." />
+        <input id="tktEvid" type="file" accept="image/*,video/*" style="margin-top:6px;font-size:11px;" />
+        <button class="btn-primary" style="margin-top:8px;" onclick="const s=document.getElementById('tktSub').value.trim();const ord=document.getElementById('tktOrd').value;const pri=document.getElementById('tktPri').value;if(s){state.user.tickets.unshift({id:'TKT-'+Math.floor(100+Math.random()*900),subject:s,orderId:ord==='General'?'':ord,priority:pri,status:'Open'});saveState();renderSubsection('account',15);showToast('Ticket raised');}">Raise Ticket</button>
+      </div>`;
   } else if (idx === 18) {
     body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state.user))">Copy My Account JSON</button>`;
   } else if (idx === 2) {
@@ -7013,10 +7117,11 @@ function renderAccountSub(panel, idx) {
       return `<div class="info-card row-between"><div><strong>Order #${o.id}</strong><div class="muted">${o.items.map(i=>i.name).join(', ')}</div></div><span class="tag-pill">${wPeriod} Warranty</span></div>`;
     }).join('') || '<p class="muted">No active warranties.</p>';
   } else if (idx === 13) {
-    body = (state.orders || []).length ? state.orders.map(o => {
+    const csvBtn = (state.orders || []).length ? `<div style="margin-bottom:8px;"><button class="btn-sm-primary" onclick="downloadPurchaseHistoryCsv()">⬇ Download Purchase History (CSV)</button></div>` : '';
+    body = csvBtn + ((state.orders || []).length ? state.orders.map(o => {
       const b = getOrderBillRecord(o);
       return `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>Invoice #${o.id}</strong><div class="muted">Total: ₹${b ? b.grandTotal : o.total} • ${o.date}${b && b.urgentFee > 0 ? ` • Urgent Fee: ₹${b.urgentFee}` : ''}</div></div><div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ Bill PDF</button><button class="btn-sm-ghost" onclick="const txt='SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${b ? b.grandTotal : o.total}\\nCustomer: '+state.user.name;copyText(txt);">Copy</button></div></div>`;
-    }).join('') : '<div class="info-card muted">No orders / invoices yet.</div>';
+    }).join('') : '<div class="info-card muted">No orders / invoices yet.</div>');
   } else if (idx === 14) {
     const winDays = (state.admin && state.admin.returnDays) || 7;
     body = (state.orders || []).length ? state.orders.map(o => `<div class="info-card">
@@ -7057,6 +7162,20 @@ function renderAccountSub(panel, idx) {
     body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history, sign out, or submit an Account Deletion Request.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}<button class="btn-rose" onclick="state.user.tickets=state.user.tickets||[];state.user.tickets.unshift({id:'DEL-'+Date.now(),subject:'Account & Personal Data Deletion Request',status:'Pending Admin Review'});saveState();showToast('Account deletion request submitted to Admin');">Request Account Deletion</button></div></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
+}
+
+function downloadPurchaseHistoryCsv() {
+  const rows = [['Order ID', 'Date', 'Status', 'Total (INR)', 'Items']];
+  (state.orders || []).forEach(o => {
+    rows.push([o.id, o.date, o.status, o.total, (o.items || []).map(i => i.name + ' x' + (i.qty || 1)).join('; ')]);
+  });
+  const csv = rows.map(r => r.map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'srp-purchase-history.csv';
+  a.click();
+  showToast('Purchase history CSV downloaded!');
 }
 
 function exportUserDataJson() {
@@ -7231,17 +7350,41 @@ function saveSellerKycAndRequest() {
 function renderSellerSub(panel, idx) {
   if (!state.activeAccountKey) {
     panel.innerHTML = `
-      <div class="sub-head"><span class="sub-title">🔒 Seller Authentication Required</span><span class="tag-pill tag-warn">Locked</span></div>
-      <div class="info-card">
-        <strong>Please Login or Register as an Individual Seller</strong>
-        <p class="muted" style="margin-top:6px;">You must sign in and complete your basic Govt KYC details before accessing the Seller page or selling products.</p>
-        <button class="btn-primary" style="margin-top:10px;" onclick="openAuthModal(false, 'seller')">🔐 Seller Login / Register</button>
+      <div class="sub-head"><span class="sub-title">🔒 Seller Page Locked</span><span class="tag-pill tag-warn">Login Required</span></div>
+      <div class="info-card" style="text-align:center;padding:20px 14px;">
+        <div style="font-size:28px;margin-bottom:6px;">🔒</div>
+        <strong>Login to Access Seller Page</strong>
+        <p class="muted" style="margin:6px 0 12px;">Sign in as a Seller to manage your products, orders, payouts, and store settings.</p>
+        <button class="btn-primary" onclick="openAuthModal(false, 'seller')">🔐 Seller Login / Register</button>
       </div>`;
     return;
   }
-  if ((!state.seller.kyc || !state.seller.kyc.verified) && idx !== 17) {
-    idx = 17;
-    activeSellerFeature = 17;
+  if (!isSellerBasicRegistered() || idx === -1) {
+    const kyc = state.seller.kyc || {};
+    panel.innerHTML = `
+      <div class="sub-head"><span class="sub-title">📝 One-Time Seller Registration</span><span class="tag-pill tag-warn">Basic Questions</span></div>
+      <div class="info-card">
+        <strong>Complete Basic Seller Questions Once</strong>
+        <p class="muted" style="margin:4px 0 10px;">Fill these basic details once — every future Seller login will open your Seller Page directly.</p>
+        <label class="muted">Store / Business Name *</label>
+        <input id="onbStoreName" placeholder="e.g. Rajpurohit Electronics" value="${escAttr(state.seller.storeName || '')}" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+          <div><label class="muted">Owner Full Name *</label><input id="onbOwnerName" placeholder="Full Name" value="${escAttr(kyc.legalName || state.user.name || '')}" /></div>
+          <div><label class="muted">Business Mobile *</label><input id="onbPhone" maxlength="10" placeholder="10-digit Mobile" value="${escAttr(kyc.phone || state.user.phone || '')}" /></div>
+        </div>
+        <label class="muted" style="display:block;margin-top:6px;">Pickup / Business Address *</label>
+        <input id="onbAddr" placeholder="Shop/Building, Street, City" value="${escAttr(kyc.address || '')}" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+          <div><label class="muted">6-Digit PIN *</label><input id="onbPin" maxlength="6" placeholder="302001" value="${escAttr(kyc.pincode || '')}" /></div>
+          <div><label class="muted">PAN / GSTIN (Optional)</label><input id="onbPan" maxlength="15" placeholder="ABCDE1234F" value="${escAttr(kyc.pan || state.seller.gstin || '')}" /></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
+          <div><label class="muted">Payout UPI ID *</label><input id="onbUpi" placeholder="name@okaxis" value="${escAttr(state.seller.bankUpi || '')}" /></div>
+          <div><label class="muted">Primary Category *</label><select id="onbCat">${['Earbuds','Neckbands','Speakers','Chargers','Power Banks','Smartwatches','Handsfree'].map(c => `<option>${c}</option>`).join('')}</select></div>
+        </div>
+        <button class="btn-emerald" style="width:100%;margin-top:12px;" onclick="completeSellerOneTimeReg()">✅ Complete Registration &amp; Open Seller Page</button>
+      </div>`;
+    return;
   }
   const title = SELLER_FEATURES[idx];
   let body = '';
@@ -7249,12 +7392,18 @@ function renderSellerSub(panel, idx) {
     body = renderGalleryPublisherForm(false);
   } else if (idx === 1) {
     const ownProds = getSellerOwnProducts();
-    body = ownProds.length ? ownProds.map(p => `
-      <div class="info-card row-between" style="flex-wrap:wrap;gap:6px;">
-        <div><strong>${p.name}</strong><div class="muted">SKU: ${p.sku || p.id} • ₹${p.price} • Stock: ${p.stock} (Avail: ${getAvailableStock(p.id)})</div></div>
-        <button class="btn-sm-primary" onclick="const prod=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(prod){const prevS=prod.stock;prod.stock+=10;checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');}">+10 Stock</button>
-      </div>
-    `).join('') : '<div class="info-card muted">You have not published any products yet. Use Feature #1 to publish your own products.</div>';
+    body = ownProds.length ? ownProds.map(p => {
+      const appr = p.pendingApproval ? (p.rejectedReason ? `❌ Rejected: ${p.rejectedReason}` : '⏳ Pending Approval') : '✅ Approved';
+      const hist = (p.stockHistory || []).slice(0, 3).map(h => `${h.date}: ${h.delta > 0 ? '+' : ''}${h.delta} (${h.note})`).join(' • ');
+      return `
+      <div class="info-card" style="margin-bottom:8px;">
+        <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+          <div><strong>${p.name}</strong><div class="muted">SKU: ${p.sku || p.id} • Barcode: ${p.barcode || 'SRP-' + p.id} • ₹${p.price} • Stock: ${p.stock} (Avail: ${getAvailableStock(p.id)}) • ${appr}</div></div>
+          <button class="btn-sm-primary" onclick="const prod=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(prod){const prevS=prod.stock;prod.stock+=10;prod.stockHistory=prod.stockHistory||[];prod.stockHistory.unshift({delta:10,note:'Manual +10',date:new Date().toLocaleDateString('en-IN')});checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');}">+10 Stock</button>
+        </div>
+        ${hist ? `<div class="muted" style="font-size:11px;margin-top:4px;">📋 Stock Log: ${hist}</div>` : ''}
+      </div>`;
+    }).join('') : '<div class="info-card muted">You have not published any products yet. Use Feature #1 to publish your own products.</div>';
   } else if (idx === 6 || idx === 7) {
     const myEmail = (state.activeAccountKey || '').toLowerCase();
     const myReqs = (state.admin.sellerPayoutRequests || []).filter(r => !myEmail || (r.sellerEmail || '').toLowerCase() === myEmail);
@@ -7270,15 +7419,39 @@ function renderSellerSub(panel, idx) {
       <div style="margin:6px 0;font-size:13.5px;"><strong>Net Available for Withdrawal: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</strong></div>
       <div class="info-card" style="margin:8px 0;border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);font-size:12px;">⏱️ <strong>48-Hour Payout SLA:</strong> Withdrawal requests are settled to your UPI/Bank within <strong>48 hours</strong> of request submission (not instant). Earnings are held until orders reach <strong>Delivered</strong>.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-emerald" ${hasPendingReq ? 'disabled style="opacity:0.6;"' : ''} onclick="srpRequestSellerPayout()">${hasPendingReq ? '⏳ Pending 48h Payout Request Active' : `Request Payout to ${state.seller.bankUpi || 'Saved UPI'} (Within 48h)`}</button><button class="btn-sm-ghost" onclick="downloadSellerPayoutStatementPdf()">⬇ Payout Statement (PDF)</button></div>
-    </div>` + (myReqs.length ? myReqs.slice(0, 6).map(r => `<div class="info-card row-between"><div><strong>${r.id} • ₹${r.amount}</strong><div class="muted">${r.date} • UPI: ${r.upiId || 'Saved'}</div></div><span class="tag-pill ${r.status === 'Paid' ? '' : (r.status === 'Rejected' ? 'tag-danger' : 'tag-warn')}">${r.status}</span></div>`).join('') : '');
+    </div>` + (myReqs.length ? myReqs.slice(0, 6).map(r => {
+      const remHrs = r.requestedAt ? Math.max(0, Math.ceil((r.requestedAt + 48 * 3600 * 1000 - Date.now()) / 3600000)) : 48;
+      const slaTag = String(r.status).startsWith('Pending') ? ` • ⏱️ ${remHrs}h left` : '';
+      return `<div class="info-card row-between"><div><strong>${r.id} • ₹${r.amount}</strong><div class="muted">${r.date} • UPI: ${r.upiId || 'Saved'}${slaTag}</div></div><span class="tag-pill ${r.status === 'Paid' ? '' : (r.status === 'Rejected' ? 'tag-danger' : 'tag-warn')}">${r.status}</span></div>`;
+    }).join('') : '');
   } else if (idx === 31) {
-    body = `<div class="info-card row-between"><span>Store Holiday Mode</span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>`;
+    body = `<div class="info-card">
+      <div class="row-between"><span><strong>Store Holiday Mode</strong></span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
+        <div><label class="muted">Holiday Start</label><input id="holStart" type="date" value="${escAttr(state.seller.holidayFrom || '')}" /></div>
+        <div><label class="muted">Reopen Date</label><input id="holEnd" type="date" value="${escAttr(state.seller.holidayTo || '')}" /></div>
+      </div>
+      <label class="muted" style="display:block;margin-top:8px;">Storefront Description</label>
+      <input id="sfDesc" placeholder="About your store..." value="${escAttr(state.seller.storeDesc || '')}" />
+      <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.holidayFrom=(document.getElementById('holStart')||{}).value||'';state.seller.holidayTo=(document.getElementById('holEnd')||{}).value||'';state.seller.storeDesc=(document.getElementById('sfDesc')||{}).value||'';saveState();showToast('Storefront & holiday dates saved!');">Save Storefront &amp; Dates</button>
+    </div>`;
   } else if (idx === 2) {
     const low = state.products.filter(p => p.stock < 20);
     body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=20;saveState();renderSubsection('seller',2);showToast('+20 restocked');">+20 Restock</button></div>`).join('') : '<div class="info-card muted">All SKUs have healthy stock (20+ units).</div>';
   } else if (idx === 3) {
     const ownProds = getSellerOwnProducts();
-    body = ownProds.length ? ownProds.map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){const oldP=pr.price;pr.price=v;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}}">Save</button></div></div>`).join('') : '<div class="info-card muted">No seller-owned products to reprice yet.</div>';
+    body = ownProds.length ? ownProds.map(p => `<div class="info-card">
+      <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+        <strong>${p.name}</strong>
+        <div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){const oldP=pr.price;pr.price=v;pr.sku=(document.getElementById('ssku_${p.id}')||{}).value||pr.sku;pr.barcode=(document.getElementById('sbar_${p.id}')||{}).value||pr.barcode;pr.variantsStr=(document.getElementById('svar_${p.id}')||{}).value||pr.variantsStr;pr.scheduledDiscountPct=parseInt((document.getElementById('sdisc_${p.id}')||{}).value||'0',10)||0;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Product & price updated to ₹'+v);}}">Save</button></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;">
+        <input id="ssku_${p.id}" placeholder="SKU" value="${escAttr(p.sku || p.id)}" style="font-size:11px;padding:4px;" />
+        <input id="sbar_${p.id}" placeholder="Barcode" value="${escAttr(p.barcode || '')}" style="font-size:11px;padding:4px;" />
+        <input id="svar_${p.id}" placeholder="Variants (Black, Blue)" value="${escAttr(p.variantsStr || '')}" style="font-size:11px;padding:4px;" />
+        <input id="sdisc_${p.id}" type="number" placeholder="Sched Disc %" value="${p.scheduledDiscountPct || 0}" style="font-size:11px;padding:4px;" />
+      </div>
+    </div>`).join('') : '<div class="info-card muted">No seller-owned products to reprice yet.</div>';
   } else if (idx === 4 || idx === 5) {
     const myKey = String(state.activeAccountKey || '').toLowerCase();
     const allPlatform = getAllPlatformOrders();
@@ -7287,7 +7460,25 @@ function renderSellerSub(panel, idx) {
       return !p || !p.sellerId || p.sellerId.toLowerCase() === myKey;
     }));
     const listOrds = sellerOrds.length ? sellerOrds : allPlatform;
-    body = listOrds.length ? listOrds.map(o => `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.address || 'India'}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;">${idx === 5 ? `<button class="btn-emerald" onclick="generateShippingLabelPdf('${escAttr(o.id)}')">⬇ Generate Label PDF</button>` : `<button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Shipped')">Mark Shipped</button><button class="btn-emerald" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Delivered')">Mark Delivered</button>`}</div></div>`).join('') : '<div class="info-card muted">No customer orders to pack or ship yet.</div>';
+    const fStatus = window._selOrdFilter || 'All';
+    const filteredOrds = fStatus === 'All' ? listOrds : listOrds.filter(o => String(o.status || '').toLowerCase().includes(fStatus.toLowerCase()));
+    const tabs = ['All', 'Placed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'].map(st => `<button class="${fStatus===st?'btn-sm-primary':'btn-sm-ghost'}" onclick="window._selOrdFilter='${st}';renderSubsection('seller',${idx});">${st}</button>`).join('');
+    body = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">${tabs}</div>` + (filteredOrds.length ? filteredOrds.map(o => {
+      const ownItems = (o.items || []).filter(it => { const p = state.products.find(x => x.id === it.id); return !myKey || !p || !p.sellerId || p.sellerId.toLowerCase() === myKey; });
+      const itemsSummary = (ownItems.length ? ownItems : (o.items || [])).map(i => `${i.name} ×${i.qty || 1}`).join(', ');
+      return `<div class="info-card" style="margin-bottom:8px;">
+        <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+          <div><strong>#${o.id} • ₹${o.total}</strong> <span class="tag-pill">${o.status}</span><div class="muted">${itemsSummary || 'Order items'} • Dispatch SLA: Within 24h</div><div class="muted" style="font-size:11px;">Ship To: ${o.address || 'India'} • Tracking: ${o.trackingId || 'Not assigned'}</div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${idx === 5 ? `<button class="btn-emerald" onclick="generateShippingLabelPdf('${escAttr(o.id)}')">⬇ Generate Label PDF</button><button class="btn-sm-ghost" onclick="copyText('PACKING SLIP #${escAttr(o.id)} | Items: ${escAttr(itemsSummary)} | Address: ${escAttr(o.address || '')}')">🖨 Packing Slip</button>` : `<button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Packed')">Mark Packed</button><button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Shipped')">Mark Shipped</button><button class="btn-emerald" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Delivered')">Mark Delivered</button>`}
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <input id="selTrk_${escAttr(o.id)}" placeholder="Courier / India Post Tracking ID" value="${escAttr(o.trackingId || '')}" style="flex:1;font-size:11.5px;padding:5px;" />
+          <button class="btn-sm-ghost" onclick="const trk=(document.getElementById('selTrk_${escAttr(o.id)}').value||'').trim();if(trk){const ord=getAllPlatformOrders().find(x=>x.id==='${escAttr(o.id)}');if(ord){ord.trackingId=trk;ord.courier=ord.courier||'India Post';saveState();renderSubsection('seller',${idx});showToast('Tracking ID saved: '+trk);}}">Save Tracking</button>
+        </div>
+      </div>`;
+    }).join('') : '<div class="info-card muted">No customer orders matching filter.</div>');
   } else if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
     const allOrds = getAllPlatformOrders();
     const myKey = String(state.activeAccountKey || '').toLowerCase();
@@ -7298,19 +7489,36 @@ function renderSellerSub(panel, idx) {
     const gmv = myOrds.reduce((s, o) => s + Number(o.total || 0), 0);
     const tcs = Math.round(gmv * 0.01);
     const avgRate = (state.products.reduce((s, p) => s + Number(p.rating || 4.5), 0) / Math.max(1, state.products.length)).toFixed(1);
-    body = `<div class="info-card"><strong>📊 Seller Performance &amp; Analytics Dashboard</strong>
+    const todayStr = new Date().toLocaleDateString('en-IN');
+    const todayOrds = myOrds.filter(o => String(o.date || '').includes(todayStr));
+    const todaySales = todayOrds.reduce((s, o) => s + Number(o.total || 0), 0);
+    const pendingDisp = myOrds.filter(o => ['Placed', 'Accepted', 'Packed'].includes(o.status)).length;
+    const delivCnt = myOrds.filter(o => o.status === 'Delivered').length;
+    const commDed = Math.round(gmv * ((state.admin.commissionRate || 10) / 100));
+    const netProfit = Math.max(0, gmv - commDed - tcs - (state.seller.totalDeductions || 0));
+    const lowStockCnt = getSellerOwnProducts().filter(p => p.stock < 20).length;
+    const bestSellers = getSellerOwnProducts().slice(0, 3).map(p => `${p.name} (₹${p.price})`).join(' • ') || 'Publish products to track';
+    body = `<div class="info-card"><strong>📊 Today's Business &amp; Real Net Profit</strong>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px;font-size:12px;">
-        <div class="info-card" style="padding:6px 8px;"><span class="muted">Store GMV</span><div><strong>₹${gmv.toLocaleString('en-IN')}</strong></div></div>
-        <div class="info-card" style="padding:6px 8px;"><span class="muted">Orders / 1% TCS</span><div><strong>${myOrds.length} • ₹${tcs}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Today's Orders / Sales</span><div><strong>${todayOrds.length} • ₹${todaySales.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Pending / Delivered</span><div><strong>${pendingDisp} Pending • ${delivCnt} Deliv</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Store GMV / 1% TCS</span><div><strong>₹${gmv.toLocaleString('en-IN')} • ₹${tcs}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Real Net Profit</span><div><strong style="color:#34D399;">₹${netProfit.toLocaleString('en-IN')}</strong></div></div>
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Cancellation Rate</span><div><strong>${cancelRate}% (${cancelCnt})</strong></div></div>
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Returns / Rating</span><div><strong>${retCnt} • ${avgRate}★</strong></div></div>
       </div>
-      <div class="muted" style="font-size:11.5px;margin-top:6px;">Avg Dispatch Speed: Within 24h • Net Available: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</div>
+      <div class="info-card" style="margin-top:8px;padding:8px;font-size:11.5px;"><strong>⚡ Action Centre:</strong> ${pendingDisp} pending dispatches • ${lowStockCnt} low-stock SKUs • ${(state.seller.supportTickets||[]).length} support tickets</div>
+      <div class="muted" style="font-size:11.5px;margin-top:6px;">🏆 Best-Selling: ${bestSellers}</div>
     </div>`;
   } else if (idx === 14) {
     body = `<div class="info-card"><input id="selCpCode" placeholder="Coupon Code (e.g. MEGA20)" /><input id="selCpPct" type="number" placeholder="Discount %" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const c=(document.getElementById('selCpCode').value||'').trim().toUpperCase();const p=parseInt(document.getElementById('selCpPct').value||'10',10);if(c){state.admin.coupons.push({code:c,pct:p,max:500,active:true});saveState();showToast('Coupon '+c+' live!');}">Create Live Coupon</button></div>`;
   } else if (idx === 15) {
-    body = `<button class="btn-primary" onclick="const csv='ID,Name,Brand,Category,Price,Stock\\n'+state.products.map(p=>[p.id,p.name,p.brand,p.category,p.price,p.stock].join(',')).join('\\n');copyText(csv);">Copy Catalog CSV</button>`;
+    body = `<div class="info-card"><strong>Bulk Catalog CSV Export &amp; Upload</strong>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn-primary" onclick="const csv='ID,Name,Brand,Category,Price,Stock\n'+state.products.map(p=>[p.id,p.name,p.brand,p.category,p.price,p.stock].join(',')).join('\n');copyText(csv);">Copy Catalog CSV</button>
+        <input type="file" accept=".csv" onchange="handleBulkCsvProductUpload(this)" style="font-size:11.5px;" />
+      </div>
+    </div>`;
   } else if (idx === 16 || idx === 17 || idx === 18 || idx === 19 || idx === 20) {
     const kyc = state.seller.kyc || {};
     const allCats = ['Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches'];
