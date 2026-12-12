@@ -6,6 +6,7 @@
   <title>SRP Shopping — Premium Mobile Accessories Store</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -1321,15 +1322,6 @@
       </button>
     </div>
   </div>
-  <div id="portalSwitcherBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border-top:1px solid var(--border);background:rgba(15,23,42,0.75);font-size:11.5px;flex-wrap:wrap;">
-    <span id="portalActiveLabel" style="font-weight:700;color:#A5B4FC;">🛍️ CUSTOMER PORTAL • Shopping</span>
-    <div id="portalRoleButtons" style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button class="btn-sm-primary" id="pBtnCustomer" onclick="setActivePortal('customer')">🛍️ Customer</button>
-      <button class="btn-sm-ghost" id="pBtnSeller" onclick="setActivePortal('seller')">🏪 Seller</button>
-      <button class="btn-sm-ghost" id="pBtnAdmin" onclick="setActivePortal('admin')">🛡️ Admin</button>
-      <button class="btn-sm-ghost" onclick="openSharedSupportModal()">💬 Help Chat</button>
-    </div>
-  </div>
 </header>
 
 <main class="main-container">
@@ -1492,8 +1484,6 @@
 
   <!-- 6. WALLET VIEW (Ur — REAL UPI QR + UTR VERIFICATION) -->
   <section id="view-wallet" class="view-section">
-    <div id="walletLockedBox" style="display:none;"></div>
-    <div id="walletUnlockedContent">
     <div class="wallet-hero">
       <div>
         <span class="muted" style="color:#A7F3D0;">SRP Verified Wallet Balance</span>
@@ -1545,7 +1535,6 @@
     <div class="info-card">
       <h3 style="margin-bottom:8px;">Wallet Ledger &amp; Pending Deposits</h3>
       <div id="walletLedgerList"></div>
-    </div>
     </div>
   </section>
 </main>
@@ -1636,11 +1625,6 @@
       </div>
       <button class="close-btn" onclick="closeModal('aiModal')">✕</button>
     </div>
-    <div style="display:flex;gap:6px;margin-bottom:8px;">
-      <button class="btn-sm-primary" id="tabAiBtn" style="flex:1;" onclick="toggleHelpModalTab('ai')">✨ SRP AI Assistant</button>
-      <button class="btn-sm-ghost" id="tabSharedSupportBtn" style="flex:1;" onclick="toggleHelpModalTab('support')">💬 3-Party Support Cases</button>
-    </div>
-    <div id="sharedSupportPanel" style="display:none;margin-bottom:10px;max-height:360px;overflow-y:auto;"></div>
     <div class="ai-chat-log" id="aiChatLog"></div>
     <div id="helpTicketBox" style="display:none;margin-bottom:8px;" class="info-card">
       <div class="row-between" style="margin-bottom:6px;">
@@ -1809,8 +1793,6 @@ const DEFAULT_STATE = {
   orders: [],
   accounts: {},
   activeAccountKey: '',
-  activePortal: 'customer',
-  sharedSupportChats: [],
   user: {
     name: '',
     phone: '',
@@ -2140,7 +2122,44 @@ function getSrpSupabaseClient() {
 let srpCloudSyncTimer = null, srpCloudSyncBusy = false, srpCloudHydrating = false;
 let srpIsPlatformAdmin = false, srpCloudUsers = [], srpCloudSellers = [], srpCloudPayments = [], srpCloudOrders = [], srpCloudPayoutRequests = [], srpCloudRequests = [], srpCloudAdminEmails = [], srpCloudUserStates = [];
 function srpCloudClient(){return getSrpSupabaseClient();}
-function srpAccountSnapshot(){return {orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:(state.pendingDeposits||[]).map(d=>{const x=Object.assign({},d);delete x.screenshots;delete x.screenshotDataUrl;return x;}),usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},cartPrefs:state.cartPrefs||{}};}
+function srpAccountSnapshot(){return {orders:state.orders||[],cart:state.cart||[],wishlist:state.wishlist||[],notifications:state.notifications||[],pendingDeposits:(state.pendingDeposits||[]).map(d=>{const x=Object.assign({},d);delete x.screenshots;delete x.screenshotDataUrl;return x;}),usedUtrs:state.usedUtrs||[],recentlyViewed:state.recentlyViewed||[],user:state.user||{},seller:state.seller||{},cartPrefs:state.cartPrefs||{}};}
+function srpMergeSellerDetails(baseSeller,incomingSeller,forceReset){
+ const defKyc=JSON.parse(JSON.stringify(DEFAULT_STATE.seller.kyc));
+ if(forceReset){
+  const inc=incomingSeller||{};
+  return Object.assign({},JSON.parse(JSON.stringify(DEFAULT_STATE.seller)),inc,{needsReapproval:true,kyc:Object.assign({},defKyc,inc.kyc||{},{verified:false})});
+ }
+ const cur=baseSeller||{},inc=incomingSeller||{};
+ const ck=cur.kyc||{},ik=inc.kyc||{};
+ const mergedKyc=Object.assign({},defKyc,ck,ik,{
+  verified:!!(ik.verified||ck.verified),
+  submitted:!!(ik.submitted||ck.submitted||ik.verified||ck.verified||inc.storeName||cur.storeName||inc.gstin||cur.gstin),
+  legalName:ik.legalName||ck.legalName||'',
+  phone:ik.phone||ck.phone||'',
+  email:ik.email||ck.email||'',
+  pan:ik.pan||ck.pan||'',
+  aadhaarLast4:ik.aadhaarLast4||ck.aadhaarLast4||'',
+  udyam:ik.udyam||ck.udyam||'',
+  bankAccount:ik.bankAccount||ck.bankAccount||'',
+  ifsc:ik.ifsc||ck.ifsc||'',
+  address:ik.address||ck.address||'',
+  pincode:ik.pincode||ck.pincode||'',
+  state:ik.state||ck.state||'',
+  allowedCategories:(Array.isArray(ik.allowedCategories)&&ik.allowedCategories.length)?ik.allowedCategories:(ck.allowedCategories||[]),
+  pendingCategoryRequest:ik.pendingCategoryRequest||ck.pendingCategoryRequest||null
+ });
+ return Object.assign({},JSON.parse(JSON.stringify(DEFAULT_STATE.seller)),cur,inc,{
+  storeName:inc.storeName||cur.storeName||'',
+  gstin:inc.gstin||cur.gstin||'',
+  bankUpi:inc.bankUpi||cur.bankUpi||'',
+  holidayMode:inc.holidayMode!==undefined&&inc.holidayMode!==null?!!inc.holidayMode:!!cur.holidayMode,
+  payoutBalance:Number(inc.payoutBalance??cur.payoutBalance??0),
+  suspended:!!(inc.suspended||cur.suspended),
+  tempRemoved:!!(inc.tempRemoved||cur.tempRemoved),
+  needsReapproval:false,
+  kyc:mergedKyc
+ });
+}
 async function srpHydrateCloudAccount(session){
  const c=srpCloudClient(),au=session&&session.user;if(!c||!au||!au.id)return;srpCloudHydrating=true;
  try{
@@ -2150,10 +2169,11 @@ async function srpHydrateCloudAccount(session){
   const profile=pr.data;if(profile.account_status!=='active'){await c.auth.signOut({scope:'local'});throw new Error(profile.account_status==='suspended'?'Your account is suspended by SRP Admin.':'Your account is temporarily removed by SRP Admin.');}
   state.user=Object.assign({},state.user,{email,name:profile.full_name||state.user.name||email.split('@')[0],phone:profile.phone||state.user.phone||'',role:profile.role,needsReapproval:!!profile.needs_reapproval,reapprovalRequested:!!profile.reapproval_requested,coins:Number(profile.loyalty_coins||state.user.coins||0)});
   const sr=await c.from('srp_seller_profiles').select('*').eq('user_id',au.id).maybeSingle();if(sr.error)throw sr.error;
-  if(sr.data){const d=sr.data;state.seller=Object.assign({},state.seller,{storeName:d.store_name,gstin:d.gstin,bankUpi:d.bank_upi,holidayMode:d.holiday_mode,payoutBalance:Number(d.payout_balance||0),suspended:d.suspended,tempRemoved:d.temp_removed,needsReapproval:d.needs_reapproval,kyc:Object.assign({},state.seller.kyc||{},d.kyc_data||{},{verified:d.verified,allowedCategories:d.allowed_categories||[],pendingCategoryRequest:d.pending_category_request||null})});}
+  if(sr.data){const d=sr.data;const cloudSeller={storeName:d.store_name||'',gstin:d.gstin||'',bankUpi:d.bank_upi||'',holidayMode:!!d.holiday_mode,payoutBalance:Number(d.payout_balance||0),suspended:!!d.suspended,tempRemoved:!!d.temp_removed,needsReapproval:!!d.needs_reapproval,kyc:Object.assign({},d.kyc_data||{},{verified:!!d.verified,allowedCategories:d.allowed_categories||[],pendingCategoryRequest:d.pending_category_request||null})};state.seller=srpMergeSellerDetails(state.seller,cloudSeller,!!d.needs_reapproval);}
   state.walletBalance=Number(profile.wallet_balance||0);const wt=await c.from('srp_wallet_transactions').select('*').eq('user_id',au.id).order('created_at',{ascending:false});if(wt.error)throw wt.error;state.walletTransactions=(wt.data||[]).map(x=>({id:x.id,type:x.transaction_type,amount:Number(x.amount),note:x.note,date:new Date(x.created_at).toLocaleDateString('en-IN'),utr:x.reference}));
   const ur=await c.from('srp_user_state').select('state_data').eq('user_id',au.id).maybeSingle();if(ur.error)throw ur.error;
-  if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role,needsReapproval:!!profile.needs_reapproval,reapprovalRequested:!!profile.reapproval_requested,coins:Number(profile.loyalty_coins||0)});}
+  if(ur.data&&ur.data.state_data){const d=ur.data.state_data;state.orders=d.orders||[];state.cart=d.cart||[];state.wishlist=d.wishlist||[];state.notifications=d.notifications||state.notifications;state.pendingDeposits=d.pendingDeposits||[];state.usedUtrs=d.usedUtrs||state.usedUtrs;state.recentlyViewed=d.recentlyViewed||state.recentlyViewed;state.cartPrefs=Object.assign({},state.cartPrefs,d.cartPrefs||{});if(d.seller&&typeof d.seller==='object'&&!(state.seller&&state.seller.needsReapproval)){state.seller=srpMergeSellerDetails(d.seller,state.seller,false);}state.user=Object.assign({},state.user,d.user||{},{email,role:profile.role,needsReapproval:!!profile.needs_reapproval,reapprovalRequested:!!profile.reapproval_requested,coins:Number(profile.loyalty_coins||0)});}
+  if(state.seller&&((state.seller.kyc&&(state.seller.kyc.verified||state.seller.kyc.submitted))||state.seller.gstin||state.seller.storeName)){state.user.role='seller';}
   const customerOrders=await c.from('srp_orders').select('order_id,order_data,status').eq('customer_id',au.id).order('created_at',{ascending:false});if(customerOrders.error)throw customerOrders.error;state.orders=(customerOrders.data||[]).map(row=>Object.assign({},row.order_data||{},{id:row.order_id,status:row.status}));
   if(state.user.role==='seller'){const so=await c.rpc('srp_get_seller_orders');if(so.error)throw so.error;state.sellerOrders=Array.isArray(so.data)?so.data:[];}
   const cloudNotifs=await c.from('srp_notifications').select('payload,created_at').eq('user_id',au.id).order('created_at',{ascending:false}).limit(100);if(cloudNotifs.error)throw cloudNotifs.error;if(cloudNotifs.data&&cloudNotifs.data.length)state.notifications=cloudNotifs.data.map(x=>x.payload||{});
@@ -2173,7 +2193,9 @@ async function srpPersistAccountCloud(){
   const profile={user_id:user.id,email:(user.email||state.activeAccountKey).toLowerCase(),full_name:state.user.name||'',phone:state.user.phone||'',profile_data:{language:state.user.language||'EN',addresses:state.user.addresses||[],notifications:state.user.notifications||{},tickets:state.user.tickets||[]},updated_at:new Date().toISOString()};
   const p=await c.from('srp_profiles').upsert(profile,{onConflict:'user_id'});if(p.error)throw p.error;
   if(state.user.needsReapproval&&state.user.reapprovalRequested){const rr=await c.rpc('srp_request_user_reapproval');if(rr.error)throw rr.error;}
-  if(state.user.role==='seller'){const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)throw roleRes.error;const se=state.seller||{},ky=se.kyc||{};const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;}
+  const se=state.seller||{},ky=se.kyc||{};
+  const hasSellerDetails=state.user.role==='seller'||!!(se.storeName||se.gstin||ky.submitted||ky.verified||ky.legalName);
+  if(hasSellerDetails){try{const roleRes=await c.rpc('srp_request_seller_role');if(roleRes.error)console.warn('srp_request_seller_role:',roleRes.error.message);}catch(re){console.warn('srp_request_seller_role:',re);}try{const r=await c.from('srp_seller_profiles').upsert({user_id:user.id,store_name:se.storeName||'',gstin:se.gstin||'',bank_upi:se.bankUpi||'',holiday_mode:!!se.holidayMode,kyc_data:ky,pending_category_request:ky.pendingCategoryRequest||[],needs_reapproval:!!se.needsReapproval,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)console.warn('srp_seller_profiles:',r.error.message);}catch(seErr){console.warn('srp_seller_profiles:',seErr);}}
   const u=await c.from('srp_user_state').upsert({user_id:user.id,state_data:srpAccountSnapshot(),updated_at:new Date().toISOString()},{onConflict:'user_id'});if(u.error)throw u.error;
   if(state.user.role==='seller'){for(const product of state.products.filter(p=>p.sellerId===state.activeAccountKey))await srpPersistProduct(product);for(const order of (state.sellerOrders||[]).filter(o=>['Packed','Shipped','Delivered'].includes(o.status)))await srpSellerUpdateOrderStatus(order.id,order.status,true);}
   if(srpIsPlatformAdmin){const a=await c.from('srp_admin_data').upsert({singleton:true,data:state.admin,updated_at:new Date().toISOString()},{onConflict:'singleton'});if(a.error)throw a.error;const pub=Object.assign({},state.admin);delete pub.password;delete pub.geminiApiKey;delete pub.supabaseAnonKey;const x=await c.from('srp_store_settings').upsert({singleton:true,settings:pub,updated_at:new Date().toISOString()},{onConflict:'singleton'});if(x.error)throw x.error;}
@@ -2387,24 +2409,14 @@ async function applySupabaseSession(session) {
   updateBadges();
   updateNotifBadge();
   updateAuthHeaderBtn();
-  if (state.user && state.user.role === 'seller') {
-    state.activePortal = 'seller';
-    renderPortalHeader();
-    switchView('seller');
-  } else {
-    state.activePortal = 'customer';
-    renderPortalHeader();
-    if (currentView === 'account') renderFeatureScroller('account');
-    if (currentView === 'seller') renderFeatureScroller('seller');
-    if (currentView === 'wallet') renderWallet();
-  }
+  if (currentView === 'account') renderSubsection('account', 0);
+  if (currentView === 'seller') { renderFeatureScroller('seller'); renderSubsection('seller', activeSellerFeature); }
   return true;
 }
 
 function clearSrpActiveAccount() {
   if (state.activeAccountKey) saveState();
   state.activeAccountKey = '';
-  state.activePortal = 'customer';
   state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
   state.walletBalance = 0;
   state.walletTransactions = [];
@@ -2415,9 +2427,6 @@ function clearSrpActiveAccount() {
   updateBadges();
   updateNotifBadge();
   updateAuthHeaderBtn();
-  if (currentView === 'account') renderFeatureScroller('account');
-  if (currentView === 'seller') renderFeatureScroller('seller');
-  if (currentView === 'wallet') renderWallet();
 }
 
 function initSrpSupabaseAuth() {
@@ -2511,16 +2520,6 @@ async function submitAuthForm() {
       return showToast(ex.user.suspended ? '🚫 Account suspended by Admin.' : '⏸️ Account temporarily removed by Admin.');
     }
     switchUserAccount(userKey);
-    if (authRole === 'seller' || (state.user && state.user.role === 'seller')) {
-      state.user.role = 'seller';
-      state.activePortal = 'seller';
-      saveState();
-      renderPortalHeader();
-      switchView('seller');
-    } else {
-      state.activePortal = 'customer';
-      renderPortalHeader();
-    }
     closeModal('authModal');
     return showToast('Signed in as ' + userKey + ' (' + authRole + ')');
   }
@@ -2596,7 +2595,6 @@ async function signOutUser() {
   }
   saveState();
   state.activeAccountKey = '';
-  state.activePortal = 'customer';
   state.user = JSON.parse(JSON.stringify(DEFAULT_STATE.user));
   state.walletBalance = 0;
   state.walletTransactions = [];
@@ -2606,9 +2604,7 @@ async function signOutUser() {
   state.seller = JSON.parse(JSON.stringify(DEFAULT_STATE.seller));
   saveState();
   updateBadges(); updateNotifBadge(); updateAuthHeaderBtn();
-  if (currentView === 'account') renderFeatureScroller('account');
-  if (currentView === 'seller') renderFeatureScroller('seller');
-  if (currentView === 'wallet') renderWallet();
+  if (currentView === 'account') renderSubsection('account', 0);
   closeModal('authModal');
   showToast('Signed out successfully!');
 }
@@ -3316,75 +3312,7 @@ let activeAdminFeature = 0;
 let currentPdpId = null;
 let currentPdpPhotoIdx = 0;
 
-function setActivePortal(portal) {
-  if (portal === 'seller') {
-    if (!state.activeAccountKey) {
-      openAuthModal(false, 'seller');
-      return showToast('Login as Seller to open Seller Portal');
-    }
-    state.activePortal = 'seller';
-    renderPortalHeader();
-    switchView('seller');
-    selectFeature('seller', 8);
-    return;
-  }
-  if (portal === 'admin') {
-    if (!adminUnlocked) {
-      document.getElementById('adminTriggerBtn').click();
-      return;
-    }
-    state.activePortal = 'admin';
-    renderPortalHeader();
-    openAdminModal();
-    return;
-  }
-  state.activePortal = 'customer';
-  renderPortalHeader();
-  switchView('home');
-}
-
-function renderPortalHeader() {
-  const portal = state.activePortal || 'customer';
-  const lbl = document.getElementById('portalActiveLabel');
-  const bC = document.getElementById('pBtnCustomer');
-  const bS = document.getElementById('pBtnSeller');
-  const bA = document.getElementById('pBtnAdmin');
-  if (lbl) {
-    lbl.textContent = portal === 'seller'
-      ? '🏪 SELLER PORTAL • Business Dashboard'
-      : (portal === 'admin' ? '🛡️ ADMIN PORTAL • Control Centre' : '🛍️ CUSTOMER PORTAL • Shopping');
-  }
-  if (bC) bC.className = portal === 'customer' ? 'btn-sm-primary' : 'btn-sm-ghost';
-  if (bS) {
-    const canSeller = !!(state.activeAccountKey && ((state.user && state.user.role === 'seller') || isSellerBasicRegistered()));
-    bS.style.display = canSeller ? 'inline-flex' : 'none';
-    bS.className = portal === 'seller' ? 'btn-sm-primary' : 'btn-sm-ghost';
-  }
-  if (bA) {
-    bA.className = portal === 'admin' ? 'btn-sm-primary' : 'btn-sm-ghost';
-  }
-}
-
 function switchView(view) {
-  const portal = state.activePortal || 'customer';
-  if (portal === 'seller' && state.activeAccountKey && isSellerBasicRegistered()) {
-    if (view === 'home') {
-      view = 'seller';
-      activeSellerFeature = 8;
-    } else if (view === 'categories') {
-      view = 'seller';
-      activeSellerFeature = 1;
-    } else if (view === 'account') {
-      view = 'seller';
-      activeSellerFeature = 17;
-    } else if (view === 'orders') {
-      view = 'seller';
-      activeSellerFeature = 4;
-    } else if (view === 'wallet') {
-      view = 'seller';
-      activeSellerFeature = 6;
-    }
-  }
   currentView = view;
   document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
   const el = document.getElementById('view-' + view);
@@ -3392,7 +3320,6 @@ function switchView(view) {
   document.querySelectorAll('.nav-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.view === view);
   });
-  renderPortalHeader();
   if (view === 'categories') renderCategories();
   if (view === 'account') renderFeatureScroller('account');
   if (view === 'orders') renderOrders();
@@ -4482,88 +4409,164 @@ function saveCheckoutStep1() {
   renderCheckoutModal();
 }
 
-async function runMultiPassOcrForFile(file, expectedAmt) {
+let _srpTesseractPromise = null;
+let _srpTesseractWorker = null;
+
+function ensureTesseractLoaded() {
+  if (typeof Tesseract !== 'undefined' && (Tesseract.createWorker || Tesseract.recognize)) {
+    return Promise.resolve(true);
+  }
+  if (_srpTesseractPromise) return _srpTesseractPromise;
+  const cdns = [
+    'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+    'https://unpkg.com/tesseract.js@5/dist/tesseract.min.js'
+  ];
+  _srpTesseractPromise = new Promise((resolve) => {
+    let idx = 0;
+    const tryNext = () => {
+      if (typeof Tesseract !== 'undefined' && (Tesseract.createWorker || Tesseract.recognize)) {
+        return resolve(true);
+      }
+      if (idx >= cdns.length) return resolve(false);
+      const s = document.createElement('script');
+      s.src = cdns[idx++];
+      s.async = true;
+      s.onload = () => resolve(typeof Tesseract !== 'undefined');
+      s.onerror = tryNext;
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+  return _srpTesseractPromise;
+}
+
+function withOcrTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('OCR timeout')), ms))
+  ]);
+}
+
+async function getReusableTesseractWorker() {
+  if (_srpTesseractWorker) return _srpTesseractWorker;
+  if (typeof Tesseract === 'undefined' || typeof Tesseract.createWorker !== 'function') return null;
+  _srpTesseractWorker = await withOcrTimeout(Tesseract.createWorker('eng'), 22000);
+  return _srpTesseractWorker;
+}
+
+async function recognizeCanvasSafely(canvas, psm) {
+  const dataUrl = canvas.toDataURL('image/png');
+  try {
+    const worker = await getReusableTesseractWorker();
+    if (worker) {
+      await worker.setParameters({ tessedit_pageseg_mode: String(psm || '6'), preserve_interword_spaces: '1' });
+      return await withOcrTimeout(worker.recognize(dataUrl, {}, { blocks: true }), 20000);
+    }
+  } catch (workerErr) {
+    if (_srpTesseractWorker) {
+      try { await _srpTesseractWorker.terminate(); } catch (e) {}
+      _srpTesseractWorker = null;
+    }
+  }
+  if (typeof Tesseract !== 'undefined' && typeof Tesseract.recognize === 'function') {
+    return await withOcrTimeout(Tesseract.recognize(dataUrl, 'eng', { blocks: true }), 22000);
+  }
+  throw new Error('OCR engine unavailable');
+}
+
+async function runMultiPassOcrForFile(file, expectedAmt, onProgress) {
   const prep = await compressAndPreprocessImage(file);
   let text = '';
   let rep = null;
   let topAmountResult = null;
   const expNum = Number(expectedAmt) || 0;
-  if (typeof Tesseract !== 'undefined' && (Tesseract.createWorker || Tesseract.recognize)) {
-    let worker = null;
+  const reportProgress = (msg, pct) => {
+    if (typeof onProgress === 'function') {
+      try { onProgress(msg, pct); } catch (e) {}
+    }
+  };
+
+  const hasTesseract = await ensureTesseractLoaded();
+  if (hasTesseract && typeof Tesseract !== 'undefined' && (Tesseract.createWorker || Tesseract.recognize)) {
     try {
-      if (typeof Tesseract.createWorker === 'function') {
-        worker = await Tesseract.createWorker('eng');
-      }
-      const runRec = async (canvas, psm) => {
-        if (worker) {
-          await worker.setParameters({ tessedit_pageseg_mode: String(psm || '6'), preserve_interword_spaces: '1' });
-          return await worker.recognize(canvas);
-        }
-        return await Tesseract.recognize(canvas, 'eng');
-      };
+      // Pass 1: Full preprocessed receipt (fast path — often gets amount, UTR & payee in 1 pass!)
+      reportProgress('Pass 1/4: Scanning full receipt...', 30);
+      const r1 = await recognizeCanvasSafely(prep.passA, '6');
+      text += '\n' + ((r1.data && r1.data.text) || '');
+      rep = analyzeUpiReceiptOcr(text, expNum);
 
-      const topCandidates = [];
-      const topCanvases = [
-        { c: prep.topCenter, psm: '6', label: 'center-normal' },
-        { c: prep.topNormal, psm: '11', label: 'top-normal' },
-        { c: prep.topInv, psm: '11', label: 'top-inv' },
-        { c: prep.topBin, psm: '6', label: 'top-bin' },
-        { c: prep.topBinInv, psm: '6', label: 'top-bin-inv' }
-      ].filter(x => x.c);
-
-      for (const item of topCanvases) {
+      // Pass 2: Top center crop for large ₹ amount if amount not yet matched
+      if (!rep.amountMatched && prep.topCenter) {
+        reportProgress('Pass 2/4: Reading payment amount...', 55);
         try {
-          const result = await runRec(item.c, item.psm);
-          const rText = (result.data && result.data.text) || '';
+          const rt = await recognizeCanvasSafely(prep.topCenter, '11');
+          const rText = (rt.data && rt.data.text) || '';
           if (rText) text += '\n' + rText;
-          const detected = extractTopRupeeAmount(rText, result.data, item.c.height, item.c.width, expNum);
+          const detected = extractTopRupeeAmount(rText, rt.data, prep.topCenter.height, prep.topCenter.width, expNum);
           if (detected && detected.amount > 0) {
-            topCandidates.push(Object.assign({}, detected, { pass: item.label }));
-            // Fast early stop if we got an exact expected match with currency/label or 2 agreeing votes
-            const sameVotes = topCandidates.filter(x => Math.round(x.amount * 100) === Math.round(detected.amount * 100)).length;
-            if (expNum > 0 && Math.round(detected.amount * 100) === Math.round(expNum * 100) && sameVotes >= 2) break;
+            topAmountResult = Object.assign({}, detected, { source: 'top-crop-consensus' });
           }
+          rep = analyzeUpiReceiptOcr(text, expNum);
         } catch (e) {}
       }
 
-      if (topCandidates.length) {
-        const counts = new Map();
-        topCandidates.forEach(x => {
-          const k = Number(x.amount).toFixed(2);
-          const weight = (x.source && x.source.includes('rupee')) ? 2 : (x.source && x.source.includes('paid')) ? 1.5 : 1;
-          counts.set(k, (counts.get(k) || 0) + weight);
-        });
-        const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-        const bestKey = ranked[0][0];
-        const chosen = topCandidates.find(x => Number(x.amount).toFixed(2) === bestKey);
-        if (chosen && (ranked[0][1] >= 2 || (chosen.source && (chosen.source.includes('rupee') || chosen.source.includes('paid') || chosen.source.includes('expected'))))) {
-          topAmountResult = Object.assign({}, chosen, { source: 'top-crop-consensus', confidenceVotes: ranked[0][1] });
-        } else if (chosen) {
-          topAmountResult = Object.assign({}, chosen, { source: 'top-visual-single', confidenceVotes: ranked[0][1] });
-        }
+      // Pass 3: Binarized full receipt if still missing amount, UTR, or payee
+      if ((!rep.amountMatched && !(topAmountResult && Math.round(topAmountResult.amount * 100) === Math.round(expNum * 100))) || !rep.detectedUtr || !rep.payeeMatched) {
+        reportProgress('Pass 3/4: Enhancing UTR & receiver...', 75);
+        try {
+          const r2 = await recognizeCanvasSafely(prep.passB, '6');
+          text += '\n' + ((r2.data && r2.data.text) || '');
+          rep = analyzeUpiReceiptOcr(text, expNum);
+        } catch (e) {}
       }
 
-      const r1 = await runRec(prep.passA, '6');
-      text += '\n' + ((r1.data && r1.data.text) || '');
-      rep = analyzeUpiReceiptOcr(text, expNum);
-      if (!rep.amountMatched || !rep.detectedUtr) {
-        const r2 = await runRec(prep.passB, '6');
-        text += '\n' + ((r2.data && r2.data.text) || '');
-        rep = analyzeUpiReceiptOcr(text, expNum);
-      }
-      if (!rep.amountMatched || !rep.detectedUtr || !rep.payeeMatched) {
-        const r3 = await runRec(prep.passC, '11');
-        text += '\n' + ((r3.data && r3.data.text) || '');
-        rep = analyzeUpiReceiptOcr(text, expNum);
+      // Pass 4: Inverted top crop fallback whenever amount not yet matched
+      if (!rep.amountMatched && prep.topInv) {
+        reportProgress('Pass 4/5: Checking dark/colored header...', 85);
+        try {
+          const r3 = await recognizeCanvasSafely(prep.topInv, '11');
+          const rText3 = (r3.data && r3.data.text) || '';
+          if (rText3) text += '\n' + rText3;
+          const detected3 = extractTopRupeeAmount(rText3, r3.data, prep.topInv.height, prep.topInv.width, expNum);
+          if (detected3 && detected3.amount > 0 && (!topAmountResult || Math.round(detected3.amount * 100) === Math.round(expNum * 100))) {
+            topAmountResult = Object.assign({}, detected3, { source: 'top-crop-consensus' });
+          }
+          rep = analyzeUpiReceiptOcr(text, expNum);
+        } catch (e) {}
       }
 
-      if (topAmountResult && topAmountResult.amount) {
+      // Pass 5: Otsu binarized top crop if amount still not matched (PhonePe/GPay colored banners)
+      if (!rep.amountMatched && !(topAmountResult && Math.round(topAmountResult.amount * 100) === Math.round(expNum * 100)) && prep.topBin) {
+        reportProgress('Pass 5/5: High-contrast amount scan...', 95);
+        try {
+          const r4 = await recognizeCanvasSafely(prep.topBin, '11');
+          const rText4 = (r4.data && r4.data.text) || '';
+          if (rText4) text += '\n' + rText4;
+          const detected4 = extractTopRupeeAmount(rText4, r4.data, prep.topBin.height, prep.topBin.width, expNum);
+          if (detected4 && detected4.amount > 0 && (!topAmountResult || Math.round(detected4.amount * 100) === Math.round(expNum * 100))) {
+            topAmountResult = Object.assign({}, detected4, { source: 'top-crop-consensus' });
+          }
+          rep = analyzeUpiReceiptOcr(text, expNum);
+        } catch (e) {}
+      }
+
+      const wordsAmtFull = parseIndianRupeesInWords(text);
+      if (wordsAmtFull > 0) {
+        rep.bestAmount = wordsAmtFull;
+        rep.amountMatched = expNum > 0 && Math.round(wordsAmtFull * 100) === Math.round(expNum * 100);
+        rep.primaryMismatch = rep.amountMatched ? null : wordsAmtFull;
+        rep.ambiguous = false;
+        rep.detectedAmounts = [wordsAmtFull].concat((rep.detectedAmounts || []).filter(n => Number(n) !== wordsAmtFull));
+        rep.passedAll = rep.amountMatched && !!rep.payeeMatched && !!rep.isSuccess && !rep.isFailed && !rep.utrUsed;
+        rep.amountSource = 'rupees-in-words';
+        rep.topAmountRaw = 'Rupees in words: ' + wordsAmtFull;
+      } else if (topAmountResult && topAmountResult.amount) {
         const topAmount = topAmountResult.amount;
         const fullMatched = rep.bestAmount && expNum > 0 && Math.round(rep.bestAmount * 100) === Math.round(expNum * 100);
-        // Prefer topAmount unless full-receipt found an exact match and topAmount was only a weak single visual guess
-        if (!fullMatched || topAmountResult.source === 'top-crop-consensus' || Math.round(topAmount * 100) === Math.round(expNum * 100)) {
+        const topMatchesExp = expNum > 0 && Math.round(topAmount * 100) === Math.round(expNum * 100);
+        if (!fullMatched && (!rep.bestAmount || topMatchesExp || (topAmountResult.confidence || 0) >= 60)) {
           rep.bestAmount = topAmount;
-          rep.amountMatched = expNum > 0 && Math.round(topAmount * 100) === Math.round(expNum * 100);
+          rep.amountMatched = topMatchesExp;
           rep.primaryMismatch = rep.amountMatched ? null : topAmount;
           rep.ambiguous = false;
           rep.detectedAmounts = [topAmount].concat((rep.detectedAmounts || []).filter(n => Number(n) !== topAmount));
@@ -4574,8 +4577,9 @@ async function runMultiPassOcrForFile(file, expectedAmt) {
       } else {
         rep.amountSource = rep.bestAmount ? 'full-receipt-fallback' : 'not-detected';
       }
-    } finally {
-      if (worker) { try { await worker.terminate(); } catch (e) {} }
+    } catch (ocrErr) {
+      console.warn('OCR scan fallback:', ocrErr);
+      rep = { rawText: text || '', expectedAmt, amountMatched: false, bestAmount: 0, detectedAmounts: [], primaryMismatch: null, detectedUtr: '', utrUsed: false, payeeMatched: false, payeeInFromOnly: false, isFailed: false, isSuccess: true, passedAll: false, offlineFallback: true, amountSource: 'not-detected' };
     }
   } else {
     rep = { rawText: '', expectedAmt, amountMatched: false, bestAmount: 0, detectedAmounts: [], primaryMismatch: null, detectedUtr: '', utrUsed: false, payeeMatched: false, payeeInFromOnly: false, isFailed: false, isSuccess: true, passedAll: false, offlineFallback: true, amountSource: 'not-detected' };
@@ -4583,13 +4587,6 @@ async function runMultiPassOcrForFile(file, expectedAmt) {
   return { dataUrl: prep.thumbDataUrl, ocrReport: rep };
 }
 
-function setProofAmount(kind,index,rawValue,expectedAmt){
- const amount=Number(rawValue);if(!Number.isFinite(amount)||amount<=0||amount>100000)return showToast('Enter the exact positive amount visible on the payment screenshot.');
- const items=kind==='wallet'?currentWalletProofs.items:checkoutCtx.proofs,item=items[index];if(!item||!item.ocrReport)return;
- item.ocrReport.bestAmount=Math.round(amount*100)/100;item.ocrReport.amountSource='user-confirmed-from-screenshot';item.ocrReport.ambiguous=false;
- item.ocrReport.amountMatched=expectedAmt?Math.round(amount*100)===Math.round(Number(expectedAmt)*100):false;
- if(kind==='wallet')renderWalletOcrBox();else renderCheckoutOcrBox(expectedAmt);
-}
 function summarizeMultiProofs(items, expectedAmt) {
   const seenUtrs = new Set();
   const seenImages = new Set();
@@ -4669,8 +4666,10 @@ async function handleCheckoutScreenshotSelect(input, expectedAmt) {
   box.innerHTML = `<div class="row-between"><strong>🔍 Scanning ${toScan.length} Screenshot(s)...</strong><span class="muted">Please wait</span></div><div class="ocr-progress-track"><div class="ocr-progress-fill" style="width:55%;"></div></div>`;
   checkoutCtx.scanning = true;
   try {
-    for (const f of toScan) {
-      const res = await runMultiPassOcrForFile(f, expectedAmt);
+    for (let fi = 0; fi < toScan.length; fi++) {
+      const res = await runMultiPassOcrForFile(toScan[fi], expectedAmt, (msg, pct) => {
+        box.innerHTML = `<div class="row-between"><strong>🔍 Scanning ${fi + 1}/${toScan.length}...</strong><span class="muted">${msg}</span></div><div class="ocr-progress-track"><div class="ocr-progress-fill" style="width:${pct}%;"></div></div>`;
+      });
       checkoutCtx.proofs.push(res);
     }
     checkoutCtx.scanning = false;
@@ -4700,10 +4699,9 @@ function renderCheckoutOcrBox(expectedAmt) {
         <div style="display:flex;gap:8px;align-items:center;">
           <img src="${p.dataUrl}" class="ocr-thumb-preview" style="width:52px;height:68px;" onclick="openRawProofPreview(checkoutCtx.proofs[${idx}].dataUrl, 'Receipt #${idx+1}')" />
           <div>
-            <strong style="font-size:12px;">Photo ${idx+1}: OCR ₹${r.bestAmount || 0}</strong>
-            <label class="muted" style="display:block;margin-top:4px;font-size:10px;">Correct amount if OCR is wrong</label>
-            <input type="number" min="0.01" step="0.01" value="${r.bestAmount || ''}" placeholder="Amount shown in screenshot" style="width:155px;padding:5px;font-size:12px;" onchange="setProofAmount('checkout',${idx},this.value,${expectedAmt})" />
-            <div class="ocr-pills" style="margin-top:3px;">
+            <strong style="font-size:12px;">Photo ${idx+1}: ${r.bestAmount ? 'Detected ₹' + r.bestAmount : 'Amount Not Detected'}</strong>
+            <div class="ocr-pills" style="margin-top:4px;">
+              <span class="ocr-pill ${r.bestAmount > 0 ? 'ok' : 'fail'}">${r.bestAmount > 0 ? '✅ ₹' + r.bestAmount : '❌ No ₹ Amount'}</span>
               <span class="ocr-pill ${r.payeeMatched?'ok':'fail'}">${r.payeeMatched?'✅ To: Subhash':'❌ Receiver'}</span>
               <span class="ocr-pill ${r.detectedUtr && !r.utrUsed && !p.dupInBatch?'ok':'fail'}">${p.dupInBatch?'🚫 Same Photo':r.utrUsed?'🚫 UTR Used':r.detectedUtr?'✅ '+r.detectedUtr:'❌ No UTR'}</span>
             </div>
@@ -4742,11 +4740,10 @@ function submitUpiCheckoutOrder() {
   if (s.anyFailed) return showToast('❌ Failed payment screenshot cannot be used!');
   if (s.anyDupInBatch) return showToast('🚫 Duplicate screenshot uploaded in batch! Remove duplicate.');
   if (s.anyUtrUsed) return showToast('🚫 One of the UTRs was already used!');
-  if (!s.offlineFallback) {
-    if (!s.sumMatched) return showToast(`❌ Sum total ₹${s.sumTotal} does not match ₹${t.grandTotal}! Upload remaining screenshot (max 3).`);
-    if (!s.allPayeeOk) return showToast('❌ Receiver Subhash Chandra Rajpurohit must be in "To" on all screenshots!');
-    if (!s.allUtrFound) return showToast('❌ UTR not clearly visible in one of the screenshots!');
-  }
+  if (s.offlineFallback) return showToast('❌ Screenshot OCR could not scan this image. Please upload a clear UPI payment screenshot showing the ₹ amount, receiver, and UTR.');
+  if (!s.sumMatched) return showToast(`❌ Sum total ₹${s.sumTotal} does not match ₹${t.grandTotal}! Upload remaining screenshot (max 3).`);
+  if (!s.allPayeeOk) return showToast('❌ Receiver Subhash Chandra Rajpurohit must be in "To" on all screenshots!');
+  if (!s.allUtrFound) return showToast('❌ UTR not clearly visible in one of the screenshots!');
   const utrs = checkoutCtx.proofs.map((p, i) => normalizeUtr((p.ocrReport && p.ocrReport.detectedUtr) || ('ORD-' + Date.now() + '-' + i)));
   utrs.forEach(u => { if (!state.usedUtrs.includes(u)) state.usedUtrs.push(u); });
   const dep = {
@@ -5750,181 +5747,6 @@ function trackIndiaPostOrder(trackingId, courier) {
 }
 
 // ==================== ORDERS VIEW ====================
-
-// ==================== CENTRAL SHARED 3-PARTY SUPPORT CHAT (CUSTOMER + SELLER + ADMIN) ====================
-function getCurrentSupportRole() {
-  if (adminUnlocked && state.activePortal === 'admin') return 'admin';
-  if (state.activePortal === 'seller' && state.activeAccountKey) return 'seller';
-  return 'customer';
-}
-
-function getVisibleSupportConversations() {
-  state.sharedSupportChats = state.sharedSupportChats || [];
-  const role = getCurrentSupportRole();
-  const me = String(state.activeAccountKey || '').toLowerCase();
-  if (role === 'admin' || adminUnlocked && state.activePortal === 'admin') {
-    return state.sharedSupportChats;
-  }
-  if (role === 'seller') {
-    return state.sharedSupportChats.filter(c => String(c.sellerId || '').toLowerCase() === me);
-  }
-  return state.sharedSupportChats.filter(c => !me || String(c.customerEmail || '').toLowerCase() === me);
-}
-
-function getVisibleMessagesForRole(conv, role) {
-  const msgs = (conv && conv.messages) || [];
-  if (role === 'admin') return msgs;
-  if (role === 'seller') return msgs.filter(m => m.audience === 'all' || m.audience === 'seller_only');
-  return msgs.filter(m => m.audience === 'all' || m.audience === 'customer_only');
-}
-
-function openSharedSupportForOrder(orderId, productId) {
-  state.sharedSupportChats = state.sharedSupportChats || [];
-  const ord = (state.orders || []).find(o => o.id === orderId) || getAllPlatformOrders().find(o => o.id === orderId);
-  const item = ord && (ord.items || []).find(it => !productId || it.id === productId);
-  const prod = item ? state.products.find(p => p.id === item.id) : null;
-  const sellerId = (prod && prod.sellerId) || 'admin@srp.com';
-  const custEmail = String((ord && ord.userEmail) || state.activeAccountKey || 'guest@srp.com').toLowerCase();
-  let conv = state.sharedSupportChats.find(c => c.orderId === orderId && (!productId || c.productId === productId));
-  if (!conv) {
-    conv = {
-      id: 'SRP-' + Math.floor(10000 + Math.random() * 90000),
-      orderId: orderId || 'GENERAL',
-      productId: productId || (item ? item.id : ''),
-      productName: (item && item.name) || (prod && prod.name) || 'Order Support',
-      customerEmail: custEmail,
-      sellerId: String(sellerId).toLowerCase(),
-      status: 'Open',
-      assignedAdmin: 'SRP Admin',
-      createdAt: new Date().toLocaleString('en-IN'),
-      statusHistory: [{ status: 'Open', by: custEmail, time: new Date().toLocaleString('en-IN') }],
-      messages: []
-    };
-    state.sharedSupportChats.unshift(conv);
-    saveState();
-  }
-  window._activeSupportConvId = conv.id;
-  openSharedSupportModal();
-}
-
-function openSharedSupportModal() {
-  openModal('aiModal');
-  toggleHelpModalTab('support');
-}
-
-function toggleHelpModalTab(tab) {
-  const aiLog = document.getElementById('aiChatLog');
-  const supPanel = document.getElementById('sharedSupportPanel');
-  const bAi = document.getElementById('tabAiBtn');
-  const bSup = document.getElementById('tabSharedSupportBtn');
-  if (tab === 'support') {
-    if (aiLog) aiLog.style.display = 'none';
-    if (supPanel) supPanel.style.display = 'block';
-    if (bAi) bAi.className = 'btn-sm-ghost';
-    if (bSup) bSup.className = 'btn-sm-primary';
-    renderSharedSupportPanel();
-  } else {
-    if (aiLog) aiLog.style.display = 'block';
-    if (supPanel) supPanel.style.display = 'none';
-    if (bAi) bAi.className = 'btn-sm-primary';
-    if (bSup) bSup.className = 'btn-sm-ghost';
-  }
-}
-
-function sendSharedSupportMessage(convId) {
-  const conv = (state.sharedSupportChats || []).find(c => c.id === convId);
-  if (!conv) return;
-  const inp = document.getElementById('ssMsgInp');
-  const txt = (inp ? inp.value : '').trim();
-  if (!txt) return showToast('Enter a message first');
-  const role = getCurrentSupportRole();
-  const audEl = document.getElementById('ssAudienceSel');
-  const audience = role === 'admin' && audEl ? audEl.value : 'all';
-  const fileEl = document.getElementById('ssFileInp');
-  const attName = (fileEl && fileEl.files && fileEl.files[0]) ? fileEl.files[0].name : '';
-  conv.messages.push({
-    id: 'MSG-' + Date.now(),
-    senderRole: role,
-    senderName: role === 'admin' ? 'SRP Admin' : (role === 'seller' ? (state.seller.storeName || state.activeAccountKey) : (state.user.name || state.activeAccountKey || 'Customer')),
-    audience,
-    text: txt,
-    attachmentName: attName,
-    time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-  });
-  if (conv.status === 'Resolved' && role === 'customer') {
-    conv.status = 'Open';
-    conv.statusHistory.unshift({ status: 'Reopened by Customer', by: state.activeAccountKey || 'Customer', time: new Date().toLocaleString('en-IN') });
-  }
-  saveState();
-  renderSharedSupportPanel();
-  showToast('Message sent to shared conversation #' + conv.id);
-}
-
-function updateSharedSupportStatus(convId, newStatus) {
-  const conv = (state.sharedSupportChats || []).find(c => c.id === convId);
-  if (!conv) return;
-  conv.status = newStatus;
-  conv.statusHistory = conv.statusHistory || [];
-  conv.statusHistory.unshift({ status: newStatus, by: getCurrentSupportRole().toUpperCase(), time: new Date().toLocaleString('en-IN') });
-  saveState();
-  renderSharedSupportPanel();
-  showToast('Case #' + convId + ' marked ' + newStatus);
-}
-
-function renderSharedSupportPanel() {
-  const box = document.getElementById('sharedSupportPanel');
-  if (!box) return;
-  const role = getCurrentSupportRole();
-  const list = getVisibleSupportConversations();
-  const activeId = window._activeSupportConvId || (list[0] && list[0].id);
-  const conv = list.find(c => c.id === activeId) || list[0] || null;
-  const roleBadge = role === 'admin' ? '🛡️ Admin View (All Cases)' : (role === 'seller' ? '🏪 Seller View (Own Products Only)' : '🛍️ Customer View');
-
-  let html = `<div class="info-card" style="margin-bottom:8px;">
-    <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-      <strong>💬 Central SRP Support Cases</strong>
-      <span class="tag-pill">${roleBadge}</span>
-    </div>
-    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-      ${role === 'customer' ? `<button class="btn-sm-primary" onclick="openSharedSupportForOrder((state.orders&&state.orders[0]?state.orders[0].id:'GENERAL'),'')">+ New Order Complaint</button>` : ''}
-      ${list.map(c => `<button class="${conv&&conv.id===c.id?'btn-sm-primary':'btn-sm-ghost'}" onclick="window._activeSupportConvId='${escAttr(c.id)}';renderSharedSupportPanel();">${c.id} (${c.status})</button>`).join('')}
-    </div>
-  </div>`;
-
-  if (!conv) {
-    html += `<div class="info-card muted">No support conversations yet for your ${role} view.</div>`;
-    box.innerHTML = html;
-    return;
-  }
-
-  const msgs = getVisibleMessagesForRole(conv, role);
-  html += `<div class="info-card">
-    <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-      <div><strong>${conv.id} • ${conv.productName}</strong><div class="muted" style="font-size:11px;">Order #${conv.orderId} • Customer: ${conv.customerEmail} • Seller: ${conv.sellerId}</div></div>
-      <span class="tag-pill ${conv.status==='Resolved'?'':(conv.status==='Escalated'?'tag-danger':'tag-warn')}">${conv.status}</span>
-    </div>
-    <div style="margin:8px 0;max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
-      ${msgs.length ? msgs.map(m => `<div class="info-card" style="padding:6px 8px;margin:0;border-left:3px solid ${m.senderRole==='admin'?'#F59E0B':(m.senderRole==='seller'?'#10B981':'#6366F1')};">
-        <div class="row-between" style="font-size:11px;"><strong>${m.senderRole.toUpperCase()} (${m.senderName})</strong><span class="muted">${m.time}${m.audience!=='all'?' • ['+m.audience.replace('_',' ').toUpperCase()+']':''}</span></div>
-        <div style="font-size:12px;margin-top:3px;">${m.text}</div>
-        ${m.attachmentName ? `<div class="muted" style="font-size:10.5px;margin-top:2px;">📎 ${m.attachmentName}</div>` : ''}
-      </div>`).join('') : '<div class="muted" style="font-size:11.5px;">No messages yet. Start the conversation below.</div>'}
-    </div>
-    ${role === 'admin' ? `<div style="margin-bottom:6px;"><label class="muted" style="font-size:11px;">Admin Message Audience:</label><select id="ssAudienceSel" style="margin-top:2px;"><option value="all">Both (Customer &amp; Seller)</option><option value="customer_only">Customer Only</option><option value="seller_only">Seller Only</option><option value="internal_note">Private Internal Note</option></select></div>` : ''}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <input id="ssMsgInp" placeholder="Type reply..." style="flex:1;" />
-      <input id="ssFileInp" type="file" accept="image/*,video/*" style="width:120px;font-size:10.5px;" />
-      <button class="btn-sm-primary" onclick="sendSharedSupportMessage('${escAttr(conv.id)}')">Send</button>
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-      ${role === 'seller' ? `<button class="btn-sm-ghost" onclick="updateSharedSupportStatus('${escAttr(conv.id)}','Escalated')">🚨 Request Admin Help</button>` : ''}
-      ${role === 'admin' ? `<button class="btn-sm-ghost" onclick="updateSharedSupportStatus('${escAttr(conv.id)}','Escalated')">Escalate</button><button class="btn-emerald" onclick="updateSharedSupportStatus('${escAttr(conv.id)}','Resolved')">✅ Resolve</button>` : ''}
-      ${role === 'customer' && conv.status === 'Resolved' ? `<button class="btn-sm-ghost" onclick="updateSharedSupportStatus('${escAttr(conv.id)}','Open')">🔄 Reopen Complaint</button>` : ''}
-    </div>
-  </div>`;
-  box.innerHTML = html;
-}
-
 function renderOrders() {
   document.getElementById('ordersCountBadge').textContent = `${state.orders.length} Orders`;
   const box = document.getElementById('ordersListContainer');
@@ -5976,7 +5798,6 @@ function renderOrders() {
         <strong>Total: ₹${(bill ? bill.grandTotal : o.total).toLocaleString('en-IN')} <span class="muted">(Comm: ₹${o.commission})</span></strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ Bill PDF</button>
-          <button class="btn-sm-ghost" onclick="openSharedSupportForOrder('${escAttr(o.id)}','')">💬 Help Chat</button>
           ${!isCancelled && policy !== 'Non-Refundable' ? `<button class="btn-rose" onclick="cancelOrder('${o.id}')">Cancel</button>` : ''}
           ${!isCancelled && policy === 'Non-Refundable' ? `<span class="tag-pill tag-warn">Non-Refundable</span>` : ''}
           ${!isCancelled ? `<button class="btn-sm-primary" onclick="requestOrderReplacement('${o.id}')">Mistake / Replace</button>` : ''}
@@ -6316,7 +6137,7 @@ function renderUpiQr() {
 
   if (typeof currentWalletProofs !== 'undefined' && Array.isArray(currentWalletProofs.items) && currentWalletProofs.items.length) {
     currentWalletProofs.items.forEach(it => {
-      if (it && it.ocrReport && it.ocrReport.rawText && it.ocrReport.amountSource !== 'user-confirmed-from-screenshot') {
+      if (it && it.ocrReport && it.ocrReport.rawText) {
         const prevBest = it.ocrReport.bestAmount;
         it.ocrReport = analyzeUpiReceiptOcr(it.ocrReport.rawText, amt);
         if (!it.ocrReport.bestAmount && prevBest) {
@@ -6357,11 +6178,13 @@ function compressAndPreprocessImage(file) {
         tCtx.drawImage(img, 0, 0, tCanvas.width, tCanvas.height);
         const thumbDataUrl = tCanvas.toDataURL('image/jpeg', 0.78);
 
-        // 2) OCR-optimized canvas (upscale small screenshots, detect dark mode, contrast stretch)
-        const ocrScale = img.width < 900 ? Math.min(2, 1200 / img.width) : Math.min(1.5, 1600 / img.width);
+        // 2) OCR-optimized canvas (mobile-safe max 1000x1800 so iOS Safari never hits WASM memory limits)
+        const maxOcrW = 1000, maxOcrH = 1800;
+        let ocrScale = img.width < 700 ? Math.min(1.6, maxOcrW / Math.max(1, img.width)) : Math.min(1.1, maxOcrW / Math.max(1, img.width));
+        if (img.height * ocrScale > maxOcrH) ocrScale = maxOcrH / Math.max(1, img.height);
         const oCanvas = document.createElement('canvas');
-        oCanvas.width = Math.round(img.width * ocrScale);
-        oCanvas.height = Math.round(img.height * ocrScale);
+        oCanvas.width = Math.max(100, Math.round(img.width * ocrScale));
+        oCanvas.height = Math.max(100, Math.round(img.height * ocrScale));
         const oCtx = oCanvas.getContext('2d');
         oCtx.drawImage(img, 0, 0, oCanvas.width, oCanvas.height);
 
@@ -6466,8 +6289,8 @@ function compressAndPreprocessImage(file) {
         const cy0 = Math.round(oCanvas.height * 0.04);
         const cw = Math.max(100, Math.round(oCanvas.width * 0.84));
         const ch = Math.max(140, Math.round(oCanvas.height * 0.46));
-        const pad = 28;
-        const cScale = 1.5;
+        const pad = 20;
+        const cScale = Math.min(1.3, 1040 / Math.max(1, cw));
         topCenter.width = Math.round(cw * cScale) + pad * 2;
         topCenter.height = Math.round(ch * cScale) + pad * 2;
         const tcCtx = topCenter.getContext('2d');
@@ -6486,18 +6309,58 @@ function compressAndPreprocessImage(file) {
   });
 }
 
+function parseIndianRupeesInWords(rawText) {
+  const m = String(rawText || '').match(/\b(?:rupee?s|rs\.?)\s+([a-z\s-]{3,80}?)\s+(?:only|oniy|on1y|cnly)\b/i);
+  if (!m) return 0;
+  const wordsMap = {
+    zero: 0, one: 1, onc: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+    ten: 10, tcn: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+    seventeen: 17, eighteen: 18, nineteen: 19,
+    twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, fitty: 50, sixty: 60, seventy: 70, eighty: 80, cighty: 80, ninety: 90
+  };
+  const multMap = { hundred: 100, hundrcd: 100, thousand: 1000, thousnad: 1000, thousend: 1000, lakh: 100000, lac: 100000, lakhs: 100000, crore: 10000000 };
+  const tokens = m[1].toLowerCase().replace(/-/g, ' ').split(/\s+/).filter(Boolean);
+  let total = 0, current = 0, matchedAny = false;
+  for (const w of tokens) {
+    if (w === 'and') continue;
+    if (wordsMap[w] !== undefined) {
+      current += wordsMap[w];
+      matchedAny = true;
+    } else if (multMap[w] !== undefined) {
+      const mult = multMap[w];
+      if (mult === 100) {
+        current = (current || 1) * 100;
+      } else {
+        total += (current || 1) * mult;
+        current = 0;
+      }
+      matchedAny = true;
+    } else if (w === 'paise' || w === 'paisa') {
+      break;
+    } else {
+      return 0;
+    }
+  }
+  const val = total + current;
+  return matchedAny && val > 0 && val <= 100000 ? Math.round(val * 100) / 100 : 0;
+}
+
 function extractTopRupeeAmount(rawText, ocrData, imageHeight, imageWidth, expectedAmt) {
+  const wordsAmt = parseIndianRupeesInWords(rawText);
+  if (wordsAmt > 0) {
+    return { amount: wordsAmt, source: 'top-rupees-words', raw: 'Rupees in words: ' + wordsAmt };
+  }
   const lines = String(rawText || '')
     .replace(/\r/g, '')
     .split('\n')
-    .map(line => line.replace(/[|•·]/g, ' ').replace(/\s+/g, ' ').trim())
+    .map(line => line.replace(/[|•·@©®✓✔*]/g, ' ').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
   const amountToken = '(?:[0-9OoIl|]{1,3}(?:[,\\s][0-9OoIl|]{2,3})+|[0-9OoIl|]{1,6})(?:\\.[0-9OoIl|]{1,2})?';
   const standaloneAmountRe = new RegExp('^\\s*(?:' + amountToken + ')(?:\\s*/-)?\\s*$');
-  // Match ₹, Rs, INR, as well as common Tesseract misreads of ₹ (€, £, ¥, F, Z, R, ?, %, t) directly before digits
-  const currencyAmountRe = new RegExp('(?:₹|rs\\.?|inr|[€£¥]|\\b[FZR?]\\s*(?=[0-9OoIl|]))\\s*[:=-]?\\s*(' + amountToken + ')(?![\\d,])', 'i');
-  const rupeeMarkerRe = /(?:₹|rs\.?|inr|[€£¥])/i;
+  // Match ₹, Rs, INR, as well as common Tesseract misreads of ₹ (€, £, ¥, F, Z, R, ?, %, =, *, §, t, &) directly before digits
+  const currencyAmountRe = new RegExp('(?:₹|rs\\.?|inr|[€£¥§?%=*&~]|(?:^|\\s)[FZRft]\\s*(?=[0-9OoIl|]))\\s*[:=-]?\\s*(' + amountToken + ')(?![\\d,])', 'i');
+  const rupeeMarkerRe = /(?:₹|rs\.?|inr|[€£¥§])/i;
   const balanceLabelRe = /\b(?:available|remaining|current|closing|opening)?\s*balance\b/i;
   const expNum = Number(expectedAmt) || 0;
 
@@ -6514,10 +6377,10 @@ function extractTopRupeeAmount(rawText, ocrData, imageHeight, imageWidth, expect
   }
 
   function maybeFixLeadingRupeeDigit(val) {
-    // Tesseract often turns '₹500' into '2500', '3500', or '7500' when ₹ is jammed against the first digit.
+    // Tesseract often turns '₹10' or '₹500' into '110', '210', '2500', '3500', or '7500' when ₹ is jammed against the first digit.
     if (!expNum || val <= expNum) return val;
     const s = String(Math.round(val));
-    if (s.length >= 3 && /^[237]/.test(s)) {
+    if (s.length >= 3 && /^[1237]/.test(s)) {
       const stripped = Number(s.slice(1));
       if (stripped > 0 && Math.round(stripped * 100) === Math.round(expNum * 100)) {
         return stripped;
@@ -6567,14 +6430,18 @@ function extractTopRupeeAmount(rawText, ocrData, imageHeight, imageWidth, expect
     }
   }
 
-  // 3) Visual-position + font-height scoring across Tesseract line bounding boxes
-  const ocrLines = ocrData && Array.isArray(ocrData.lines) ? ocrData.lines : [];
+  // 3) Visual-position + font-height scoring across Tesseract line bounding boxes (v4 .lines or v5 .blocks)
+  let ocrLines = ocrData && Array.isArray(ocrData.lines) ? ocrData.lines : [];
+  if (!ocrLines.length && ocrData && Array.isArray(ocrData.blocks)) {
+    ocrLines = [];
+    ocrData.blocks.forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(ln => ocrLines.push(ln))));
+  }
   const imgH = Number(imageHeight) || 0;
   const imgW = Number(imageWidth) || 0;
   const visualCandidates = [];
   for (const item of ocrLines) {
     const rawLine = String(item.text || '').trim();
-    if (!rawLine || /\b(?:balance|utr|transaction|reference|date|time|phone|mobile|account|ifsc)\b/i.test(rawLine)) continue;
+    if (!rawLine || /\b(?:balance|utr|transaction|reference|date|time|phone|mobile|account|ifsc|4g|5g|lte|volte|paytm|phonepe|google\s*pay|sbi|hdfc|icici|axis|yes\s*bank|lakh|crore|loan)\b/i.test(rawLine) || /@/.test(rawLine)) continue;
     if (/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/i.test(rawLine)) continue;
     if (/\d{1,2}[:.]\d{2}\s*(?:am|pm)/i.test(rawLine) || /\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(rawLine)) continue;
     const lineIndex = lines.indexOf(rawLine);
@@ -6589,7 +6456,7 @@ function extractTopRupeeAmount(rawText, ocrData, imageHeight, imageWidth, expect
     amount = fixed;
     const bb = item.bbox || {};
     const top = Number(bb.y0), bottom = Number(bb.y1), left = Number(bb.x0), right = Number(bb.x1);
-    if (imgH && Number.isFinite(top) && top > imgH * 0.78) continue;
+    if (imgH && Number.isFinite(top) && (top < imgH * 0.08 || top > imgH * 0.78)) continue;
     if (imgW && Number.isFinite(left) && Number.isFinite(right)) {
       const center = (left + right) / 2;
       if (center < imgW * 0.06 || center > imgW * 0.94) continue;
@@ -6627,10 +6494,10 @@ function extractUpiAmounts(rawText, expectedAmt) {
   const expNum = Number(expectedAmt) || 0;
   const moneyToken = String.raw`(?:\d{1,3}(?:[,\s]\d{2,3})+|\d{1,6})(?:\.\d{1,2})?`;
   const moneyPattern = new RegExp(moneyToken + '(?![\\d,])', 'g');
-  const currencyPattern = new RegExp(String.raw`(?:₹|rs\.?|inr|[€£¥]|\b[FZR?]\s*(?=\d))\s*[:-]?\s*(${moneyToken})(?![\d,])`, 'gi');
+  const currencyPattern = new RegExp(String.raw`(?:₹|rs\.?|inr|[€£¥§?%=*&~]|(?:^|\s)[FZRft]\s*(?=\d))\s*[:-]?\s*(${moneyToken})(?![\d,])`, 'gi');
   const paymentLabelPattern = /(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount|amount)\s*(?:is|of|:|-)?/i;
   const strongPaymentPattern = /(?:amount\s*(?:paid|sent|debited|transferred)|you\s+paid|total\s+paid|paid|sent|debited|transferred|transfer\s+amount|payment\s+amount|transaction\s+amount)/i;
-  const excludedPattern = /\b(?:utr|transaction\s*id|txn\s*id|reference|ref(?:erence)?\s*(?:no|number|id)|mobile|phone|account|ifsc|date|time|balance|cashback|reward|points|gst|fee|charges|limit)\b/i;
+  const excludedPattern = /(?:\b(?:utr|upi\s*id|transaction\s*id|txn\s*id|reference|ref(?:erence)?\s*(?:no|number|id)|mobile|phone|account|ifsc|date|time|balance|cashback|reward|points|gst|fee|charges|limit|loan|lakh|crore|disbursal|pre-approved|claim\s*now|collateral|bank\s*of\s*india|state\s*bank|hdfc|icici|axis\s*bank)\b|@[a-z]{2,}|\*{2,})/i;
 
   function parseMoney(token) {
     const compact = String(token || '').replace(/\/-$/g, '').replace(/[\s,]/g, '');
@@ -6644,13 +6511,18 @@ function extractUpiAmounts(rawText, expectedAmt) {
     if (!value) return;
     if (expNum > 0 && value > expNum) {
       const s = String(Math.round(value));
-      if (s.length >= 3 && /^[237]/.test(s) && Math.round(Number(s.slice(1)) * 100) === Math.round(expNum * 100)) {
+      if (s.length >= 3 && /^[1237]/.test(s) && Math.round(Number(s.slice(1)) * 100) === Math.round(expNum * 100)) {
         value = Number(s.slice(1));
       }
     }
     const key = value.toFixed(2);
     const prior = candidateMap.get(key);
     if (!prior || score > prior.score) candidateMap.set(key, { value, score, source });
+  }
+
+  const wordsAmt = parseIndianRupeesInWords(rawText);
+  if (wordsAmt > 0) {
+    candidateMap.set(wordsAmt.toFixed(2), { value: wordsAmt, score: 300, source: 'rupees-in-words' });
   }
 
   for (let i = 0; i < lines.length; i++) {
@@ -6662,6 +6534,10 @@ function extractUpiAmounts(rawText, expectedAmt) {
     const isExcludedOnly = excludedPattern.test(line) && !lineHasStrongPaymentLabel;
 
     const safeLine = line
+      .replace(/[\*@©®✓✔]+\d*/g, ' ')
+      .replace(/\S+@[a-z0-9._-]+/gi, ' ')
+      .replace(/\b(?:4g|5g|lte|volte)\b/gi, ' ')
+      .replace(/-\s*\d{4}\b/g, ' ')
       .replace(/\+?91[\s-]*[6-9]\d{9}\b/g, ' ')
       .replace(/\b[6-9]\d{9}\b/g, ' ')
       .replace(/\b\d{10,12}\b/g, ' ')
@@ -6695,8 +6571,8 @@ function extractUpiAmounts(rawText, expectedAmt) {
       if (hasPaymentLabel && !/[\u20B9]|(?:rs\.?|inr)\s*\d/i.test(line)) {
         const standalone = safeLine.match(moneyPattern);
         if (standalone) recordAmount(standalone[0], hasStrongPaymentLabel ? 105 : 75, line);
-      } else if (i < 12 && /^\s*(?:[0-9]{1,3}(?:\s[0-9]{2,3})*|[0-9]{1,6})(?:\.[0-9]{1,2})?\s*$/.test(safeLine)) {
-        // Standalone numeric line in top 12 lines (common when ₹ is dropped by Tesseract)
+      } else if (i < Math.max(16, Math.ceil(lines.length * 0.65)) && /^\s*(?:[^\w\s]{1,2}\s*)?(?:[0-9]{1,3}(?:\s[0-9]{2,3})*|[0-9]{1,6})(?:\.[0-9]{1,2})?\s*$/.test(safeLine)) {
+        // Standalone numeric line (with optional dropped/garbled ₹ symbol) in top 65% of receipt
         const standalone = safeLine.match(moneyPattern);
         if (standalone) {
           const val = parseMoney(standalone[0]);
@@ -6827,8 +6703,10 @@ async function handleWalletScreenshotSelect(input) {
   currentWalletProofs.scanning = true;
 
   try {
-    for (const f of toScan) {
-      const res = await runMultiPassOcrForFile(f, expectedAmt);
+    for (let fi = 0; fi < toScan.length; fi++) {
+      const res = await runMultiPassOcrForFile(toScan[fi], expectedAmt, (msg, pct) => {
+        box.innerHTML = `<div class="row-between"><strong>🔍 Scanning ${fi + 1}/${toScan.length}...</strong><span class="muted">${msg}</span></div><div class="ocr-progress-track"><div class="ocr-progress-fill" style="width:${pct}%;"></div></div><span class="muted">Checking ₹${expectedAmt} sum total + UTR + Subhash Chandra Rajpurohit...</span>`;
+      });
       currentWalletProofs.items.push(res);
     }
     currentWalletProofs.scanning = false;
@@ -6859,10 +6737,9 @@ function renderWalletOcrBox() {
         <div style="display:flex;gap:8px;align-items:center;">
           <img src="${it.dataUrl}" class="ocr-thumb-preview" style="width:52px;height:68px;" alt="Receipt ${idx+1}" onclick="openRawProofPreview(currentWalletProofs.items[${idx}].dataUrl, 'Wallet Receipt #${idx+1}')" />
           <div>
-            <strong style="font-size:12px;">Photo ${idx+1}: OCR ₹${r.bestAmount || 0}</strong>
-            <label class="muted" style="display:block;margin-top:4px;font-size:10px;">Correct amount if OCR is wrong</label>
-            <input type="number" min="0.01" step="0.01" value="${r.bestAmount || ''}" placeholder="Amount shown in screenshot" style="width:155px;padding:5px;font-size:12px;" onchange="setProofAmount('wallet',${idx},this.value,${expectedAmt})" />
-            <div class="ocr-pills" style="margin-top:3px;">
+            <strong style="font-size:12px;">Photo ${idx+1}: ${r.bestAmount ? 'Detected ₹' + r.bestAmount : 'Amount Not Detected'}</strong>
+            <div class="ocr-pills" style="margin-top:4px;">
+              <span class="ocr-pill ${r.bestAmount > 0 ? 'ok' : 'fail'}">${r.bestAmount > 0 ? '✅ ₹' + r.bestAmount : '❌ No ₹ Amount'}</span>
               <span class="ocr-pill ${r.payeeMatched?'ok':'fail'}">${r.payeeMatched?'✅ To: Subhash':'❌ Receiver'}</span>
               <span class="ocr-pill ${r.detectedUtr && !r.utrUsed && !it.dupInBatch?'ok':'fail'}">${it.dupInBatch?'🚫 Same Photo':r.utrUsed?'🚫 UTR Used':r.detectedUtr?'✅ '+r.detectedUtr:'❌ No UTR'}</span>
             </div>
@@ -6949,16 +6826,17 @@ function submitWalletDeposit() {
     saveState();
     return showToast('🚫 One of the screenshot UTRs was already used!');
   }
-  if (!s.offlineFallback) {
-    if (!s.sumMatched) {
-      return showToast(`❌ Sum total ₹${s.sumTotal} does not match ₹${amt}! Upload remaining payment photo (max 3).`);
-    }
-    if (!s.allPayeeOk) {
-      return showToast('❌ Receiver Subhash Chandra Rajpurohit / subhashrajpurohit406@okaxis must be in "To" on all photos!');
-    }
-    if (!s.allUtrFound) {
-      return showToast('❌ UTR / Transaction ID not clearly visible in one of the screenshots.');
-    }
+  if (s.offlineFallback) {
+    return showToast('❌ Screenshot OCR could not scan this image. Please upload a clear UPI payment screenshot showing the ₹ amount, receiver, and UTR.');
+  }
+  if (!s.sumMatched) {
+    return showToast(`❌ Sum total ₹${s.sumTotal} does not match ₹${amt}! Upload remaining payment photo (max 3).`);
+  }
+  if (!s.allPayeeOk) {
+    return showToast('❌ Receiver Subhash Chandra Rajpurohit / subhashrajpurohit406@okaxis must be in "To" on all photos!');
+  }
+  if (!s.allUtrFound) {
+    return showToast('❌ UTR / Transaction ID not clearly visible in one of the screenshots.');
   }
 
   const utrs = currentWalletProofs.items.map((p, i) => normalizeUtr((p.ocrReport && p.ocrReport.detectedUtr) || ('OCR-' + Date.now() + '-' + i)));
@@ -6999,23 +6877,6 @@ function submitWalletDeposit() {
 }
 
 function renderWallet() {
-  const lockBox = document.getElementById('walletLockedBox');
-  const mainBox = document.getElementById('walletUnlockedContent');
-  if (!state.activeAccountKey) {
-    if (lockBox) {
-      lockBox.style.display = 'block';
-      lockBox.innerHTML = `<div class="info-card" style="text-align:center;padding:24px 16px;">
-        <div style="font-size:32px;margin-bottom:8px;">🔒</div>
-        <h3>Wallet Page Locked</h3>
-        <p class="muted" style="margin:6px 0 14px;">Please login to access your Wallet Page, UPI QR deposits, and transaction ledger.</p>
-        <button class="btn-primary" onclick="openAuthModal(false, 'user')">🔐 Login to Access Wallet</button>
-      </div>`;
-    }
-    if (mainBox) mainBox.style.display = 'none';
-    return;
-  }
-  if (lockBox) lockBox.style.display = 'none';
-  if (mainBox) mainBox.style.display = 'block';
   document.getElementById('walletBalanceDisplay').textContent = `₹${state.walletBalance.toLocaleString('en-IN')}`;
   const pendingSum = state.pendingDeposits.filter(d => d.status.startsWith('Pending')).reduce((s, d) => s + d.amount, 0);
   document.getElementById('walletPendingLabel').textContent = `Pending Verification: ₹${pendingSum.toLocaleString('en-IN')}`;
@@ -7142,52 +7003,10 @@ const ADMIN_FEATURES = [
   'User Account Control (Suspend / Remove / Logout)'
 ];
 
-function isSellerBasicRegistered() {
-  const se = state.seller || {};
-  const kyc = se.kyc || {};
-  return Boolean(se.onboardingCompleted || kyc.verified || (se.storeName && se.bankUpi && (kyc.pan || se.gstin)));
-}
-
-function completeSellerOneTimeReg() {
-  const storeName = ((document.getElementById('onbStoreName') || {}).value || '').trim();
-  const fullName = ((document.getElementById('onbOwnerName') || {}).value || '').trim();
-  const phone = ((document.getElementById('onbPhone') || {}).value || '').trim();
-  const addr = ((document.getElementById('onbAddr') || {}).value || '').trim();
-  const pin = ((document.getElementById('onbPin') || {}).value || '').trim();
-  const pan = ((document.getElementById('onbPan') || {}).value || '').trim().toUpperCase();
-  const upi = ((document.getElementById('onbUpi') || {}).value || '').trim();
-  const cat = ((document.getElementById('onbCat') || {}).value || 'Earbuds').trim();
-  if (!storeName || !fullName || !/^[6-9]\d{9}$/.test(phone) || !addr || !/^\d{6}$/.test(pin) || !upi.includes('@')) {
-    return showToast('Please fill Store Name, Owner Name, 10-digit Mobile, Address, 6-digit PIN, and valid UPI ID.');
-  }
-  state.user.role = 'seller';
-  state.user.name = fullName;
-  state.user.phone = phone;
-  state.seller.storeName = storeName;
-  state.seller.bankUpi = upi;
-  state.seller.pickupAddress = addr + ' - ' + pin;
-  state.seller.onboardingCompleted = true;
-  state.seller.kyc = Object.assign({}, state.seller.kyc || {}, {
-    legalName: fullName,
-    phone,
-    email: state.activeAccountKey || '',
-    pan: pan || (state.seller.kyc && state.seller.kyc.pan) || '',
-    address: addr,
-    pincode: pin,
-    allowedCategories: Array.from(new Set([...((state.seller.kyc && state.seller.kyc.allowedCategories) || []), cat]))
-  });
-  saveState();
-  renderFeatureScroller('seller');
-  showToast('✅ Seller registration completed! Welcome to your Seller Page.');
-}
-
 function renderHubOverviewStrips() {
   const accEl = document.getElementById('accountOverviewStrip');
   if (accEl) {
     const signedIn = !!state.activeAccountKey;
-    if (!signedIn) {
-      accEl.innerHTML = '';
-    } else {
     accEl.innerHTML = `
       <div class="info-card" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
@@ -7206,12 +7025,8 @@ function renderHubOverviewStrips() {
         <div class="hub-kpi-card"><div class="k-lbl">Awaiting / Returns</div><div class="k-val">${(state.orders||[]).filter(o=>!String(o.status).includes('Delivered')&&!String(o.status).includes('Cancelled')).length} / ${(state.orders||[]).filter(o=>String(o.status).includes('Return')).length}</div></div>
       </div>`;
   }
-    }
   const selEl = document.getElementById('sellerOverviewStrip');
   if (selEl) {
-    if (!state.activeAccountKey) {
-      selEl.innerHTML = '';
-    } else {
     const kyc = state.seller.kyc || {};
     const myLive = state.products.filter(p => !p.pendingApproval && !p.categoryBlocked && !p.sellerRemoved).length;
     selEl.innerHTML = `
@@ -7219,13 +7034,20 @@ function renderHubOverviewStrips() {
         <strong style="font-size:12.5px;">⏱️ Seller Payout Policy (48-Hour Settlement)</strong>
         <div class="muted" style="font-size:11.5px;margin-top:3px;">When you request a withdrawal of your seller earnings, payouts are processed and credited within <strong>48 hours</strong> of the payout request (not paid immediately upon request).</div>
       </div>
+      <div class="info-card" style="margin-bottom:10px;padding:8px 10px;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <strong style="font-size:12px;">🔎 Quick Order No. Edit:</strong>
+          <input id="sellerQuickOrdNo" placeholder="Type Order No. (e.g. SRP-12345)" style="flex:1;min-width:160px;padding:6px 8px;" onkeydown="if(event.key==='Enter')openOrderEditorFromHub('seller', this.value)" />
+          <button class="btn-sm-primary" onclick="openOrderEditorFromHub('seller', document.getElementById('sellerQuickOrdNo').value)">Find &amp; Edit</button>
+          <button class="btn-sm-ghost" onclick="selectFeature('seller', 8)">📊 Graphs</button>
+        </div>
+      </div>
       <div class="hub-kpi-strip">
         <div class="hub-kpi-card"><div class="k-lbl">Govt KYC Status</div><div class="k-val" style="color:${kyc.verified ? '#34D399' : '#FBBF24'};">${kyc.verified ? '✅ Verified' : (kyc.submitted ? '⏳ Pending' : '🔒 Required')}</div></div>
         <div class="hub-kpi-card"><div class="k-lbl">Available / Held</div><div class="k-val">₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')} <span class="muted" style="font-size:10px;">(Held: ₹${(state.seller.heldBalance || 0).toLocaleString('en-IN')})</span></div></div>
         <div class="hub-kpi-card"><div class="k-lbl">Live Catalog</div><div class="k-val">${myLive} SKUs</div></div>
         <div class="hub-kpi-card"><div class="k-lbl">Seller Tier</div><div class="k-val">${((state.admin.sellerTiers || {})[(state.activeAccountKey || '').toLowerCase()]) || state.admin.sellerTier || 'Gold'}</div></div>
       </div>`;
-    }
   }
 }
 
@@ -7237,19 +7059,9 @@ function renderFeatureScroller(hub) {
   const activeIdx = hub === 'account' ? activeAccountFeature : hub === 'seller' ? activeSellerFeature : activeAdminFeature;
 
   const scroller = document.getElementById(hub + 'Scroller');
-  if (hub === 'account' && !state.activeAccountKey) {
-    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Account Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">Login to access your Account Page.</p></div>`;
-    renderSubsection('account', 0);
-    return;
-  }
-  if (hub === 'seller' && !state.activeAccountKey) {
-    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Seller Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">Login as Seller to access Seller Page.</p></div>`;
-    renderSubsection('seller', 0);
-    return;
-  }
-  if (hub === 'seller' && !isSellerBasicRegistered()) {
-    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">📝 One-Time Seller Registration</strong><p class="muted" style="font-size:11px;margin-top:4px;">Answer basic store questions once to open your Seller Page.</p></div>`;
-    renderSubsection('seller', -1);
+  if (hub === 'seller' && (!state.activeAccountKey || !state.seller.kyc || !state.seller.kyc.verified)) {
+    scroller.innerHTML = `<div class="info-card" style="margin:6px;"><strong style="font-size:12px;">🔒 Seller Page Locked</strong><p class="muted" style="font-size:11px;margin-top:4px;">${!state.activeAccountKey ? 'Login as Seller first.' : 'Fill Basic Govt KYC & get Admin approval to unlock all 35 Seller tools.'}</p></div>`;
+    renderSubsection('seller', 17);
     return;
   }
   const filtered = list.map((name, idx) => ({ name, idx })).filter(x => !q || x.name.toLowerCase().includes(q));
@@ -7282,21 +7094,17 @@ function renderSubsection(hub, idx) {
 }
 
 function renderAccountSub(panel, idx) {
-  if (!state.activeAccountKey) {
-    panel.innerHTML = `
-      <div class="sub-head"><span class="sub-title">🔒 Account Page Locked</span><span class="tag-pill tag-warn">Login Required</span></div>
-      <div class="info-card" style="text-align:center;padding:20px 14px;">
-        <div style="font-size:28px;margin-bottom:6px;">🔒</div>
-        <strong>Login to Access Your Account Page</strong>
-        <p class="muted" style="margin:6px 0 12px;">Sign in or register to view your profile, addresses, orders, rewards, and security settings.</p>
-        <button class="btn-primary" onclick="openAuthModal(false, 'user')">🔐 Login / Register</button>
-      </div>`;
-    return;
-  }
   const title = ACCOUNT_FEATURES[idx];
   let body = '';
   if (idx === 0) {
-    if (false) {
+    if (!state.activeAccountKey) {
+      body = `
+        <div class="info-card">
+          <strong>🔐 Sign In Required to Manage Profile</strong>
+          <p class="muted" style="margin:6px 0 10px;">Use the unified SRP Login page to sign in, register, or switch accounts.</p>
+          <button class="btn-primary" onclick="openAuthModal(false, 'user')">Open Login / Register</button>
+        </div>`;
+    } else {
       body = `
         ${state.user.needsReapproval ? `<div class="info-card" style="border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1);margin-bottom:10px;"><strong style="color:#FBBF24;">⚠️ Admin Reset Your Basic Details</strong><p class="muted" style="margin-top:4px;">Please update your Full Name &amp; Phone below and save to request Admin re-approval.</p></div>` : ''}
         <div class="info-card">
@@ -7352,16 +7160,8 @@ function renderAccountSub(panel, idx) {
       <button class="btn-sm-primary" onclick="state.user.language='EN';saveState();showToast('Language: English');">English</button>
       <button class="btn-sm-ghost" onclick="state.user.language='HI';saveState();showToast('भाषा: सरल हिंदी चुनी गई');">सरल हिंदी (Simple Hindi)</button></div>`;
   } else if (idx === 15) {
-    body = state.user.tickets.map(t => `<div class="info-card row-between"><div><strong>${t.id}: ${t.subject}</strong><div class="muted" style="font-size:11px;">${t.priority || 'Normal'} ${t.orderId ? '• Order #' + t.orderId : ''}</div></div><span class="tag-pill">${t.status}</span></div>`).join('') +
-      `<div class="info-card">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-          <select id="tktOrd">${['General'].concat((state.orders||[]).map(o=>o.id)).map(id=>`<option value="${id}">${id==='General'?'General Query':'Order #'+id}</option>`).join('')}</select>
-          <select id="tktPri"><option>Normal</option><option>High Priority</option><option>Urgent Escalation</option></select>
-        </div>
-        <input id="tktSub" placeholder="Describe your issue..." />
-        <input id="tktEvid" type="file" accept="image/*,video/*" style="margin-top:6px;font-size:11px;" />
-        <button class="btn-primary" style="margin-top:8px;" onclick="const s=document.getElementById('tktSub').value.trim();const ord=document.getElementById('tktOrd').value;const pri=document.getElementById('tktPri').value;if(s){state.user.tickets.unshift({id:'TKT-'+Math.floor(100+Math.random()*900),subject:s,orderId:ord==='General'?'':ord,priority:pri,status:'Open'});saveState();renderSubsection('account',15);showToast('Ticket raised');}">Raise Ticket</button>
-      </div>`;
+    body = state.user.tickets.map(t => `<div class="info-card row-between"><span>${t.id}: ${t.subject}</span><span class="tag-pill">${t.status}</span></div>`).join('') +
+      `<input id="tktSub" placeholder="Describe your issue..." /><button class="btn-primary" style="margin-top:8px;" onclick="const s=document.getElementById('tktSub').value.trim();if(s){state.user.tickets.unshift({id:'TKT-'+Math.floor(100+Math.random()*900),subject:s,status:'Open'});saveState();renderSubsection('account',15);showToast('Ticket raised');}">Raise Ticket</button>`;
   } else if (idx === 18) {
     body = `<button class="btn-primary" onclick="copyText(JSON.stringify(state.user))">Copy My Account JSON</button>`;
   } else if (idx === 2) {
@@ -7389,11 +7189,10 @@ function renderAccountSub(panel, idx) {
       return `<div class="info-card row-between"><div><strong>Order #${o.id}</strong><div class="muted">${o.items.map(i=>i.name).join(', ')}</div></div><span class="tag-pill">${wPeriod} Warranty</span></div>`;
     }).join('') || '<p class="muted">No active warranties.</p>';
   } else if (idx === 13) {
-    const csvBtn = (state.orders || []).length ? `<div style="margin-bottom:8px;"><button class="btn-sm-primary" onclick="downloadPurchaseHistoryCsv()">⬇ Download Purchase History (CSV)</button></div>` : '';
-    body = csvBtn + ((state.orders || []).length ? state.orders.map(o => {
+    body = (state.orders || []).length ? state.orders.map(o => {
       const b = getOrderBillRecord(o);
       return `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>Invoice #${o.id}</strong><div class="muted">Total: ₹${b ? b.grandTotal : o.total} • ${o.date}${b && b.urgentFee > 0 ? ` • Urgent Fee: ₹${b.urgentFee}` : ''}</div></div><div style="display:flex;gap:6px;"><button class="btn-emerald" onclick="downloadCompressedBillPdf('${escAttr(o.id)}')">⬇ Bill PDF</button><button class="btn-sm-ghost" onclick="const txt='SRP SHOPPING GST INVOICE\\nOrder: ${o.id}\\nDate: ${o.date}\\nTotal: Rs.${b ? b.grandTotal : o.total}\\nCustomer: '+state.user.name;copyText(txt);">Copy</button></div></div>`;
-    }).join('') : '<div class="info-card muted">No orders / invoices yet.</div>');
+    }).join('') : '<div class="info-card muted">No orders / invoices yet.</div>';
   } else if (idx === 14) {
     const winDays = (state.admin && state.admin.returnDays) || 7;
     body = (state.orders || []).length ? state.orders.map(o => `<div class="info-card">
@@ -7434,20 +7233,6 @@ function renderAccountSub(panel, idx) {
     body = `<div class="info-card"><p class="muted" style="margin-bottom:8px;">Clear local wishlist &amp; recently viewed history, sign out, or submit an Account Deletion Request.</p><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-rose" onclick="state.recentlyViewed=[];state.wishlist=[];saveState();renderHomeProducts();updateBadges();showToast('History & wishlist cleared');">Clear Browsing History</button>${state.activeAccountKey ? `<button class="btn-sm-ghost" onclick="signOutUser()">🚪 Sign Out</button>` : ''}<button class="btn-rose" onclick="state.user.tickets=state.user.tickets||[];state.user.tickets.unshift({id:'DEL-'+Date.now(),subject:'Account & Personal Data Deletion Request',status:'Pending Admin Review'});saveState();showToast('Account deletion request submitted to Admin');">Request Account Deletion</button></div></div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Active</span></div>${body}`;
-}
-
-function downloadPurchaseHistoryCsv() {
-  const rows = [['Order ID', 'Date', 'Status', 'Total (INR)', 'Items']];
-  (state.orders || []).forEach(o => {
-    rows.push([o.id, o.date, o.status, o.total, (o.items || []).map(i => i.name + ' x' + (i.qty || 1)).join('; ')]);
-  });
-  const csv = rows.map(r => r.map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'srp-purchase-history.csv';
-  a.click();
-  showToast('Purchase history CSV downloaded!');
 }
 
 function exportUserDataJson() {
@@ -7605,58 +7390,532 @@ function saveSellerKycAndRequest() {
   state.seller.storeName = storeName;
   state.seller.gstin = gstin;
   state.seller.bankUpi = bankUpi;
-  state.user.role = 'seller';
+  state.seller.needsReapproval = false;
   state.seller.kyc = {
-    verified: false,
+    verified: !!(state.seller.kyc && state.seller.kyc.verified),
     submitted: true,
     legalName, phone, email, pan, aadhaarLast4, udyam, bankAccount, ifsc, address, pincode, state: kycState,
-    allowedCategories: state.seller.kyc.allowedCategories || [],
+    allowedCategories: (state.seller.kyc && state.seller.kyc.allowedCategories) || [],
     pendingCategoryRequest: chosen
   };
   saveState();
-  srpPersistAccountCloud();
+  clearTimeout(srpCloudSyncTimer);
+  srpPersistAccountCloud().catch(() => {});
   renderSubsection('seller', 17);
-  showToast('All Govt KYC details & categories sent to Admin for approval!');
+  showToast('All Govt KYC & GST details saved to your login account & sent for Admin approval!');
+}
+
+
+// ==================== PERFORMANCE ANALYTICS (DAY / MONTH / YEAR / CUSTOM) & ORDER NO. FULL EDITOR ====================
+const srpAnalyticsState = {
+  seller: { mode: 'month', day: new Date().toISOString().slice(0, 10), month: new Date().toISOString().slice(0, 7), year: String(new Date().getFullYear()), customStart: '', customEnd: '' },
+  admin: { mode: 'month', day: new Date().toISOString().slice(0, 10), month: new Date().toISOString().slice(0, 7), year: String(new Date().getFullYear()), customStart: '', customEnd: '' }
+};
+const srpChartInstances = {};
+const srpOrderEditorState = { seller: { query: '' }, admin: { query: '' } };
+
+function srpLocalIsoDate(d) {
+  const dt = d instanceof Date ? d : new Date();
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseOrderDateObj(ord) {
+  if (!ord) return null;
+  const raw = ord.createdAt || ord.placedAt || ord.date || '';
+  if (typeof raw === 'number' && Number.isFinite(raw)) return new Date(raw);
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    const [y, m, d] = s.slice(0, 10).split('-').map(Number);
+    const timeMatch = s.match(/T(\d{2}):(\d{2})/);
+    return new Date(y, m - 1, d, timeMatch ? Number(timeMatch[1]) : 12, timeMatch ? Number(timeMatch[2]) : 0);
+  }
+  const dmy = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);
+  if (dmy) {
+    let y = Number(dmy[3]);
+    if (y < 100) y += 2000;
+    return new Date(y, Number(dmy[2]) - 1, Number(dmy[1]), 12, 0);
+  }
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function getScopedAnalyticsOrders(scope) {
+  const all = getAllPlatformOrders() || [];
+  if (scope !== 'seller') return all;
+  const myKey = String(state.activeAccountKey || '').toLowerCase();
+  const sellerOrds = all.filter(o => !myKey || (o.items || []).some(it => {
+    const p = state.products.find(x => x.id === it.id);
+    return p && p.sellerId && p.sellerId.toLowerCase() === myKey;
+  }));
+  return (state.sellerOrders && state.sellerOrders.length) ? state.sellerOrders : sellerOrds;
+}
+
+function getOrderRevenueForScope(ord, scope) {
+  if (!ord) return 0;
+  if (scope !== 'seller') return Number(ord.total || 0);
+  const myKey = String(state.activeAccountKey || '').toLowerCase();
+  const matchingItems = (ord.items || []).filter(it => {
+    const p = state.products.find(x => x.id === it.id);
+    return !myKey || !p || !p.sellerId || p.sellerId.toLowerCase() === myKey;
+  });
+  const itemsSum = matchingItems.reduce((s, it) => s + (Number(it.price || 0) * Number(it.qty || 1)), 0);
+  return itemsSum > 0 ? itemsSum : Number(ord.total || 0);
+}
+
+function filterOrdersByAnalyticsPeriod(orders, cfg) {
+  const mode = cfg.mode || 'month';
+  const todayIso = srpLocalIsoDate(new Date());
+  const targetDay = cfg.day || todayIso;
+  const targetMonth = cfg.month || todayIso.slice(0, 7);
+  const targetYear = String(cfg.year || new Date().getFullYear());
+  const cStart = cfg.customStart || '';
+  const cEnd = cfg.customEnd || '';
+
+  return (orders || []).filter(o => {
+    const dt = parseOrderDateObj(o);
+    if (!dt) return false;
+    const iso = srpLocalIsoDate(dt);
+    if (mode === 'day') return iso === targetDay;
+    if (mode === 'month') return iso.slice(0, 7) === targetMonth;
+    if (mode === 'year') return iso.slice(0, 4) === targetYear;
+    if (mode === 'custom') {
+      if (cStart && iso < cStart) return false;
+      if (cEnd && iso > cEnd) return false;
+      return true;
+    }
+    return true;
+  });
+}
+
+function buildAnalyticsChartSeries(orders, cfg, scope) {
+  const mode = cfg.mode || 'month';
+  const todayIso = srpLocalIsoDate(new Date());
+  const labels = [];
+  const revData = [];
+  const countData = [];
+
+  if (mode === 'day') {
+    const slots = ['00-04h', '04-08h', '08-12h', '12-16h', '16-20h', '20-24h'];
+    slots.forEach(() => { revData.push(0); countData.push(0); });
+    labels.push(...slots);
+    orders.forEach(o => {
+      const dt = parseOrderDateObj(o);
+      const hr = dt ? dt.getHours() : 12;
+      const idx = Math.min(5, Math.max(0, Math.floor(hr / 4)));
+      revData[idx] += getOrderRevenueForScope(o, scope);
+      countData[idx] += 1;
+    });
+  } else if (mode === 'month') {
+    const ym = cfg.month || todayIso.slice(0, 7);
+    const [y, m] = ym.split('-').map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate() || 30;
+    for (let d = 1; d <= daysInMonth; d++) {
+      labels.push(String(d));
+      revData.push(0);
+      countData.push(0);
+    }
+    orders.forEach(o => {
+      const dt = parseOrderDateObj(o);
+      if (!dt) return;
+      const d = dt.getDate();
+      if (d >= 1 && d <= daysInMonth) {
+        revData[d - 1] += getOrderRevenueForScope(o, scope);
+        countData[d - 1] += 1;
+      }
+    });
+  } else if (mode === 'year') {
+    const mNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    labels.push(...mNames);
+    mNames.forEach(() => { revData.push(0); countData.push(0); });
+    orders.forEach(o => {
+      const dt = parseOrderDateObj(o);
+      if (!dt) return;
+      const mIdx = dt.getMonth();
+      revData[mIdx] += getOrderRevenueForScope(o, scope);
+      countData[mIdx] += 1;
+    });
+  } else {
+    const map = new Map();
+    orders.forEach(o => {
+      const dt = parseOrderDateObj(o);
+      if (!dt) return;
+      const key = srpLocalIsoDate(dt);
+      const cur = map.get(key) || { rev: 0, cnt: 0 };
+      cur.rev += getOrderRevenueForScope(o, scope);
+      cur.cnt += 1;
+      map.set(key, cur);
+    });
+    const keys = [...map.keys()].sort();
+    if (!keys.length) {
+      labels.push('No Orders');
+      revData.push(0);
+      countData.push(0);
+    } else {
+      keys.forEach(k => {
+        labels.push(k.slice(5));
+        revData.push(map.get(k).rev);
+        countData.push(map.get(k).cnt);
+      });
+    }
+  }
+
+  const statusBuckets = { Delivered: 0, Active: 0, Cancelled: 0, Returned: 0 };
+  orders.forEach(o => {
+    const st = String(o.status || '');
+    if (st.includes('Delivered')) statusBuckets.Delivered++;
+    else if (st.includes('Cancel') || st.includes('Reject')) statusBuckets.Cancelled++;
+    else if (st.includes('Return') || st.includes('Refund')) statusBuckets.Returned++;
+    else statusBuckets.Active++;
+  });
+
+  return { labels, revData, countData, statusBuckets };
+}
+
+function setAnalyticsFilter(scope, mode) {
+  const cfg = srpAnalyticsState[scope];
+  cfg.mode = mode;
+  if (mode === 'custom' && !cfg.customStart) {
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 86400000);
+    cfg.customStart = srpLocalIsoDate(weekAgo);
+    cfg.customEnd = srpLocalIsoDate(now);
+  }
+  renderSubsection(scope, scope === 'seller' ? 8 : 21);
+}
+
+function updateAnalyticsDateParam(scope, field, val) {
+  srpAnalyticsState[scope][field] = val;
+  renderSubsection(scope, scope === 'seller' ? 8 : 21);
+}
+
+function renderPerformanceAnalyticsWidget(scope) {
+  const cfg = srpAnalyticsState[scope];
+  const allScoped = getScopedAnalyticsOrders(scope);
+  const filtered = filterOrdersByAnalyticsPeriod(allScoped, cfg);
+  const grossRev = filtered.reduce((s, o) => s + getOrderRevenueForScope(o, scope), 0);
+  const cancelledRev = filtered.filter(o => /cancel|reject|refund/i.test(String(o.status || ''))).reduce((s, o) => s + getOrderRevenueForScope(o, scope), 0);
+  const netRev = Math.max(0, grossRev - cancelledRev);
+  const commRate = Number((state.admin && state.admin.commissionRate) || 8);
+  const commTotal = scope === 'admin'
+    ? filtered.reduce((s, o) => s + Number(o.commission || Math.round(getOrderRevenueForScope(o, scope) * (commRate / 100))), 0)
+    : Math.round(netRev * (commRate / 100));
+  const units = filtered.reduce((s, o) => s + (o.items || []).reduce((a, it) => a + Number(it.qty || 1), 0), 0);
+  const deliveredCnt = filtered.filter(o => String(o.status || '').includes('Delivered')).length;
+  const aov = filtered.length ? Math.round(grossRev / filtered.length) : 0;
+
+  const years = [...new Set([String(new Date().getFullYear()), String(new Date().getFullYear() - 1), ...allScoped.map(o => { const d = parseOrderDateObj(o); return d ? String(d.getFullYear()) : ''; }).filter(Boolean)])].sort().reverse();
+
+  let dateInputHtml = '';
+  if (cfg.mode === 'day') {
+    dateInputHtml = `<input type="date" value="${cfg.day}" onchange="updateAnalyticsDateParam('${scope}','day',this.value)" style="width:auto;padding:5px 8px;" />`;
+  } else if (cfg.mode === 'month') {
+    dateInputHtml = `<input type="month" value="${cfg.month}" onchange="updateAnalyticsDateParam('${scope}','month',this.value)" style="width:auto;padding:5px 8px;" />`;
+  } else if (cfg.mode === 'year') {
+    dateInputHtml = `<select onchange="updateAnalyticsDateParam('${scope}','year',this.value)" style="width:auto;padding:5px 8px;">${years.map(y => `<option value="${y}" ${cfg.year === y ? 'selected' : ''}>${y}</option>`).join('')}</select>`;
+  } else {
+    dateInputHtml = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><input type="date" value="${cfg.customStart}" onchange="updateAnalyticsDateParam('${scope}','customStart',this.value)" style="width:auto;padding:5px 8px;" /><span class="muted">to</span><input type="date" value="${cfg.customEnd}" onchange="updateAnalyticsDateParam('${scope}','customEnd',this.value)" style="width:auto;padding:5px 8px;" /></div>`;
+  }
+
+  return `
+    <div class="info-card" style="margin-top:10px;border-color:rgba(99,102,241,0.4);">
+      <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+        <strong>📈 ${scope === 'admin' ? 'Platform' : 'Seller'} Graphical Performance</strong>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          ${['day', 'month', 'year', 'custom'].map(m => `<button class="${cfg.mode === m ? 'btn-sm-primary' : 'btn-sm-ghost'}" onclick="setAnalyticsFilter('${scope}','${m}')">${m.charAt(0).toUpperCase() + m.slice(1)}</button>`).join('')}
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;">
+        ${dateInputHtml}
+        <span class="muted" style="font-size:11.5px;">Showing <b>${filtered.length}</b> matching order(s) • <b>${units}</b> unit(s)</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:10px;font-size:12px;">
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Gross Sales</span><div><strong>₹${grossRev.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Net Revenue</span><div><strong>₹${netRev.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">${scope === 'admin' ? 'Commission' : 'Est. Net Earnings'}</span><div><strong>₹${(scope === 'admin' ? commTotal : Math.max(0, netRev - commTotal)).toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Delivered / AOV</span><div><strong>${deliveredCnt} • ₹${aov.toLocaleString('en-IN')}</strong></div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px;">
+        <div class="info-card" style="padding:10px;">
+          <div class="muted" style="font-size:11px;margin-bottom:6px;">Revenue (₹) &amp; Orders Trend</div>
+          <div style="position:relative;height:210px;"><canvas id="srpPerfBar_${scope}"></canvas></div>
+          <div id="srpPerfFallback_${scope}" class="muted" style="font-size:11px;"></div>
+        </div>
+        <div class="info-card" style="padding:10px;">
+          <div class="muted" style="font-size:11px;margin-bottom:6px;">Order Status Breakdown</div>
+          <div style="position:relative;height:210px;"><canvas id="srpPerfPie_${scope}"></canvas></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function mountPerformanceCharts(scope) {
+  const cfg = srpAnalyticsState[scope];
+  const allScoped = getScopedAnalyticsOrders(scope);
+  const filtered = filterOrdersByAnalyticsPeriod(allScoped, cfg);
+  const series = buildAnalyticsChartSeries(filtered, cfg, scope);
+
+  const barEl = document.getElementById('srpPerfBar_' + scope);
+  const pieEl = document.getElementById('srpPerfPie_' + scope);
+  const fbEl = document.getElementById('srpPerfFallback_' + scope);
+  if (!barEl || !pieEl) return;
+
+  if (srpChartInstances[scope + '_bar']) { try { srpChartInstances[scope + '_bar'].destroy(); } catch (e) {} }
+  if (srpChartInstances[scope + '_pie']) { try { srpChartInstances[scope + '_pie'].destroy(); } catch (e) {} }
+
+  if (typeof Chart === 'undefined') {
+    if (fbEl) {
+      const maxR = Math.max(1, ...series.revData);
+      fbEl.innerHTML = series.labels.map((lbl, i) => `<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span style="width:48px;">${lbl}</span><div style="flex:1;background:rgba(99,102,241,0.2);height:8px;border-radius:4px;"><div style="width:${Math.round((series.revData[i]/maxR)*100)}%;background:#6366F1;height:100%;border-radius:4px;"></div></div><span>₹${series.revData[i]} (${series.countData[i]})</span></div>`).join('');
+    }
+    return;
+  }
+
+  srpChartInstances[scope + '_bar'] = new Chart(barEl.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: series.labels,
+      datasets: [
+        { label: 'Revenue (₹)', data: series.revData, backgroundColor: 'rgba(99, 102, 241, 0.72)', borderColor: '#818CF8', borderWidth: 1, borderRadius: 4, yAxisID: 'y' },
+        { label: 'Orders', data: series.countData, type: 'line', borderColor: '#10B981', backgroundColor: 'rgba(16, 185, 129, 0.2)', tension: 0.3, yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#CBD5E1', boxWidth: 12, font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#94A3B8', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { position: 'left', beginAtZero: true, ticks: { color: '#94A3B8', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.06)' } },
+        y1: { position: 'right', beginAtZero: true, ticks: { stepSize: 1, color: '#10B981', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  const sb = series.statusBuckets;
+  srpChartInstances[scope + '_pie'] = new Chart(pieEl.getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Delivered', 'Active / In Transit', 'Cancelled / Rejected', 'Returned / Refunded'],
+      datasets: [{
+        data: [sb.Delivered, sb.Active, sb.Cancelled, sb.Returned],
+        backgroundColor: ['#10B981', '#6366F1', '#F43F5E', '#F59E0B'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#CBD5E1', boxWidth: 10, font: { size: 10.5 } } } }
+    }
+  });
+}
+
+function getScopedOrdersForEditor(scope) {
+  const all = getAllPlatformOrders() || [];
+  if (scope !== 'seller') return all;
+  const myKey = String(state.activeAccountKey || '').toLowerCase();
+  const sellerOrds = all.filter(o => !myKey || (o.items || []).some(it => {
+    const p = state.products.find(x => x.id === it.id);
+    return !p || !p.sellerId || p.sellerId.toLowerCase() === myKey;
+  }));
+  return sellerOrds.length ? sellerOrds : all;
+}
+
+function openOrderEditorFromHub(scope, rawQuery) {
+  srpOrderEditorState[scope].query = String(rawQuery || '').replace(/^#/, '').trim();
+  selectFeature(scope, scope === 'seller' ? 4 : 6);
+}
+
+function selectOrderForEditor(scope, orderId) {
+  srpOrderEditorState[scope].query = String(orderId || '').replace(/^#/, '').trim();
+  renderSubsection(scope, scope === 'seller' ? 4 : 6);
+}
+
+function renderOrderNoEditorWidget(scope) {
+  const scopedOrders = getScopedOrdersForEditor(scope);
+  const q = (srpOrderEditorState[scope].query || '').replace(/^#/, '').trim();
+  const matches = q
+    ? scopedOrders.filter(o => String(o.id || '').toLowerCase().includes(q.toLowerCase()))
+    : [];
+  const exact = q ? scopedOrders.find(o => String(o.id || '').toLowerCase() === q.toLowerCase()) : null;
+  const targetOrd = exact || (matches.length === 1 ? matches[0] : null);
+  const recentChips = scopedOrders.slice(0, 6).map(o =>
+    `<button class="${targetOrd && String(targetOrd.id) === String(o.id) ? 'btn-sm-primary' : 'btn-sm-ghost'}" onclick="selectOrderForEditor('${scope}','${escAttr(o.id)}')">#${o.id}</button>`
+  ).join('');
+
+  let editorBody = '';
+  if (!q) {
+    editorBody = `<p class="muted" style="margin-top:8px;font-size:12px;">Type an Order No. above (or tap a recent Order No. chip) to edit status, tracking ID, courier, customer address, delivery date, fees, or notes.</p>`;
+  } else if (!targetOrd && matches.length > 1) {
+    editorBody = `<div style="margin-top:8px;"><span class="muted" style="font-size:12px;">Multiple orders matched "${escAttr(q)}" — pick one:</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${matches.slice(0, 8).map(m => `<button class="btn-sm-primary" onclick="selectOrderForEditor('${scope}','${escAttr(m.id)}')">#${m.id} • ₹${m.total} (${m.status})</button>`).join('')}</div></div>`;
+  } else if (!targetOrd) {
+    editorBody = `<div class="info-card" style="margin-top:8px;border-color:rgba(244,63,94,0.45);">No order found matching <b>#${escAttr(q)}</b> in your ${scope} orders.</div>`;
+  } else {
+    const bill = getOrderBillRecord(targetOrd) || {};
+    const statuses = ['Pending Payment Verification', 'Confirmed (UPI Paid)', 'Confirmed (Wallet Paid)', 'Placed', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled', 'Payment Rejected', 'Return Requested', 'Warranty Approved', 'Refunded to Wallet'];
+    const couriers = ['India Post (Speed Post)', 'India Post (Registered Parcel)', 'SRP Express', 'BlueDart', 'Delhivery', 'DTDC', 'Xpressbees'];
+    const oid = escAttr(targetOrd.id);
+    const ordDateVal = /^\d{4}-\d{2}-\d{2}$/.test(String(targetOrd.date || '')) ? targetOrd.date : (parseOrderDateObj(targetOrd) ? srpLocalIsoDate(parseOrderDateObj(targetOrd)) : srpLocalIsoDate(new Date()));
+    editorBody = `
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+        <div class="row-between" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <strong>✏️ Editing Order #${targetOrd.id}</strong>
+          <span class="tag-pill">${targetOrd.status || 'Placed'}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+          <div><label class="muted" style="font-size:11px;">Order Status</label><select id="oe_status_${scope}">${statuses.map(s => `<option ${targetOrd.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div><label class="muted" style="font-size:11px;">Courier Partner</label><select id="oe_courier_${scope}">${couriers.map(c => `<option ${(targetOrd.courier || 'India Post (Speed Post)') === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          <div><label class="muted" style="font-size:11px;">Tracking ID / AWB</label><input id="oe_trk_${scope}" value="${escAttr(targetOrd.trackingId || '')}" placeholder="e.g. EJ123456789IN" /></div>
+          <div><label class="muted" style="font-size:11px;">Tracking Checkpoint / Note</label><input id="oe_trkNote_${scope}" value="${escAttr(targetOrd.trackingNote || '')}" placeholder="e.g. Dispatched Jaipur NSH" /></div>
+          <div><label class="muted" style="font-size:11px;">Order Date</label><input id="oe_date_${scope}" type="date" value="${escAttr(ordDateVal)}" /></div>
+          <div><label class="muted" style="font-size:11px;">Est. Delivery Date</label><input id="oe_estDel_${scope}" type="date" value="${escAttr(targetOrd.estimatedDelivery || '')}" /></div>
+          <div><label class="muted" style="font-size:11px;">Customer Name</label><input id="oe_custName_${scope}" value="${escAttr(targetOrd.customerName || '')}" placeholder="Customer Name" /></div>
+          <div><label class="muted" style="font-size:11px;">Customer Phone</label><input id="oe_custPhone_${scope}" value="${escAttr(targetOrd.customerPhone || '')}" placeholder="10-digit phone" /></div>
+          <div><label class="muted" style="font-size:11px;">Customer Email</label><input id="oe_custEmail_${scope}" value="${escAttr(targetOrd.customerEmail || '')}" placeholder="email@domain.com" /></div>
+          <div><label class="muted" style="font-size:11px;">Delivery OTP</label><input id="oe_otp_${scope}" value="${escAttr(targetOrd.otp || '')}" placeholder="4-digit OTP" /></div>
+          <div><label class="muted" style="font-size:11px;">Payment Method</label><input id="oe_payMethod_${scope}" value="${escAttr(targetOrd.paymentMethod || 'UPI / Wallet')}" /></div>
+          <div><label class="muted" style="font-size:11px;">UTR / Ref No.</label><input id="oe_utr_${scope}" value="${escAttr(targetOrd.utr || '')}" placeholder="12-digit UTR" /></div>
+          <div><label class="muted" style="font-size:11px;">Order Total (₹)</label><input id="oe_total_${scope}" type="number" value="${Number(targetOrd.total || 0)}" /></div>
+          <div><label class="muted" style="font-size:11px;">Shipping Fee (₹)</label><input id="oe_ship_${scope}" type="number" value="${Number(bill.shippingFee || 0)}" /></div>
+          <div><label class="muted" style="font-size:11px;">Urgent Delivery Fee (₹)</label><input id="oe_urg_${scope}" type="number" value="${Number(bill.urgentFee || targetOrd.urgentFee || 0)}" /></div>
+          <div><label class="muted" style="font-size:11px;">Discount (₹)</label><input id="oe_disc_${scope}" type="number" value="${Number(bill.discount || 0)}" /></div>
+        </div>
+        <div style="margin-top:8px;"><label class="muted" style="font-size:11px;">Delivery Address</label><input id="oe_addr_${scope}" value="${escAttr(targetOrd.address || '')}" placeholder="Full shipping address + pincode" /></div>
+        <div style="margin-top:8px;"><label class="muted" style="font-size:11px;">Order / Bill Remarks</label><input id="oe_note_${scope}" value="${escAttr(targetOrd.adminNote || bill.note || '')}" placeholder="Any note for buyer, courier, or invoice..." /></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn-emerald" onclick="saveFullOrderEdit('${scope}','${oid}')">💾 Save All Order Details</button>
+          <button class="btn-sm-primary" onclick="downloadCompressedBillPdf('${oid}')">⬇ Bill PDF</button>
+          <button class="btn-sm-ghost" onclick="generateShippingLabelPdf('${oid}')">⬇ Shipping Label</button>
+          ${targetOrd.trackingId ? `<button class="btn-sm-ghost" onclick="trackIndiaPostOrder('${escAttr(targetOrd.trackingId)}','${escAttr(targetOrd.courier || 'India Post')}')">🚚 Track</button>` : ''}
+          <button class="btn-sm-ghost" onclick="sendExternalOrderAlert('${oid}','whatsapp')">WA Alert</button>
+          <button class="btn-sm-ghost" onclick="sendExternalOrderAlert('${oid}','email')">Email Alert</button>
+        </div>
+      </div>`;
+  }
+
+  return `
+    <div class="info-card" style="margin-bottom:10px;border-color:rgba(16,185,129,0.45);">
+      <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+        <strong>🧾 Order No. Lookup &amp; Full Order Editor</strong>
+        <span class="tag-pill">${scopedOrders.length} Orders</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+        <input id="srpOrdSearch_${scope}" value="${escAttr(q)}" placeholder="Type Order No. (e.g. SRP-12345)" style="flex:1;min-width:180px;" onkeydown="if(event.key==='Enter')selectOrderForEditor('${scope}',this.value)" />
+        <button class="btn-sm-primary" onclick="selectOrderForEditor('${scope}',document.getElementById('srpOrdSearch_${scope}').value)">Find Order</button>
+        ${q ? `<button class="btn-sm-ghost" onclick="selectOrderForEditor('${scope}','')">Clear</button>` : ''}
+      </div>
+      ${recentChips ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;align-items:center;"><span class="muted" style="font-size:11px;">Recent:</span>${recentChips}</div>` : ''}
+      ${editorBody}
+    </div>`;
+}
+
+async function saveFullOrderEdit(scope, orderId) {
+  const g = (id) => (document.getElementById(id + '_' + scope) || {}).value || '';
+  const newStatus = g('oe_status').trim();
+  const courier = g('oe_courier').trim();
+  const trackingId = g('oe_trk').trim().toUpperCase();
+  const trackingNote = g('oe_trkNote').trim();
+  const ordDate = g('oe_date').trim();
+  const estDel = g('oe_estDel').trim();
+  const custName = g('oe_custName').trim();
+  const custPhone = g('oe_custPhone').trim();
+  const custEmail = g('oe_custEmail').trim();
+  const otp = g('oe_otp').trim();
+  const payMethod = g('oe_payMethod').trim();
+  const utr = g('oe_utr').trim().toUpperCase();
+  const totalVal = Math.max(0, Number(g('oe_total')) || 0);
+  const shipFee = Math.max(0, Number(g('oe_ship')) || 0);
+  const urgFee = Math.max(0, Number(g('oe_urg')) || 0);
+  const disc = Math.max(0, Number(g('oe_disc')) || 0);
+  const addr = g('oe_addr').trim();
+  const note = g('oe_note').trim();
+  const nowStr = new Date().toLocaleString('en-IN');
+
+  const applyAll = (o) => {
+    if (!o) return;
+    o.status = newStatus || o.status;
+    o.courier = courier || o.courier;
+    o.trackingId = trackingId;
+    o.trackingNote = trackingNote || (trackingId ? `Dispatched via ${courier}` : o.trackingNote);
+    o.trackingUpdatedAt = nowStr;
+    if (ordDate) o.date = ordDate;
+    o.estimatedDelivery = estDel;
+    if (custName) o.customerName = custName;
+    if (custPhone) o.customerPhone = custPhone;
+    if (custEmail) o.customerEmail = custEmail;
+    if (otp) o.otp = otp;
+    if (payMethod) o.paymentMethod = payMethod;
+    if (utr) o.utr = utr;
+    o.total = totalVal;
+    o.urgentFee = urgFee;
+    if (addr) o.address = addr;
+    o.adminNote = note;
+    o.statusHistory = o.statusHistory || [];
+    o.statusHistory.unshift({ status: o.status, note: `Full order edited by ${scope} (${trackingId || 'no tracking'})`, at: nowStr, by: state.activeAccountKey || scope });
+    if (o.status === 'Delivered') releaseHeldSellerEarnings(o);
+  };
+
+  let updatedRef = null;
+  const localOrd = (state.orders || []).find(x => String(x.id) === String(orderId));
+  if (localOrd) { applyAll(localOrd); updatedRef = localOrd; }
+  const selOrd = (state.sellerOrders || []).find(x => String(x.id) === String(orderId));
+  if (selOrd) { applyAll(selOrd); updatedRef = updatedRef || selOrd; }
+  if (state.accounts) {
+    Object.values(state.accounts).forEach(acc => {
+      const ao = (acc.orders || []).find(x => String(x.id) === String(orderId));
+      if (ao) { applyAll(ao); updatedRef = updatedRef || ao; }
+    });
+  }
+  if (Array.isArray(srpCloudOrders)) {
+    const co = srpCloudOrders.find(x => String(x.id) === String(orderId));
+    if (co) { applyAll(co); updatedRef = updatedRef || co; }
+  }
+
+  state.admin.bills = state.admin.bills || {};
+  state.admin.bills[orderId] = {
+    urgentFee: urgFee,
+    shippingFee: shipFee,
+    discount: disc,
+    extraAdj: 0,
+    note: note,
+    updatedAt: nowStr
+  };
+
+  if (scope === 'admin') {
+    recordAdminAudit('Full Order Edited', '#' + orderId, 'Order Update', `Status: ${newStatus}, Total: ₹${totalVal}, Trk: ${trackingId || 'N/A'}`, 'ops');
+  }
+  saveState();
+  if (updatedRef) {
+    srpPersistOrder(updatedRef).catch(() => {});
+  }
+  if (scope === 'seller') {
+    srpSellerUpdateOrderStatus(orderId, newStatus, true).catch(() => {});
+  } else {
+    srpAdminUpdateOrder(orderId, newStatus).catch(() => {});
+  }
+  renderOrders();
+  renderSubsection(scope, scope === 'seller' ? 4 : 6);
+  showToast(`All details saved for Order #${orderId}!`);
 }
 
 function renderSellerSub(panel, idx) {
   if (!state.activeAccountKey) {
     panel.innerHTML = `
-      <div class="sub-head"><span class="sub-title">🔒 Seller Page Locked</span><span class="tag-pill tag-warn">Login Required</span></div>
-      <div class="info-card" style="text-align:center;padding:20px 14px;">
-        <div style="font-size:28px;margin-bottom:6px;">🔒</div>
-        <strong>Login to Access Seller Page</strong>
-        <p class="muted" style="margin:6px 0 12px;">Sign in as a Seller to manage your products, orders, payouts, and store settings.</p>
-        <button class="btn-primary" onclick="openAuthModal(false, 'seller')">🔐 Seller Login / Register</button>
+      <div class="sub-head"><span class="sub-title">🔒 Seller Authentication Required</span><span class="tag-pill tag-warn">Locked</span></div>
+      <div class="info-card">
+        <strong>Please Login or Register as an Individual Seller</strong>
+        <p class="muted" style="margin-top:6px;">You must sign in and complete your basic Govt KYC details before accessing the Seller page or selling products.</p>
+        <button class="btn-primary" style="margin-top:10px;" onclick="openAuthModal(false, 'seller')">🔐 Seller Login / Register</button>
       </div>`;
     return;
   }
-  if (!isSellerBasicRegistered() || idx === -1) {
-    const kyc = state.seller.kyc || {};
-    panel.innerHTML = `
-      <div class="sub-head"><span class="sub-title">📝 One-Time Seller Registration</span><span class="tag-pill tag-warn">Basic Questions</span></div>
-      <div class="info-card">
-        <strong>Complete Basic Seller Questions Once</strong>
-        <p class="muted" style="margin:4px 0 10px;">Fill these basic details once — every future Seller login will open your Seller Page directly.</p>
-        <label class="muted">Store / Business Name *</label>
-        <input id="onbStoreName" placeholder="e.g. Rajpurohit Electronics" value="${escAttr(state.seller.storeName || '')}" />
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-          <div><label class="muted">Owner Full Name *</label><input id="onbOwnerName" placeholder="Full Name" value="${escAttr(kyc.legalName || state.user.name || '')}" /></div>
-          <div><label class="muted">Business Mobile *</label><input id="onbPhone" maxlength="10" placeholder="10-digit Mobile" value="${escAttr(kyc.phone || state.user.phone || '')}" /></div>
-        </div>
-        <label class="muted" style="display:block;margin-top:6px;">Pickup / Business Address *</label>
-        <input id="onbAddr" placeholder="Shop/Building, Street, City" value="${escAttr(kyc.address || '')}" />
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-          <div><label class="muted">6-Digit PIN *</label><input id="onbPin" maxlength="6" placeholder="302001" value="${escAttr(kyc.pincode || '')}" /></div>
-          <div><label class="muted">PAN / GSTIN (Optional)</label><input id="onbPan" maxlength="15" placeholder="ABCDE1234F" value="${escAttr(kyc.pan || state.seller.gstin || '')}" /></div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">
-          <div><label class="muted">Payout UPI ID *</label><input id="onbUpi" placeholder="name@okaxis" value="${escAttr(state.seller.bankUpi || '')}" /></div>
-          <div><label class="muted">Primary Category *</label><select id="onbCat">${['Earbuds','Neckbands','Speakers','Chargers','Power Banks','Smartwatches','Handsfree'].map(c => `<option>${c}</option>`).join('')}</select></div>
-        </div>
-        <button class="btn-emerald" style="width:100%;margin-top:12px;" onclick="completeSellerOneTimeReg()">✅ Complete Registration &amp; Open Seller Page</button>
-      </div>`;
-    return;
+  if ((!state.seller.kyc || !state.seller.kyc.verified) && idx !== 17) {
+    idx = 17;
+    activeSellerFeature = 17;
   }
   const title = SELLER_FEATURES[idx];
   let body = '';
@@ -7664,18 +7923,12 @@ function renderSellerSub(panel, idx) {
     body = renderGalleryPublisherForm(false);
   } else if (idx === 1) {
     const ownProds = getSellerOwnProducts();
-    body = ownProds.length ? ownProds.map(p => {
-      const appr = p.pendingApproval ? (p.rejectedReason ? `❌ Rejected: ${p.rejectedReason}` : '⏳ Pending Approval') : '✅ Approved';
-      const hist = (p.stockHistory || []).slice(0, 3).map(h => `${h.date}: ${h.delta > 0 ? '+' : ''}${h.delta} (${h.note})`).join(' • ');
-      return `
-      <div class="info-card" style="margin-bottom:8px;">
-        <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-          <div><strong>${p.name}</strong><div class="muted">SKU: ${p.sku || p.id} • Barcode: ${p.barcode || 'SRP-' + p.id} • ₹${p.price} • Stock: ${p.stock} (Avail: ${getAvailableStock(p.id)}) • ${appr}</div></div>
-          <button class="btn-sm-primary" onclick="const prod=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(prod){const prevS=prod.stock;prod.stock+=10;prod.stockHistory=prod.stockHistory||[];prod.stockHistory.unshift({delta:10,note:'Manual +10',date:new Date().toLocaleDateString('en-IN')});checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');}">+10 Stock</button>
-        </div>
-        ${hist ? `<div class="muted" style="font-size:11px;margin-top:4px;">📋 Stock Log: ${hist}</div>` : ''}
-      </div>`;
-    }).join('') : '<div class="info-card muted">You have not published any products yet. Use Feature #1 to publish your own products.</div>';
+    body = ownProds.length ? ownProds.map(p => `
+      <div class="info-card row-between" style="flex-wrap:wrap;gap:6px;">
+        <div><strong>${p.name}</strong><div class="muted">SKU: ${p.sku || p.id} • ₹${p.price} • Stock: ${p.stock} (Avail: ${getAvailableStock(p.id)})</div></div>
+        <button class="btn-sm-primary" onclick="const prod=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(prod){const prevS=prod.stock;prod.stock+=10;checkWishlistAlertsForProduct(prod,prod.price,prevS);saveState();renderSubsection('seller',1);showToast('+10 stock added');}">+10 Stock</button>
+      </div>
+    `).join('') : '<div class="info-card muted">You have not published any products yet. Use Feature #1 to publish your own products.</div>';
   } else if (idx === 6 || idx === 7) {
     const myEmail = (state.activeAccountKey || '').toLowerCase();
     const myReqs = (state.admin.sellerPayoutRequests || []).filter(r => !myEmail || (r.sellerEmail || '').toLowerCase() === myEmail);
@@ -7691,40 +7944,17 @@ function renderSellerSub(panel, idx) {
       <div style="margin:6px 0;font-size:13.5px;"><strong>Net Available for Withdrawal: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</strong></div>
       <div class="info-card" style="margin:8px 0;border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08);font-size:12px;">⏱️ <strong>48-Hour Payout SLA:</strong> Withdrawal requests are settled to your UPI/Bank within <strong>48 hours</strong> of request submission (not instant). Earnings are held until orders reach <strong>Delivered</strong>.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-emerald" ${hasPendingReq ? 'disabled style="opacity:0.6;"' : ''} onclick="srpRequestSellerPayout()">${hasPendingReq ? '⏳ Pending 48h Payout Request Active' : `Request Payout to ${state.seller.bankUpi || 'Saved UPI'} (Within 48h)`}</button><button class="btn-sm-ghost" onclick="downloadSellerPayoutStatementPdf()">⬇ Payout Statement (PDF)</button></div>
-    </div>` + (myReqs.length ? myReqs.slice(0, 6).map(r => {
-      const remHrs = r.requestedAt ? Math.max(0, Math.ceil((r.requestedAt + 48 * 3600 * 1000 - Date.now()) / 3600000)) : 48;
-      const slaTag = String(r.status).startsWith('Pending') ? ` • ⏱️ ${remHrs}h left` : '';
-      return `<div class="info-card row-between"><div><strong>${r.id} • ₹${r.amount}</strong><div class="muted">${r.date} • UPI: ${r.upiId || 'Saved'}${slaTag}</div></div><span class="tag-pill ${r.status === 'Paid' ? '' : (r.status === 'Rejected' ? 'tag-danger' : 'tag-warn')}">${r.status}</span></div>`;
-    }).join('') : '');
+    </div>` + (myReqs.length ? myReqs.slice(0, 6).map(r => `<div class="info-card row-between"><div><strong>${r.id} • ₹${r.amount}</strong><div class="muted">${r.date} • UPI: ${r.upiId || 'Saved'}</div></div><span class="tag-pill ${r.status === 'Paid' ? '' : (r.status === 'Rejected' ? 'tag-danger' : 'tag-warn')}">${r.status}</span></div>`).join('') : '');
   } else if (idx === 31) {
-    body = `<div class="info-card">
-      <div class="row-between"><span><strong>Store Holiday Mode</strong></span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
-        <div><label class="muted">Holiday Start</label><input id="holStart" type="date" value="${escAttr(state.seller.holidayFrom || '')}" /></div>
-        <div><label class="muted">Reopen Date</label><input id="holEnd" type="date" value="${escAttr(state.seller.holidayTo || '')}" /></div>
-      </div>
-      <label class="muted" style="display:block;margin-top:8px;">Storefront Description</label>
-      <input id="sfDesc" placeholder="About your store..." value="${escAttr(state.seller.storeDesc || '')}" />
-      <button class="btn-sm-primary" style="margin-top:8px;" onclick="state.seller.holidayFrom=(document.getElementById('holStart')||{}).value||'';state.seller.holidayTo=(document.getElementById('holEnd')||{}).value||'';state.seller.storeDesc=(document.getElementById('sfDesc')||{}).value||'';saveState();showToast('Storefront & holiday dates saved!');">Save Storefront &amp; Dates</button>
-    </div>`;
+    body = `<div class="info-card row-between"><span>Store Holiday Mode</span><button class="btn-sm-primary" onclick="state.seller.holidayMode=!state.seller.holidayMode;saveState();renderSubsection('seller',31);">${state.seller.holidayMode ? 'ON (Click to Turn OFF)' : 'OFF (Store Active)'}</button></div>`;
   } else if (idx === 2) {
     const low = state.products.filter(p => p.stock < 20);
     body = low.length ? low.map(p => `<div class="info-card row-between"><span>${p.name} (Stock: ${p.stock})</span><button class="btn-sm-primary" onclick="state.products.find(x=>x.id==='${p.id}').stock+=20;saveState();renderSubsection('seller',2);showToast('+20 restocked');">+20 Restock</button></div>`).join('') : '<div class="info-card muted">All SKUs have healthy stock (20+ units).</div>';
   } else if (idx === 3) {
     const ownProds = getSellerOwnProducts();
-    body = ownProds.length ? ownProds.map(p => `<div class="info-card">
-      <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-        <strong>${p.name}</strong>
-        <div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){const oldP=pr.price;pr.price=v;pr.sku=(document.getElementById('ssku_${p.id}')||{}).value||pr.sku;pr.barcode=(document.getElementById('sbar_${p.id}')||{}).value||pr.barcode;pr.variantsStr=(document.getElementById('svar_${p.id}')||{}).value||pr.variantsStr;pr.scheduledDiscountPct=parseInt((document.getElementById('sdisc_${p.id}')||{}).value||'0',10)||0;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Product & price updated to ₹'+v);}}">Save</button></div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;">
-        <input id="ssku_${p.id}" placeholder="SKU" value="${escAttr(p.sku || p.id)}" style="font-size:11px;padding:4px;" />
-        <input id="sbar_${p.id}" placeholder="Barcode" value="${escAttr(p.barcode || '')}" style="font-size:11px;padding:4px;" />
-        <input id="svar_${p.id}" placeholder="Variants (Black, Blue)" value="${escAttr(p.variantsStr || '')}" style="font-size:11px;padding:4px;" />
-        <input id="sdisc_${p.id}" type="number" placeholder="Sched Disc %" value="${p.scheduledDiscountPct || 0}" style="font-size:11px;padding:4px;" />
-      </div>
-    </div>`).join('') : '<div class="info-card muted">No seller-owned products to reprice yet.</div>';
+    body = ownProds.length ? ownProds.map(p => `<div class="info-card row-between"><span>${p.name}</span><div style="display:flex;gap:6px;align-items:center;"><input id="sp_${p.id}" type="number" value="${p.price}" style="width:85px;padding:5px;" /><button class="btn-sm-primary" onclick="const v=parseInt(document.getElementById('sp_${p.id}').value,10);if(v>0){const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){const oldP=pr.price;pr.price=v;checkWishlistAlertsForProduct(pr,oldP,pr.stock);saveState();renderHomeProducts();showToast('Price updated to ₹'+v);}}">Save</button></div></div>`).join('') : '<div class="info-card muted">No seller-owned products to reprice yet.</div>';
   } else if (idx === 4 || idx === 5) {
+    const ordEditorHtml = idx === 4 ? renderOrderNoEditorWidget('seller') : '';
     const myKey = String(state.activeAccountKey || '').toLowerCase();
     const allPlatform = getAllPlatformOrders();
     const sellerOrds = allPlatform.filter(o => !myKey || (o.items || []).some(it => {
@@ -7732,25 +7962,7 @@ function renderSellerSub(panel, idx) {
       return !p || !p.sellerId || p.sellerId.toLowerCase() === myKey;
     }));
     const listOrds = sellerOrds.length ? sellerOrds : allPlatform;
-    const fStatus = window._selOrdFilter || 'All';
-    const filteredOrds = fStatus === 'All' ? listOrds : listOrds.filter(o => String(o.status || '').toLowerCase().includes(fStatus.toLowerCase()));
-    const tabs = ['All', 'Placed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'].map(st => `<button class="${fStatus===st?'btn-sm-primary':'btn-sm-ghost'}" onclick="window._selOrdFilter='${st}';renderSubsection('seller',${idx});">${st}</button>`).join('');
-    body = `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">${tabs}</div>` + (filteredOrds.length ? filteredOrds.map(o => {
-      const ownItems = (o.items || []).filter(it => { const p = state.products.find(x => x.id === it.id); return !myKey || !p || !p.sellerId || p.sellerId.toLowerCase() === myKey; });
-      const itemsSummary = (ownItems.length ? ownItems : (o.items || [])).map(i => `${i.name} ×${i.qty || 1}`).join(', ');
-      return `<div class="info-card" style="margin-bottom:8px;">
-        <div class="row-between" style="flex-wrap:wrap;gap:8px;">
-          <div><strong>#${o.id} • ₹${o.total}</strong> <span class="tag-pill">${o.status}</span><div class="muted">${itemsSummary || 'Order items'} • Dispatch SLA: Within 24h</div><div class="muted" style="font-size:11px;">Ship To: ${o.address || 'India'} • Tracking: ${o.trackingId || 'Not assigned'}</div></div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${idx === 5 ? `<button class="btn-emerald" onclick="generateShippingLabelPdf('${escAttr(o.id)}')">⬇ Generate Label PDF</button><button class="btn-sm-ghost" onclick="copyText('PACKING SLIP #${escAttr(o.id)} | Items: ${escAttr(itemsSummary)} | Address: ${escAttr(o.address || '')}')">🖨 Packing Slip</button>` : `<button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Packed')">Mark Packed</button><button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Shipped')">Mark Shipped</button><button class="btn-emerald" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Delivered')">Mark Delivered</button>`}
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <input id="selTrk_${escAttr(o.id)}" placeholder="Courier / India Post Tracking ID" value="${escAttr(o.trackingId || '')}" style="flex:1;font-size:11.5px;padding:5px;" />
-          <button class="btn-sm-ghost" onclick="const trk=(document.getElementById('selTrk_${escAttr(o.id)}').value||'').trim();if(trk){const ord=getAllPlatformOrders().find(x=>x.id==='${escAttr(o.id)}');if(ord){ord.trackingId=trk;ord.courier=ord.courier||'India Post';saveState();renderSubsection('seller',${idx});showToast('Tracking ID saved: '+trk);}}">Save Tracking</button>
-        </div>
-      </div>`;
-    }).join('') : '<div class="info-card muted">No customer orders matching filter.</div>');
+    body = ordEditorHtml + (listOrds.length ? listOrds.map(o => `<div class="info-card row-between" style="flex-wrap:wrap;gap:8px;"><div><strong>#${o.id} • ₹${o.total}</strong><div class="muted">${o.status} • ${o.trackingId ? 'Trk: ' + o.trackingId + ' • ' : ''}${o.address || 'India'}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;">${idx === 5 ? `<button class="btn-emerald" onclick="generateShippingLabelPdf('${escAttr(o.id)}')">⬇ Generate Label PDF</button>` : `<button class="btn-sm-ghost" onclick="selectOrderForEditor('seller','${escAttr(o.id)}')">✏️ Edit Full</button><button class="btn-sm-primary" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Shipped')">Mark Shipped</button><button class="btn-emerald" onclick="srpSellerUpdateOrderStatus('${escAttr(o.id)}','Delivered')">Mark Delivered</button>`}</div></div>`).join('') : '<div class="info-card muted">No customer orders to pack or ship yet.</div>');
   } else if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
     const allOrds = getAllPlatformOrders();
     const myKey = String(state.activeAccountKey || '').toLowerCase();
@@ -7761,36 +7973,19 @@ function renderSellerSub(panel, idx) {
     const gmv = myOrds.reduce((s, o) => s + Number(o.total || 0), 0);
     const tcs = Math.round(gmv * 0.01);
     const avgRate = (state.products.reduce((s, p) => s + Number(p.rating || 4.5), 0) / Math.max(1, state.products.length)).toFixed(1);
-    const todayStr = new Date().toLocaleDateString('en-IN');
-    const todayOrds = myOrds.filter(o => String(o.date || '').includes(todayStr));
-    const todaySales = todayOrds.reduce((s, o) => s + Number(o.total || 0), 0);
-    const pendingDisp = myOrds.filter(o => ['Placed', 'Accepted', 'Packed'].includes(o.status)).length;
-    const delivCnt = myOrds.filter(o => o.status === 'Delivered').length;
-    const commDed = Math.round(gmv * ((state.admin.commissionRate || 10) / 100));
-    const netProfit = Math.max(0, gmv - commDed - tcs - (state.seller.totalDeductions || 0));
-    const lowStockCnt = getSellerOwnProducts().filter(p => p.stock < 20).length;
-    const bestSellers = getSellerOwnProducts().slice(0, 3).map(p => `${p.name} (₹${p.price})`).join(' • ') || 'Publish products to track';
-    body = `<div class="info-card"><strong>📊 Today's Business &amp; Real Net Profit</strong>
+    body = `<div class="info-card"><strong>📊 Seller Performance &amp; Analytics Dashboard</strong>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px;font-size:12px;">
-        <div class="info-card" style="padding:6px 8px;"><span class="muted">Today's Orders / Sales</span><div><strong>${todayOrds.length} • ₹${todaySales.toLocaleString('en-IN')}</strong></div></div>
-        <div class="info-card" style="padding:6px 8px;"><span class="muted">Pending / Delivered</span><div><strong>${pendingDisp} Pending • ${delivCnt} Deliv</strong></div></div>
-        <div class="info-card" style="padding:6px 8px;"><span class="muted">Store GMV / 1% TCS</span><div><strong>₹${gmv.toLocaleString('en-IN')} • ₹${tcs}</strong></div></div>
-        <div class="info-card" style="padding:6px 8px;"><span class="muted">Real Net Profit</span><div><strong style="color:#34D399;">₹${netProfit.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Store GMV</span><div><strong>₹${gmv.toLocaleString('en-IN')}</strong></div></div>
+        <div class="info-card" style="padding:6px 8px;"><span class="muted">Orders / 1% TCS</span><div><strong>${myOrds.length} • ₹${tcs}</strong></div></div>
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Cancellation Rate</span><div><strong>${cancelRate}% (${cancelCnt})</strong></div></div>
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Returns / Rating</span><div><strong>${retCnt} • ${avgRate}★</strong></div></div>
       </div>
-      <div class="info-card" style="margin-top:8px;padding:8px;font-size:11.5px;"><strong>⚡ Action Centre:</strong> ${pendingDisp} pending dispatches • ${lowStockCnt} low-stock SKUs • ${(state.seller.supportTickets||[]).length} support tickets</div>
-      <div class="muted" style="font-size:11.5px;margin-top:6px;">🏆 Best-Selling: ${bestSellers}</div>
-    </div>`;
+      <div class="muted" style="font-size:11.5px;margin-top:6px;">Avg Dispatch Speed: Within 24h • Net Available: ₹${(state.seller.payoutBalance || 0).toLocaleString('en-IN')}</div>
+    </div>` + renderPerformanceAnalyticsWidget('seller');
   } else if (idx === 14) {
     body = `<div class="info-card"><input id="selCpCode" placeholder="Coupon Code (e.g. MEGA20)" /><input id="selCpPct" type="number" placeholder="Discount %" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const c=(document.getElementById('selCpCode').value||'').trim().toUpperCase();const p=parseInt(document.getElementById('selCpPct').value||'10',10);if(c){state.admin.coupons.push({code:c,pct:p,max:500,active:true});saveState();showToast('Coupon '+c+' live!');}">Create Live Coupon</button></div>`;
   } else if (idx === 15) {
-    body = `<div class="info-card"><strong>Bulk Catalog CSV Export &amp; Upload</strong>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-        <button class="btn-primary" onclick="const csv='ID,Name,Brand,Category,Price,Stock\n'+state.products.map(p=>[p.id,p.name,p.brand,p.category,p.price,p.stock].join(',')).join('\n');copyText(csv);">Copy Catalog CSV</button>
-        <input type="file" accept=".csv" onchange="handleBulkCsvProductUpload(this)" style="font-size:11.5px;" />
-      </div>
-    </div>`;
+    body = `<button class="btn-primary" onclick="const csv='ID,Name,Brand,Category,Price,Stock\\n'+state.products.map(p=>[p.id,p.name,p.brand,p.category,p.price,p.stock].join(',')).join('\\n');copyText(csv);">Copy Catalog CSV</button>`;
   } else if (idx === 16 || idx === 17 || idx === 18 || idx === 19 || idx === 20) {
     const kyc = state.seller.kyc || {};
     const allCats = ['Earbuds', 'Neckbands', 'Speakers', 'Handsfree', 'Chargers', 'Power Banks', 'Smartwatches'];
@@ -7840,10 +8035,7 @@ function renderSellerSub(panel, idx) {
     body = ownProds.length ? ownProds.map(p => `<div class="info-card row-between"><span>${p.name} (₹${p.price})</span><button class="btn-sm-primary" onclick="const pr=getSellerOwnProducts().find(x=>x.id==='${p.id}');if(pr){pr.flashDeal=!pr.flashDeal;saveState();renderHomeProducts();renderSubsection('seller',${idx});showToast(pr.flashDeal?'Boosted to Flash Deals!':'Removed from Flash Deals');}">${p.flashDeal?'🔥 Boosted':'Boost / Nominate'}</button></div>`).join('') : '<div class="info-card muted">Publish a product first to nominate it for Flash Deals.</div>';
   } else if (idx === 26) {
     body = `<div class="info-card"><strong>Create Combo Bundle</strong><input id="cmbName" placeholder="Combo Name (e.g. Earbuds + 20W Charger)" style="margin-top:6px;" /><input id="cmbPrice" type="number" placeholder="Bundle Price (₹)" style="margin-top:6px;" /><button class="btn-primary" style="margin-top:8px;" onclick="const n=document.getElementById('cmbName').value.trim();const p=parseInt(document.getElementById('cmbPrice').value||'999',10);if(n){state.products.unshift({id:'p'+Date.now(),name:n,brand:state.seller.storeName,category:'Earbuds',price:p,mrp:Math.round(p*1.4),rating:4.8,reviewsCount:1,stock:15,desc:'Seller Combo Bundle',specs:{Type:'Combo'},photos:buildPhotos(n,'SRP','#6366F1','Earbuds'),reviews:[]});saveState();renderHomeProducts();showToast('Combo Bundle published!');}">Publish Combo</button></div>`;
-  } else if (idx === 30) {
-    const myChats = getVisibleSupportConversations();
-    body = `<div class="info-card"><strong>💬 Shared Seller Support Conversations (${myChats.length})</strong><p class="muted" style="margin:4px 0 8px;">View and reply to customer complaints for your own products only, or escalate to Admin.</p><button class="btn-primary" onclick="openSharedSupportModal()">Open Shared Support Inbox</button></div>`;
-  } else if (idx === 28 || idx === 29) {
+  } else if (idx === 28 || idx === 29 || idx === 30) {
     const listKey = idx === 28 ? 'blockedBuyers' : (idx === 29 ? 'staffAccounts' : 'supportTickets');
     state.seller[listKey] = state.seller[listKey] || [];
     const items = state.seller[listKey];
@@ -7894,6 +8086,9 @@ function renderSellerSub(panel, idx) {
        </div>`
     : '');
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill">Seller Tool</span></div>${kycBanner}${body}`;
+  if (idx === 8 || idx === 9 || idx === 22 || idx === 23 || idx === 24) {
+    setTimeout(() => mountPerformanceCharts('seller'), 20);
+  }
 }
 
 // ==================== PASSWORD-PROTECTED ADMIN PANEL (50 FEATURES) ====================
@@ -7950,7 +8145,12 @@ function renderAdminHub() {
         <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
     </div>
-    <input type="text" id="adminFeatureSearch" placeholder="Search 50 admin tools (refund requests, products, KYC, payments, tax...)" oninput="renderFeatureScroller('admin')" style="margin-bottom:10px;" />
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+      <input type="text" id="adminFeatureSearch" placeholder="Search 50 admin tools (refund requests, products, KYC, payments, tax...)" oninput="renderFeatureScroller('admin')" style="flex:1;min-width:200px;" />
+      <input type="text" id="adminQuickOrdNo" placeholder="Type Order No. to Edit All Details..." style="width:210px;" onkeydown="if(event.key==='Enter')openOrderEditorFromHub('admin', this.value)" />
+      <button class="btn-sm-primary" onclick="openOrderEditorFromHub('admin', document.getElementById('adminQuickOrdNo').value)">Edit Order</button>
+      <button class="btn-sm-ghost" onclick="selectFeature('admin', 21)">📊 Graphs</button>
+    </div>
     <div class="scroller-layout">
       <div class="vertical-scroller" id="adminScroller"></div>
       <div class="subsection-panel" id="adminSubsection"></div>
@@ -8158,7 +8358,7 @@ function renderAdminSub(panel, idx) {
   } else if (idx === 5) {
     body = renderGalleryPublisherForm(true);
   } else if (idx === 6) {
-    body = `<p class="muted" style="margin-bottom:8px;">All ${allOrders.length} orders across all customers &amp; sellers (with India Post Tracking).</p>` +
+    body = renderOrderNoEditorWidget('admin') + `<p class="muted" style="margin-bottom:8px;">All ${allOrders.length} orders across all customers &amp; sellers (with India Post Tracking).</p>` +
       (allOrders.length ? allOrders.map(o => {
         const sellersInOrd = [...new Set((o.items || []).map(it => {
           const p = state.products.find(x => x.id === it.id);
@@ -8254,7 +8454,7 @@ function renderAdminSub(panel, idx) {
         <div class="info-card" style="padding:6px 8px;"><span class="muted">Est. Platform Profit</span><div><strong>₹${Math.max(0, totalComm).toLocaleString('en-IN')}</strong></div></div>
       </div>
       <p class="muted" style="margin-top:6px;">Total GMV: ₹${totalGmv.toLocaleString('en-IN')} • Orders: ${allOrders.length} • Sellers: ${allSellers.length} • Users: ${allUsers.length}</p>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button class="btn-sm-primary" onclick="exportFinanceReportCsv()">⬇ Export CSV</button><button class="btn-emerald" onclick="exportFinanceReportPdf()">⬇ Export PDF</button></div></div>` +
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><button class="btn-sm-primary" onclick="exportFinanceReportCsv()">⬇ Export CSV</button><button class="btn-emerald" onclick="exportFinanceReportPdf()">⬇ Export PDF</button></div></div>` + renderPerformanceAnalyticsWidget('admin') +
       allSellers.map(s => {
         const sProds = state.products.filter(p => p.sellerId === s.key);
         const sRev = allOrders.reduce((sum, o) => sum + ((o.items || []).filter(it => sProds.some(sp => sp.id === it.id)).reduce((a, it) => a + (it.price * it.qty), 0)), 0);
@@ -8434,6 +8634,9 @@ function renderAdminSub(panel, idx) {
       </div>`;
   }
   panel.innerHTML = `<div class="sub-head"><span class="sub-title">#${idx + 1}. ${title}</span><span class="tag-pill tag-warn">Admin Tool</span></div>${body}`;
+  if (idx === 21) {
+    setTimeout(() => mountPerformanceCharts('admin'), 20);
+  }
 }
 
 // ==================== FLOATING MOVING SRP AI (GEMINI) ====================
